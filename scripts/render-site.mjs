@@ -4384,6 +4384,28 @@ function wellnessDisclaimerPage(depth) {
 
 const blogPosts = [
   {
+    slug: "mind-body-connection-explained",
+    title: "Mind-Body Connection Explained: How Your Mind Affects Your Physical Health",
+    description: "Our minds and bodies are not separate systems working independently. They constantly communicate through the nervous system, hormones, immune responses and other biological processes.",
+    source: "mind-body-connection.html",
+    readLabel: "Read the article",
+    image: "blog-mind-body-connection.jpg",
+    width: 1024,
+    height: 576,
+    alt: "A glowing figure meditating at sunrise beneath the words Mind-Body Connection Explained."
+  },
+  {
+    slug: "what-is-spiritual-wellness",
+    title: "What Is Spiritual Wellness? Meaning, Benefits and 10 Ways to Improve Your Spiritual Well-Being",
+    description: "Spiritual wellness is about developing a deeper understanding of yourself, identifying what gives your life meaning and building a connection with your personal values and beliefs.",
+    source: "spiritual-wellness.html",
+    readLabel: "Read the article",
+    image: "blog-spiritual-wellness.jpg",
+    width: 1024,
+    height: 576,
+    alt: "A glowing figure meditating at sunrise beneath the words What Is Spiritual Wellness?"
+  },
+  {
     slug: "how-silence-can-help-you-understand-yourself-better",
     title: "How Silence Can Help You Understand Yourself Better: The Power of Inner Awareness",
     description: "Silence gives us an opportunity to observe our thoughts, recognise our emotions and develop a deeper understanding of who we are.",
@@ -4483,6 +4505,8 @@ const blogLetGo = blogPosts.find((post) => post.slug === "how-to-let-go-of-the-p
 const blogRoutine = blogPosts.find((post) => post.slug === "how-to-build-a-healthy-daily-routine");
 const blogConscious = blogPosts.find((post) => post.slug === "understanding-conscious-living");
 const blogSilence = blogPosts.find((post) => post.slug === "how-silence-can-help-you-understand-yourself-better");
+const blogSpiritual = blogPosts.find((post) => post.slug === "what-is-spiritual-wellness");
+const blogMindBody = blogPosts.find((post) => post.slug === "mind-body-connection-explained");
 
 function blogFigure(depth, post, priority = false) {
   const p = pfx(depth);
@@ -5002,6 +5026,34 @@ const pages = [
   <meta property="og:url" content="https://curesoullife.org/blog/${blogSilence.slug}">
   <meta property="og:image" content="https://curesoullife.org/assets/images/${blogSilence.image}">`,
     body: blogArticlePage(2, blogSilence)
+  },
+  {
+    file: "blog/what-is-spiritual-wellness/index.html",
+    depth: 2,
+    current: "blog",
+    title: `${blogSpiritual.title} | CureSoulLife`,
+    description: blogSpiritual.description,
+    head: `  <link rel="canonical" href="https://curesoullife.org/blog/${blogSpiritual.slug}">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="${blogSpiritual.title} | CureSoulLife">
+  <meta property="og:description" content="${blogSpiritual.description}">
+  <meta property="og:url" content="https://curesoullife.org/blog/${blogSpiritual.slug}">
+  <meta property="og:image" content="https://curesoullife.org/assets/images/${blogSpiritual.image}">`,
+    body: blogArticlePage(2, blogSpiritual)
+  },
+  {
+    file: "blog/mind-body-connection-explained/index.html",
+    depth: 2,
+    current: "blog",
+    title: `${blogMindBody.title} | CureSoulLife`,
+    description: blogMindBody.description,
+    head: `  <link rel="canonical" href="https://curesoullife.org/blog/${blogMindBody.slug}">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="${blogMindBody.title} | CureSoulLife">
+  <meta property="og:description" content="${blogMindBody.description}">
+  <meta property="og:url" content="https://curesoullife.org/blog/${blogMindBody.slug}">
+  <meta property="og:image" content="https://curesoullife.org/assets/images/${blogMindBody.image}">`,
+    body: blogArticlePage(2, blogMindBody)
   },
   {
     file: "privacy-policy/index.html",
