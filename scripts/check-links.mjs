@@ -472,6 +472,7 @@ const approvedRoutes = [
   ["blog/how-silence-can-help-you-understand-yourself-better/index.html", "https://curesoullife.org/blog/how-silence-can-help-you-understand-yourself-better"],
   ["blog/what-is-spiritual-wellness/index.html", "https://curesoullife.org/blog/what-is-spiritual-wellness"],
   ["blog/mind-body-connection-explained/index.html", "https://curesoullife.org/blog/mind-body-connection-explained"],
+  ["blog/how-to-practice-gratitude-every-day/index.html", "https://curesoullife.org/blog/how-to-practice-gratitude-every-day"],
   ["privacy-policy/index.html", "https://curesoullife.org/privacy-policy"],
   ["terms-of-use/index.html", "https://curesoullife.org/terms-of-use"],
   ["wellness-disclaimer/index.html", "https://curesoullife.org/wellness-disclaimer"]
@@ -506,6 +507,7 @@ const blogConsciousHtml = fs.readFileSync(path.join(root, "blog/understanding-co
 const blogSilenceHtml = fs.readFileSync(path.join(root, "blog/how-silence-can-help-you-understand-yourself-better/index.html"), "utf8");
 const blogSpiritualHtml = fs.readFileSync(path.join(root, "blog/what-is-spiritual-wellness/index.html"), "utf8");
 const blogMindBodyHtml = fs.readFileSync(path.join(root, "blog/mind-body-connection-explained/index.html"), "utf8");
+const blogGratitudeHtml = fs.readFileSync(path.join(root, "blog/how-to-practice-gratitude-every-day/index.html"), "utf8");
 const blogRequired = [
   "The CureSoulLife blog",
   "how-to-understand-yourself-better",
@@ -518,6 +520,8 @@ const blogRequired = [
   "how-silence-can-help-you-understand-yourself-better",
   "what-is-spiritual-wellness",
   "mind-body-connection-explained",
+  "how-to-practice-gratitude-every-day",
+  "assets/images/blog-practice-gratitude.jpg",
   "assets/images/blog-mind-body-connection.jpg",
   "assets/images/blog-spiritual-wellness.jpg",
   "assets/images/blog-silence-self-awareness.jpg",
@@ -537,6 +541,7 @@ const blogRequired = [
   "How Silence Can Help You Understand Yourself Better: The Power of Inner Awareness",
   "What Is Spiritual Wellness? Meaning, Benefits and 10 Ways to Improve Your Spiritual Well-Being",
   "Mind-Body Connection Explained: How Your Mind Affects Your Physical Health",
+  "How to Practice Gratitude Every Day: 10 Simple Habits for a Happier and More Meaningful Life",
   "https://curesoullife.org/blog"
 ];
 const missingBlog = blogRequired.filter((line) => !blogHtml.includes(line));
@@ -580,13 +585,18 @@ const articleRequired = [
   ["communicate through the nervous system, hormones, immune responses and other biological processes.", blogMindBodyHtml],
   ["Mind-Body Connection Explained: How Your Mind Affects Your Physical Health", blogMindBodyHtml],
   ["assets/images/blog-mind-body-connection.jpg", blogMindBodyHtml],
-  ["https://curesoullife.org/blog/mind-body-connection-explained", blogMindBodyHtml]
+  ["https://curesoullife.org/blog/mind-body-connection-explained", blogMindBodyHtml],
+  ["Take Breaks From Digital Distractions", blogMindBodyHtml],
+  ["recognise, appreciate and acknowledge the positive aspects of life without ignoring its difficulties.", blogGratitudeHtml],
+  ["How to Practice Gratitude Every Day: 10 Simple Habits for a Happier and More Meaningful Life", blogGratitudeHtml],
+  ["assets/images/blog-practice-gratitude.jpg", blogGratitudeHtml],
+  ["https://curesoullife.org/blog/how-to-practice-gratitude-every-day", blogGratitudeHtml]
 ];
 for (const [line, html] of articleRequired) {
   if (!html.includes(line)) missingBlog.push(line);
 }
 const blogBan = "Posted on|min read|Leave a comment";
-if (new RegExp(blogBan).test(blogHtml) || new RegExp(blogBan).test(blogArticle) || new RegExp(blogBan).test(blogMindset) || new RegExp(blogBan).test(blogJourneyHtml) || new RegExp(blogBan).test(blogPeaceHtml) || new RegExp(blogBan).test(blogLetGoHtml) || new RegExp(blogBan).test(blogRoutineHtml) || new RegExp(blogBan).test(blogConsciousHtml) || new RegExp(blogBan).test(blogSilenceHtml) || new RegExp(blogBan).test(blogSpiritualHtml) || new RegExp(blogBan).test(blogMindBodyHtml)) bad.push("blog publishes an unapproved byline, reading time, or comment prompt");
+if (new RegExp(blogBan).test(blogHtml) || new RegExp(blogBan).test(blogArticle) || new RegExp(blogBan).test(blogMindset) || new RegExp(blogBan).test(blogJourneyHtml) || new RegExp(blogBan).test(blogPeaceHtml) || new RegExp(blogBan).test(blogLetGoHtml) || new RegExp(blogBan).test(blogRoutineHtml) || new RegExp(blogBan).test(blogConsciousHtml) || new RegExp(blogBan).test(blogSilenceHtml) || new RegExp(blogBan).test(blogSpiritualHtml) || new RegExp(blogBan).test(blogMindBodyHtml) || new RegExp(blogBan).test(blogGratitudeHtml)) bad.push("blog publishes an unapproved byline, reading time, or comment prompt");
 const storiesHtml = fs.existsSync(path.join(root, "experiences/stories/index.html")) ? fs.readFileSync(path.join(root, "experiences/stories/index.html"), "utf8") : "";
 const practicesHtml = fs.existsSync(path.join(root, "guided-practices/index.html")) ? fs.readFileSync(path.join(root, "guided-practices/index.html"), "utf8") : "";
 const homeReviewLines = [

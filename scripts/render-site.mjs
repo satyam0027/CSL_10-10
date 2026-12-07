@@ -4384,6 +4384,17 @@ function wellnessDisclaimerPage(depth) {
 
 const blogPosts = [
   {
+    slug: "how-to-practice-gratitude-every-day",
+    title: "How to Practice Gratitude Every Day: 10 Simple Habits for a Happier and More Meaningful Life",
+    description: "Gratitude is the ability to recognise, appreciate and acknowledge the positive aspects of life without ignoring its difficulties.",
+    source: "practice-gratitude.html",
+    readLabel: "Read the article",
+    image: "blog-practice-gratitude.jpg",
+    width: 1024,
+    height: 576,
+    alt: "An open gratitude journal and a cup of tea at sunrise beneath the words How to Practice Gratitude Every Day."
+  },
+  {
     slug: "mind-body-connection-explained",
     title: "Mind-Body Connection Explained: How Your Mind Affects Your Physical Health",
     description: "Our minds and bodies are not separate systems working independently. They constantly communicate through the nervous system, hormones, immune responses and other biological processes.",
@@ -4507,6 +4518,7 @@ const blogConscious = blogPosts.find((post) => post.slug === "understanding-cons
 const blogSilence = blogPosts.find((post) => post.slug === "how-silence-can-help-you-understand-yourself-better");
 const blogSpiritual = blogPosts.find((post) => post.slug === "what-is-spiritual-wellness");
 const blogMindBody = blogPosts.find((post) => post.slug === "mind-body-connection-explained");
+const blogGratitude = blogPosts.find((post) => post.slug === "how-to-practice-gratitude-every-day");
 
 function blogFigure(depth, post, priority = false) {
   const p = pfx(depth);
@@ -5054,6 +5066,20 @@ const pages = [
   <meta property="og:url" content="https://curesoullife.org/blog/${blogMindBody.slug}">
   <meta property="og:image" content="https://curesoullife.org/assets/images/${blogMindBody.image}">`,
     body: blogArticlePage(2, blogMindBody)
+  },
+  {
+    file: "blog/how-to-practice-gratitude-every-day/index.html",
+    depth: 2,
+    current: "blog",
+    title: `${blogGratitude.title} | CureSoulLife`,
+    description: blogGratitude.description,
+    head: `  <link rel="canonical" href="https://curesoullife.org/blog/${blogGratitude.slug}">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="${blogGratitude.title} | CureSoulLife">
+  <meta property="og:description" content="${blogGratitude.description}">
+  <meta property="og:url" content="https://curesoullife.org/blog/${blogGratitude.slug}">
+  <meta property="og:image" content="https://curesoullife.org/assets/images/${blogGratitude.image}">`,
+    body: blogArticlePage(2, blogGratitude)
   },
   {
     file: "privacy-policy/index.html",
