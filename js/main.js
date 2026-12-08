@@ -6,15 +6,16 @@
   var wordmark = document.querySelector("[data-wordmark]");
   var main = document.getElementById("main");
   var footer = document.querySelector("[data-footer]");
+  var desktopRoot = document.querySelector("[data-desktop-nav]");
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var desktopNav = window.matchMedia("(min-width: 1360px)");
+  var desktopNav = window.matchMedia("(min-width: 1100px)");
 
   function focusable(root) {
     if (!root) return [];
     return Array.prototype.slice.call(
       root.querySelectorAll('a[href], button:not([disabled]), summary, input, textarea, select, [tabindex]:not([tabindex="-1"])')
     ).filter(function (el) {
-      return el.getAttribute("aria-hidden") !== "true" && !el.closest("[inert]");
+      return el.getAttribute("aria-hidden") !== "true" && !el.closest("[inert]") && !el.hasAttribute("hidden") && !(el.closest("[hidden]"));
     });
   }
 
@@ -33,6 +34,92 @@
     summary.setAttribute("aria-expanded", open ? "true" : "false");
     document.documentElement.classList.toggle("nav-lock", open);
     setInert(open);
+  }
+
+  function closeDesktopPanels(except) {
+    if (!desktopRoot) return;
+    desktopRoot.querySelectorAll("[data-nav-item]").forEach(function (item) {
+      if (except && item === except) return;
+      var trigger = item.querySelector(".nav-trigger");
+      var menu = item.querySelector(".nav-panel");
+      if (trigger) trigger.setAttribute("aria-expanded", "false");
+      if (menu) menu.hidden = true;
+    });
+  }
+
+  function openDesktopPanel(item) {
+    if (!item) return;
+    closeDesktopPanels(item);
+    var trigger = item.querySelector(".nav-trigger");
+    var menu = item.querySelector(".nav-panel");
+    if (trigger) trigger.setAttribute("aria-expanded", "true");
+    if (menu) menu.hidden = false;
+  }
+
+  if (desktopRoot) {
+    desktopRoot.querySelectorAll("[data-nav-item]").forEach(function (item) {
+      var trigger = item.querySelector(".nav-trigger");
+      var menu = item.querySelector(".nav-panel");
+      if (!trigger || !menu) return;
+
+      trigger.addEventListener("click", function () {
+        var expanded = trigger.getAttribute("aria-expanded") === "true";
+        if (expanded) {
+          trigger.setAttribute("aria-expanded", "false");
+          menu.hidden = true;
+        } else {
+          openDesktopPanel(item);
+        }
+      });
+
+      trigger.addEventListener("keydown", function (event) {
+        var links = focusable(menu);
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          openDesktopPanel(item);
+          if (links[0]) links[0].focus();
+        } else if (event.key === "Escape") {
+          trigger.setAttribute("aria-expanded", "false");
+          menu.hidden = true;
+        }
+      });
+
+      menu.addEventListener("keydown", function (event) {
+        var links = focusable(menu);
+        var index = links.indexOf(document.activeElement);
+        if (event.key === "Escape") {
+          event.preventDefault();
+          trigger.setAttribute("aria-expanded", "false");
+          menu.hidden = true;
+          trigger.focus();
+        } else if (event.key === "ArrowDown") {
+          event.preventDefault();
+          if (links[(index + 1) % links.length]) links[(index + 1) % links.length].focus();
+        } else if (event.key === "ArrowUp") {
+          event.preventDefault();
+          if (index <= 0) trigger.focus();
+          else links[index - 1].focus();
+        } else if (event.key === "Home") {
+          event.preventDefault();
+          if (links[0]) links[0].focus();
+        } else if (event.key === "End") {
+          event.preventDefault();
+          if (links[links.length - 1]) links[links.length - 1].focus();
+        }
+      });
+    });
+
+    document.addEventListener("click", function (event) {
+      if (!desktopRoot.contains(event.target)) closeDesktopPanels();
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") closeDesktopPanels();
+    });
+
+    desktopNav.addEventListener("change", function () {
+      if (!desktopNav.matches) closeDesktopPanels();
+    });
   }
 
   if (details && summary) {
@@ -218,8 +305,14 @@
         entry.target.classList.add("is-in");
         observer.unobserve(entry.target);
       });
-    }, { threshold: 0.14, rootMargin: "0px 0px -8% 0px" });
+    }, { threshold: 0.08, rootMargin: "0px 0px -4% 0px" });
     reveals.forEach(function (el) { observer.observe(el); });
+    // Fail-safe: if a reveal never intersects (odd viewport/print), show it.
+    window.setTimeout(function () {
+      reveals.forEach(function (el) {
+        if (!el.classList.contains("is-in")) el.classList.add("is-in");
+      });
+    }, 2500);
   } else {
     reveals.forEach(function (el) { el.classList.add("is-in"); });
   }
@@ -238,9 +331,34 @@
     animated.forEach(function (el) { el.classList.add("is-animated"); });
   }
 
+  // GA4 click / submit labels only. Never send assessment answers, health data, phone, or email.
+  var ALLOWED_GA_EVENTS = {
+    join_free: true,
+    login: true,
+    check_in: true,
+    guidance_enquiry: true,
+    notify_me: true
+  };
+
+  function trackGaEvent(name) {
+    var safe = String(name || "").replace(/[^\w.-]/g, "").slice(0, 64);
+    if (!safe || !ALLOWED_GA_EVENTS[safe]) return;
+    window.dataLayer = window.dataLayer || [];
+    window.dataLayer.push({ event: safe });
+    if (typeof window.gtag === "function") {
+      window.gtag("event", safe);
+    }
+  }
+
+  document.addEventListener("click", function (event) {
+    var el = event.target.closest("[data-ga-event]");
+    if (!el || el.closest("form")) return;
+    trackGaEvent(el.getAttribute("data-ga-event"));
+  });
+
   var enquiryForm = document.getElementById("enquiry-form");
   if (enquiryForm) {
-    var allowed = ["programs_retreats", "personal_guidance", "wellness_mentorship", "institutional_collaboration", "media_general"];
+    var allowed = ["programs_retreats", "personal_guidance", "wellness_mentorship", "institutional_collaboration", "media_general", "notify_me"];
     var aliases = {
       experiences_retreats: "programs_retreats",
       global_network: "institutional_collaboration",
@@ -248,7 +366,10 @@
       media_press: "media_general",
       speaking_content: "media_general",
       feedback: "media_general",
-      other: "media_general"
+      other: "media_general",
+      notify: "notify_me",
+      membership: "notify_me",
+      academy: "notify_me"
     };
     var typeField = document.getElementById("enquiry-type");
     var cards = Array.prototype.slice.call(document.querySelectorAll("[data-enquiry]"));
@@ -363,6 +484,11 @@
       }).then(function (result) {
         var data = result.data;
         if (data.delivered === true) {
+          var submitLabel = enquiryForm.getAttribute("data-ga-submit");
+          var category = typeField ? typeField.value : "";
+          if (category === "personal_guidance") trackGaEvent("guidance_enquiry");
+          else if (category === "notify_me" || submitLabel === "notify_me") trackGaEvent("notify_me");
+          else if (submitLabel === "guidance_enquiry") trackGaEvent("guidance_enquiry");
           enquiryForm.reset();
           if (counter && message) counter.textContent = "0 / 3000";
           setStatus("The enquiry was accepted for delivery to curesoullife@gmail.com.");

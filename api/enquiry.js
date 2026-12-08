@@ -9,7 +9,8 @@ const categories = {
   personal_guidance: "Personal Guidance",
   wellness_mentorship: "Wellness Business Mentorship",
   institutional_collaboration: "Institutional Collaboration",
-  media_general: "Media & General Enquiries"
+  media_general: "Media & General Enquiries",
+  notify_me: "Notify Me"
 };
 
 function text(value, max) {

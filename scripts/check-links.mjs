@@ -3,7 +3,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const skip = new Set(["scripts", "_docx_extract", "_preview", "node_modules"]);
+const skip = new Set(["scripts", "_docx_extract", "_preview", "node_modules", "assets"]);
 
 function walk(dir, acc = []) {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -47,22 +47,52 @@ const about = fs.readFileSync(path.join(root, "about/index.html"), "utf8");
 const founder = fs.readFileSync(path.join(root, "about/founder/index.html"), "utf8");
 const required = [
   "Understand Yourself. Transform Your Life.",
-  "Explore a more conscious way of living through self-awareness, ancient wisdom, modern understanding and meaningful daily practices.",
+  "A Global Human Transformation Institution integrating ancient wisdom, modern knowledge, guided practices and conscious living.",
   "Heal. Grow. Awaken. Transform.",
-  "Explore Our Programs",
-  "Discover Personal Guidance",
-  "Nine interconnected dimensions of human life.",
-  "Transformation is a lifelong journey.",
-  "Four perspectives. A more integrated understanding.",
-  "We have never known more. Yet many of us are struggling to live well.",
-  "What would become possible if you understood yourself more deeply?",
+  "Start Your Free Journey",
+  "Explore Our Framework",
+  "Free Membership · Guided Practices · Learning · Expert Guidance",
+  "Your Journey Begins Here",
+  "Choose how you want to begin.",
+  "Understand Yourself",
+  "Practice Daily",
+  "Learn &amp; Grow",
+  "Speak to an Expert",
+  "Explore Courses",
+  "Personal Mentorship",
+  "More Than Wellness. A Human Transformation Institution.",
+  "Discover CureSoulLife",
+  "Our Core Intellectual Property",
+  "Explore the Human Operating System™",
   "The Human Operating System™ is a conceptual framework for exploring interconnected dimensions of human life.",
-  "Meet the Founder",
-  "Sarvesh Mishra",
+  "A Little Time for Yourself, Every Day.",
+  "Explore Free Practice Library",
+  "How Well Do You Understand Your Life?",
+  "Start Your Free Check-in",
+  "A self-reflection tool, not a medical diagnostic assessment.",
+  "You Don't Have to Figure Everything Out Alone.",
+  "Yoga &amp; Wellness Guidance",
+  "Ayurveda &amp; Lifestyle Guidance",
+  "Free Initial Guidance",
+  "Understand Your Patterns. Find Your Direction.",
+  "Founder-led Personal Guidance",
   "Media, IP &amp; Wellness Entrepreneur",
-  "Founder, CureSoulLife",
-  "Creator of Human Operating System™",
-  "Human transformation is a lifelong journey.",
+  "Book Personal Guidance",
+  "Explore Mentorship",
+  "Learn. Understand. Transform.",
+  "Human Operating System™ Foundation Course",
+  "Explore Academy",
+  "Developed programs. Registration is closed.",
+  "Life Reset 7",
+  "Inner Balance &amp; Transformation",
+  "Life Reset One Day",
+  "Explore Our Programs",
+  "Knowledge, Research &amp; Insights",
+  "Explore Knowledge Hub",
+  "Your Journey Starts With You.",
+  "Create Your Free Account",
+  "No payment required to join.",
+  "© CureSoulLife.org · सृजन, साधना और मोक्ष",
   "Work &amp; Wealth",
   "Physical wellbeing",
   "Thoughts and attention",
@@ -73,26 +103,20 @@ const required = [
   "Work and financial choices",
   "Awareness and experience",
   "Contribution and stewardship",
-  "Awareness",
-  "Understanding",
-  "Alignment",
-  "Practice",
-  "Integration",
-  "Contribution",
+  "Body",
+  "Mind",
+  "Emotion",
+  "Energy",
+  "Relationships",
+  "Purpose",
+  "Consciousness",
   "Legacy",
-  "Ancient Wisdom",
-  "Modern Science",
-  "Human Experience",
-  "Practical Application",
-  "Explore Knowledge",
-  "Explore Research",
-  "Explore Experiences",
-  "Explore Community",
-  "Explore Global Network",
-  "A modern institution born from timeless wisdom.",
-  "Begin Your Journey",
-  "Life Decoding",
-  "Retreats"
+  "Yoga Nidra",
+  "Deep Sleep Meditation",
+  "Overthinking Reset",
+  "Daily Yoga",
+  "Coming Soon",
+  "Sarvesh Mishra"
 ];
 const overviewRequired = [
   "A Human Transformation Institution for a changing world.",
@@ -433,7 +457,10 @@ const founderRequired = [
 ];
 const missingAbout = aboutRequired.filter((line) => !about.includes(line));
 const missingFounder = founderRequired.filter((line) => !founder.includes(line));
-if (retreats.includes("Life Reset") || retreats.includes("LIFE RESET")) bad.push("retreats page publishes Life Reset without approval");
+const retreatsBody = retreats
+  .replace(/<!-- site-header:start -->[\s\S]*?<!-- site-header:end -->/, "")
+  .replace(/<!-- site-footer:start -->[\s\S]*?<!-- site-footer:end -->/, "");
+if (retreatsBody.includes("Life Reset") || retreatsBody.includes("LIFE RESET")) bad.push("retreats page publishes Life Reset without approval");
 if (community.includes("/community/stories") || community.includes("/community/events") || community.includes("Join our global community") || community.includes("Meet our members")) bad.push("community page publishes an unapproved claim or route");
 if (network.includes("Our Partners") || network.includes("operating worldwide")) bad.push("global network page publishes an unapproved presence claim");
 if (/(^|[^a-z-])practices\/index\.html/.test(about)) bad.push("about page links to an unapproved Practices route");
@@ -475,14 +502,61 @@ const approvedRoutes = [
   ["blog/how-to-practice-gratitude-every-day/index.html", "https://curesoullife.org/blog/how-to-practice-gratitude-every-day"],
   ["privacy-policy/index.html", "https://curesoullife.org/privacy-policy"],
   ["terms-of-use/index.html", "https://curesoullife.org/terms-of-use"],
-  ["wellness-disclaimer/index.html", "https://curesoullife.org/wellness-disclaimer"]
+  ["wellness-disclaimer/index.html", "https://curesoullife.org/wellness-disclaimer"],
+  ["login/index.html", "https://curesoullife.org/login"],
+  ["register/index.html", "https://curesoullife.org/register"],
+  ["programs/life-reset-check-in/index.html", "https://curesoullife.org/programs/life-reset-check-in"],
+  ["yoga/index.html", "https://curesoullife.org/yoga"],
+  ["meditation/index.html", "https://curesoullife.org/meditation"],
+  ["ayurveda/index.html", "https://curesoullife.org/ayurveda"],
+  ["guidance/free-expert/index.html", "https://curesoullife.org/guidance/free-expert"],
+  ["guidance/yoga-expert/index.html", "https://curesoullife.org/guidance/yoga-expert"],
+  ["guidance/ayurveda-expert/index.html", "https://curesoullife.org/guidance/ayurveda-expert"],
+  ["mentorship/index.html", "https://curesoullife.org/mentorship"],
+  ["academy/index.html", "https://curesoullife.org/academy"],
+  ["academy/learning-pathways/index.html", "https://curesoullife.org/academy/learning-pathways"],
+  ["academy/human-operating-system-education/index.html", "https://curesoullife.org/academy/human-operating-system-education"],
+  ["membership/daily/index.html", "https://curesoullife.org/membership/daily"],
+  ["yoga-ayurveda/index.html", "https://curesoullife.org/yoga-ayurveda"],
+  ["my-account/index.html", "https://curesoullife.org/my-account"],
+  ["help/index.html", "https://curesoullife.org/help"],
+  ["refund-cancellation/index.html", "https://curesoullife.org/refund-cancellation"]
 ];
 const sitemap = fs.existsSync(path.join(root, "sitemap.xml")) ? fs.readFileSync(path.join(root, "sitemap.xml"), "utf8") : "";
 const robots = fs.existsSync(path.join(root, "robots.txt")) ? fs.readFileSync(path.join(root, "robots.txt"), "utf8") : "";
 if (!sitemap) bad.push("sitemap.xml missing");
-if (/Disallow:\s*\//.test(robots)) bad.push("robots.txt blocks the public site");
+if (/Disallow:\s*\/\s*$/m.test(robots) || /Disallow:\s*\/\n/.test(robots)) bad.push("robots.txt blocks the public site");
+if (!robots.includes("Disallow: /app/")) bad.push("robots.txt does not noindex-block the member app shell");
 if (!robots.includes("Sitemap: https://curesoullife.org/sitemap.xml")) bad.push("robots.txt does not name the sitemap");
-if (files.length !== approvedRoutes.length) bad.push(`expected ${approvedRoutes.length} public pages, found ${files.length}`);
+if (sitemap.includes("/app")) bad.push("sitemap includes noindex app shell URLs");
+const loginHtml = fs.existsSync(path.join(root, "login/index.html")) ? fs.readFileSync(path.join(root, "login/index.html"), "utf8") : "";
+const registerHtml = fs.existsSync(path.join(root, "register/index.html")) ? fs.readFileSync(path.join(root, "register/index.html"), "utf8") : "";
+if (!loginHtml.includes("Coming Soon") || loginHtml.includes('id="enquiry-form"') || loginHtml.includes('type="password"')) bad.push("login page must be honest Coming Soon without a fake auth form");
+if (!registerHtml.includes("Coming Soon") || registerHtml.includes('id="enquiry-form"') || registerHtml.includes('type="password"')) bad.push("register page must be honest Coming Soon without a fake auth form");
+if (!loginHtml.includes("Send an enquiry") || !registerHtml.includes("Send an enquiry")) bad.push("login/register pages are missing an enquiry option");
+const appIndex = fs.existsSync(path.join(root, "app/index.html")) ? fs.readFileSync(path.join(root, "app/index.html"), "utf8") : "";
+const appManifest = fs.existsSync(path.join(root, "app/manifest.webmanifest")) ? fs.readFileSync(path.join(root, "app/manifest.webmanifest"), "utf8") : "";
+const appSw = fs.existsSync(path.join(root, "app/sw.js")) ? fs.readFileSync(path.join(root, "app/sw.js"), "utf8") : "";
+const appDirs = ["practices", "learn", "assessment", "experts", "academy", "mentorship", "programs", "membership", "progress", "payments", "account"];
+for (const dir of appDirs) {
+  if (!fs.existsSync(path.join(root, "app", dir, "index.html"))) bad.push(`app shell missing /app/${dir}/`);
+}
+if (!appIndex.includes('name="robots" content="noindex,nofollow"')) bad.push("app shell is missing noindex");
+if (!appIndex.includes("Today's Practice") || !appIndex.includes("Assessment") || !appIndex.includes("Academy") || !appIndex.includes("Experts") || !appIndex.includes("Progress")) bad.push("app dashboard cards are incomplete");
+if (!appIndex.includes("Home") || !appIndex.includes("Practice") || !appIndex.includes("Learn") || !appIndex.includes("Profile")) bad.push("app bottom navigation is incomplete");
+if (!appManifest.includes('"scope": "/app/"') || !appManifest.includes('"start_url": "/app/"') || !appManifest.includes('"display": "standalone"')) bad.push("app manifest scope/start_url/display are wrong");
+if (!appSw.includes('pathname.startsWith("/app/")') || !appSw.includes("/api/")) bad.push("service worker scope or API exclusion is wrong");
+if (!appSw.includes("/app/offline.html")) bad.push("service worker is missing offline fallback");
+["icon-192.png", "icon-512.png", "icon-maskable-192.png", "icon-maskable-512.png", "apple-touch-icon.png"].forEach((name) => {
+  if (!fs.existsSync(path.join(root, "assets/app", name))) bad.push(`missing PWA icon ${name}`);
+});
+const publicHtml = files.filter((file) => {
+  const rel = path.relative(root, file).split(path.sep).join("/");
+  return !rel.startsWith("app/");
+});
+const appHtml = files.filter((file) => path.relative(root, file).split(path.sep).join("/").startsWith("app/"));
+if (publicHtml.length !== approvedRoutes.length) bad.push(`expected ${approvedRoutes.length} public pages, found ${publicHtml.length}`);
+if (appHtml.length < 12) bad.push(`expected member app shell pages, found ${appHtml.length}`);
 for (const [file, canonical] of approvedRoutes) {
   const full = path.join(root, file);
   if (!fs.existsSync(full)) {
@@ -494,7 +568,7 @@ for (const [file, canonical] of approvedRoutes) {
   if (h1Count !== 1) bad.push(`${file} has ${h1Count} h1 elements`);
   if (!html.includes(`rel="canonical" href="${canonical}"`)) bad.push(`${file} canonical is not ${canonical}`);
   if (!sitemap.includes(`<loc>${canonical}</loc>`)) bad.push(`sitemap missing ${canonical}`);
-  if (!html.includes('aria-label="Primary"') || !html.includes("Human transformation is a lifelong journey.")) bad.push(`${file} is missing the shared header or footer`);
+  if (!html.includes('aria-label="Primary"') || !html.includes("© CureSoulLife.org · सृजन, साधना और मोक्ष")) bad.push(`${file} is missing the shared header or footer`);
 }
 const blogHtml = fs.readFileSync(path.join(root, "blog/index.html"), "utf8");
 const blogArticle = fs.readFileSync(path.join(root, "blog/how-to-understand-yourself-better/index.html"), "utf8");
@@ -599,24 +673,21 @@ const blogBan = "Posted on|min read|Leave a comment";
 if (new RegExp(blogBan).test(blogHtml) || new RegExp(blogBan).test(blogArticle) || new RegExp(blogBan).test(blogMindset) || new RegExp(blogBan).test(blogJourneyHtml) || new RegExp(blogBan).test(blogPeaceHtml) || new RegExp(blogBan).test(blogLetGoHtml) || new RegExp(blogBan).test(blogRoutineHtml) || new RegExp(blogBan).test(blogConsciousHtml) || new RegExp(blogBan).test(blogSilenceHtml) || new RegExp(blogBan).test(blogSpiritualHtml) || new RegExp(blogBan).test(blogMindBodyHtml) || new RegExp(blogBan).test(blogGratitudeHtml)) bad.push("blog publishes an unapproved byline, reading time, or comment prompt");
 const storiesHtml = fs.existsSync(path.join(root, "experiences/stories/index.html")) ? fs.readFileSync(path.join(root, "experiences/stories/index.html"), "utf8") : "";
 const practicesHtml = fs.existsSync(path.join(root, "guided-practices/index.html")) ? fs.readFileSync(path.join(root, "guided-practices/index.html"), "utf8") : "";
-const homeReviewLines = [
-  "Krishna Davi",
-  "Aastha Yadav",
-  "Dharma Raj",
-  "much deeper level",
-  "Thankyou so much sir",
-  "best investments",
-  "Google review",
-  "5 out of 5 stars",
-  "experiences/stories/index.html",
-  "They do not establish a typical result"
-];
-for (const line of homeReviewLines) {
-  if (!home.includes(line)) bad.push(`homepage is missing approved review text: ${line}`);
-}
 if (home.includes("Smart Infovision") || home.includes("Satwik Mishra") || home.includes("remarkable personality") || home.includes("very holistic")) bad.push("homepage publishes a review reserved for the stories page");
 if (home.includes("No reflection is published yet.") || home.includes("No recording is published yet.") || home.includes(">Listen<") || home.includes(">Play<") || home.includes('id="home-practices"')) bad.push("homepage shows an empty stories or practices section");
 if (home.includes("months ago") || home.includes("a month ago")) bad.push("homepage publishes a relative review date");
+if (home.includes("<audio") || home.includes(".mp3")) bad.push("homepage publishes playable audio before files are verified");
+const homeLandings = [
+  "programs/life-reset-check-in/index.html",
+  "guided-practices/index.html",
+  "knowledge/index.html",
+  "yoga-ayurveda/index.html",
+  "academy/index.html",
+  "mentorship/index.html"
+];
+for (const route of homeLandings) {
+  if (!home.includes(route)) bad.push(`homepage is missing journey landing link: ${route}`);
+}
 const storyLines = [
   "Real People. Personal Journeys. Meaningful Reflections.",
   "Every personal journey is different. These reflections share individual experiences of guidance, self-understanding and personal growth.",
@@ -641,12 +712,28 @@ for (const line of storyLines) {
 }
 if ((storiesHtml.match(/5 out of 5 stars/g) || []).length !== 5) bad.push("stories page does not show five verified ratings");
 if (storiesHtml.includes("months ago") || storiesHtml.includes("a month ago") || storiesHtml.includes("Local Guide") || storiesHtml.includes("google.com") || storiesHtml.includes("maps.app")) bad.push("stories page publishes a date, profile count, or invented review URL");
-const withheldPracticeTitles = ["Yoga Nidra", "Deep Sleep Meditation", "Sleep Body Scan", "Nervous System Reset", "Progressive Muscle Relaxation", "Overthinking Reset", "Inner Silence Meditation", "Mental Clarity", "Emotional Release"];
-for (const title of withheldPracticeTitles) {
-  if (practicesHtml.includes(title) || home.includes(title)) bad.push(`unpublished practice is public: ${title}`);
+const playablePracticeBan = [">Listen<", ">Play<", "<audio", ".mp3", "No recording is published yet."];
+for (const token of playablePracticeBan) {
+  if (practicesHtml.includes(token) && token !== "No recording is published yet.") {
+    // handled below with the dedicated practices checks
+  }
 }
+if (home.includes("Yoga Nidra") && !home.includes("Coming Soon")) bad.push("homepage lists Yoga Nidra without Coming Soon");
+if ((home.match(/Coming Soon/g) || []).length < 4) bad.push("homepage daily practices are missing Coming Soon markers");
+if (practicesHtml.includes("Yoga Nidra") && !practicesHtml.includes("Coming Soon")) bad.push("guided practices lists Yoga Nidra without Coming Soon");
+if (!practicesHtml.includes("Planned practices") || !practicesHtml.includes("Coming Soon")) bad.push("guided practices page is missing planned Coming Soon practices");
+if (home.includes("five elements") || home.includes("seven chakras") || home.includes("chakra")) bad.push("homepage invents unapproved program themes");
+if (home.includes("Meet our experts") || home.includes("Our experts") || home.includes("Expert credentials")) bad.push("homepage publishes expert profiles");
+if (!home.includes("No expert profiles are published")) bad.push("homepage expert section is missing the no-profiles note");
+if (!home.includes("No payment is collected") && !home.includes("no payment is collected")) bad.push("homepage academy section is missing the no-payment note");
 if (!practicesHtml.includes("The library is being developed.") || !practicesHtml.includes("Rest &amp; Sleep") || !practicesHtml.includes("Calm &amp; Grounding") || !practicesHtml.includes("Awareness &amp; Clarity")) bad.push("guided practices page is missing the library introduction");
-if (practicesHtml.includes(">Listen<") || practicesHtml.includes(">Play<") || practicesHtml.includes("<audio") || practicesHtml.includes(".mp3") || practicesHtml.includes("No recording is published yet.")) bad.push("guided practices page shows a player or an empty-state card");
+if (practicesHtml.includes(">Listen<") || practicesHtml.includes(">Play<") || practicesHtml.includes("<audio") || practicesHtml.includes(".mp3")) bad.push("guided practices page shows a player before audio is verified");
+if (!practicesHtml.includes('data-delivery="ready"') || !practicesHtml.includes('id="privacy"')) bad.push("guided practices page is missing Notify Me consent form");
+if (!fs.readFileSync(path.join(root, "academy/index.html"), "utf8").includes('id="privacy"')) bad.push("academy page is missing Notify Me consent checkbox");
+if (!fs.readFileSync(path.join(root, "programs/life-reset-check-in/index.html"), "utf8").includes("self-reflection tool, not a medical diagnostic assessment") && !fs.readFileSync(path.join(root, "programs/life-reset-check-in/index.html"), "utf8").includes("not a medical diagnostic assessment")) bad.push("life reset check-in page is missing non-diagnostic note");
+if (!fs.readFileSync(path.join(root, "refund-cancellation/index.html"), "utf8").includes("Draft pending owner and legal approval")) bad.push("refund page is missing draft legal notice");
+if (!fs.readFileSync(path.join(root, "knowledge/index.html"), "utf8").includes("Public knowledge articles")) bad.push("knowledge page is missing public articles section");
+if (!fs.readFileSync(path.join(root, "experiences/index.html"), "utf8").includes("Experience directory")) bad.push("experiences page is missing reorganized directory");
 if (!experiences.includes("guided-practices/index.html") || !experiences.includes("experiences/stories/index.html")) bad.push("experiences page is missing a stories or guided-practices link");
 if (!founder.includes("experiences/stories/index.html")) bad.push("founder page is missing the stories link");
 if (!fs.readFileSync(path.join(root, "personal-guidance/index.html"), "utf8").includes("experiences/stories/index.html")) bad.push("personal guidance page is missing the stories link");
@@ -691,7 +778,9 @@ const guidanceRequired = [
   "suicidal thoughts",
   "curesoullife@gmail.com",
   "The owner has confirmed that this mailbox receives email",
-  "send an enquiry from the contact page",
+  "write to curesoullife@gmail.com",
+  "data-delivery=\"ready\"",
+  "I have read the draft Privacy Policy",
   "Heal. Grow. Awaken. Transform."
 ];
 const missingGuidance = guidanceRequired.filter((line) => !guidanceHtml.includes(line));
@@ -825,7 +914,7 @@ const footerSample = fs.readFileSync(path.join(root, "index.html"), "utf8");
 for (const href of ["privacy-policy/index.html", "terms-of-use/index.html", "wellness-disclaimer/index.html"]) {
   if (!footerSample.includes(href)) bad.push(`footer is missing ${href}`);
 }
-console.log(`pages ${files.length}`);
+console.log(`pages ${publicHtml.length} (+${appHtml.length} app shell)`);
 console.log(bad.length ? bad.join("\n") : "links ok");
 console.log(missing.length ? `missing:\n${missing.join("\n")}` : "copy ok");
 console.log(missingOverview.length ? `overview missing:\n${missingOverview.join("\n")}` : "overview ok");

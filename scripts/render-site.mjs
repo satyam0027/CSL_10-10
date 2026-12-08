@@ -1,6 +1,8 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { buildHeaderHtml, COMING_SOON_PAGES } from "./site-header.mjs";
+import { buildFooterHtml, FOOTER_COMING_SOON_PAGES } from "./site-footer.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const arrow = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -22,66 +24,11 @@ const icons = {
   practice: `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 22c3.2-2.4 6.2-3.6 9-3.6S21.8 19.6 25 22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M16 12.5V19" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="16" cy="10.2" r="1.5" fill="currentColor"/></svg>`
 };
 
-const NAV = [
-  ["curesoullife/index.html", "CureSoulLife", "curesoullife"],
-  ["human-transformation/index.html", "Human Transformation", "transformation"],
-  ["human-operating-system/index.html", "Human Operating System™", "hos"],
-  ["knowledge/index.html", "Knowledge", "knowledge"],
-  ["research/index.html", "Research", "research"],
-  ["experiences/index.html", "Experiences", "experiences"],
-  ["community/index.html", "Community", "community"],
-  ["about/index.html", "About", "about"],
-  ["contact/index.html", "Contact", "contact"]
-];
-
-const footerCols = [
-  ["CureSoulLife", [
-    ["curesoullife/index.html", "CureSoulLife overview"],
-    ["about/index.html", "About CureSoulLife"],
-    ["about/founder/index.html", "Founder"]
-  ]],
-  ["Explore", [
-    ["human-transformation/index.html", "Human Transformation"],
-    ["human-operating-system/index.html", "Human Operating System™"],
-    ["human-transformation/life-decoding/index.html", "Life Decoding"],
-    ["knowledge/index.html", "Knowledge"],
-    ["research/index.html", "Research"],
-    ["blog/index.html", "Blog"]
-  ]],
-  ["Experience", [
-    ["experiences/index.html", "Experiences"],
-    ["personal-guidance/index.html", "Personal Guidance"],
-    ["experiences/stories/index.html", "Stories"],
-    ["guided-practices/index.html", "Guided Practices"],
-    ["experiences/retreats/index.html", "Retreats"],
-    ["community/index.html", "Community"],
-    ["community/global-network/index.html", "Global Network"]
-  ]],
-  ["Connect", [
-    ["contact/index.html", "Contact"],
-    ["privacy-policy/index.html", "Privacy Policy (draft)"],
-    ["terms-of-use/index.html", "Terms of Use (draft)"],
-    ["wellness-disclaimer/index.html", "Wellness Disclaimer (draft)"]
-  ]]
-];
-
 function pfx(depth) { return "../".repeat(depth); }
 function url(depth, route) { return `${pfx(depth)}${route}`; }
 
-function navAnchors(depth, current) {
-  return NAV.map(([route, label, id]) => {
-    const currentAttr = current === id ? ` aria-current="page"` : "";
-    return `<a href="${url(depth, route)}"${currentAttr}>${label}</a>`;
-  }).join("");
-}
-
 function shell({ file, depth, current, title, description, body, head = "" }) {
   const p = pfx(depth);
-  const cols = footerCols.map(([heading, links]) => `
-        <nav aria-label="${heading}">
-          <h2 class="footer-heading">${heading}</h2>
-          ${links.map(([route, label]) => `<a href="${url(depth, route)}">${label}</a>`).join("")}
-        </nav>`).join("");
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -107,38 +54,11 @@ ${head}
 ${file === "index.html" ? `  <meta name="google-site-verification" content="PTow7dqA-rwD8YSM_1fAcxvvmANZutDRimZpK52on28" />\n` : ""}</head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header" data-header>
-    <div class="header-inner">
-      <a class="wordmark" data-wordmark href="${url(depth, "index.html")}" aria-label="CureSoulLife home">${mark}<span>CureSoulLife</span></a>
-      <nav class="desktop-nav" aria-label="Primary">${navAnchors(depth, current)}</nav>
-      <a class="btn btn-primary btn-small header-cta" href="${url(depth, "human-transformation/index.html")}">Begin Your Journey${arrow}</a>
-      <details class="nav-details" data-nav>
-        <summary class="nav-toggle" aria-controls="mobile-nav" aria-expanded="false">
-          <span class="menu-label">Menu</span>
-          <span class="close-label">Close</span>
-        </summary>
-        <div class="mobile-panel" id="mobile-nav">
-          <nav aria-label="Mobile">${navAnchors(depth, current)}</nav>
-          <a class="btn btn-primary mobile-cta" href="${url(depth, "human-transformation/index.html")}">Begin Your Journey${arrow}</a>
-        </div>
-      </details>
-    </div>
-  </header>
+${buildHeaderHtml(depth, current)}
   <main id="main" tabindex="-1">
 ${body}
   </main>
-  <footer class="site-footer" data-footer>
-    <div class="container footer-grid">
-      <div class="footer-brand">
-        <p class="footer-name">CureSoulLife</p>
-        <p class="footer-tag">A Human Transformation Institution. Ancient wisdom, modern science, human experience, and practical application.</p>
-      </div>
-      ${cols}
-      <div class="footer-quote">
-        <p class="footer-statement">“Human transformation is a lifelong journey.”</p>
-      </div>
-    </div>
-  </footer>
+${buildFooterHtml(depth)}
   <script src="${p}js/main.js" defer></script>
 </body>
 </html>
@@ -149,8 +69,10 @@ function eyebrow(text) {
   return `<p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span>${text}</p>`;
 }
 
-function cta(depth, route, label, variant = "btn btn-primary") {
-  return `<a class="${variant}" href="${url(depth, route)}">${label}${variant.includes("btn-primary") || variant.includes("btn-light") ? arrow : ""}</a>`;
+function cta(depth, route, label, variant = "btn btn-primary", gaEvent = "") {
+  const ga = gaEvent ? ` data-ga-event="${gaEvent}"` : "";
+  const showArrow = variant.includes("btn-primary") || variant.includes("btn-light");
+  return `<a class="${variant}" href="${url(depth, route)}"${ga}>${label}${showArrow ? arrow : ""}</a>`;
 }
 
 const dimensions = [
@@ -317,72 +239,130 @@ function picture(stem, width, height, alt, { priority = false, lazy = true, pref
 
 function home() {
   const d = 0;
-  const stageItems = stages.map((name, i) => `
-            <li>
-              <span class="journey-index">${String(i + 1).padStart(2, "0")}</span>
-              <span class="journey-node" aria-hidden="true"></span>
-              <h3>${name}</h3>
-            </li>`).join("");
   const hosList = dimensions.map(([, name, label]) => `<li><h3>${name}</h3><p>${label}</p></li>`).join("");
   const hosOrbit = dimensions.map(([key, name, label], i) => `<li class="tone-${i % 5}" style="--i:${i}"><span class="home-hos-icon">${icons[key]}</span><strong>${name}</strong><small>${label}</small></li>`).join("");
-  const perspectives = [
-    ["Ancient Wisdom", icons.wisdom, "Explore philosophical traditions, contemplative practices and inherited ways of understanding human life.", "eco-network", 1200, 1800, "center 30%"],
-    ["Modern Science", icons.science, "Explore relevant scientific research and evolving knowledge about human behaviour, development and wellbeing.", "eco-research", 1200, 800, "center 45%"],
-    ["Human Experience", icons.experience, "Learn from lived experience, reflection and the questions people encounter in everyday life.", "closing-horizon", 1800, 1196, "78% 40%"],
-    ["Practical Application", icons.practice, "Connect understanding with responsible practices, everyday choices and continued reflection.", "page-landscape", 1600, 1067, "center 70%"]
+  const beginCards = [
+    ["Understand Yourself", "Life Reset Check-in", "A reflective starting point for noticing habits, patterns and where life may need attention.", "programs/life-reset-check-in/index.html"],
+    ["Practice Daily", "Free Guided Practices", "Audio-first practices for rest, grounding and clearer attention. Free when published.", "guided-practices/index.html"],
+    ["Learn &amp; Grow", "Human Transformation Library", "Explore knowledge that connects ancient wisdom, modern understanding and lived experience.", "knowledge/index.html"],
+    ["Speak to an Expert", "Yoga &amp; Ayurveda Guidance", "Public landing for Yoga and Ayurveda guidance pathways, including any login requirements.", "yoga-ayurveda/index.html"],
+    ["Explore Courses", "Academy", "Structured learning when Academy courses open. Framework pages remain freely readable.", "academy/index.html"],
+    ["Personal Mentorship", "with Sarvesh Mishra", "Personal mentorship with the founder. Enrolment is not open yet; the landing explains access.", "mentorship/index.html"]
   ];
-  const programs = [
-    ["Life Reset 7", "A seven-day online guided experience across brain, body, relationships, wealth and energy.", "programs/life-reset-7/index.html"],
-    ["LIFE RESET — A Day to Pause, Reconnect &amp; Restart", "A guided day for pause, guided experience, reflection and integration.", "programs/life-reset-one-day/index.html"],
-    ["INNER BALANCE &amp; TRANSFORMATION", "A nine-day online program for sustained reflection, inner balance and behavioural awareness.", "programs/inner-balance-transformation/index.html"]
+  const institutionPoints = [
+    ["About", "about/index.html", "CureSoulLife is a Human Transformation Institution exploring how people can understand themselves more deeply and live with greater awareness, balance, meaning and possibility."],
+    ["Mission", "about/index.html#mission", "To advance human transformation by bringing together Ancient Wisdom, Modern Science and lived human experience through knowledge, research, practical application and community."],
+    ["Vision", "about/index.html#vision", "A world where human transformation becomes part of lifelong learning—curious, responsible and continuous."],
+    ["Philosophy", "about/index.html#philosophy", "Openness, integration and responsibility: different perspectives in conversation, applied with care."]
+  ];
+  const dailyPractices = [
+    ["Yoga Nidra", "30 min audio", "Coming Soon"],
+    ["Deep Sleep Meditation", "30 min audio", "Coming Soon"],
+    ["Overthinking Reset", "20 min audio", "Coming Soon"],
+    ["Daily Yoga", "Video", "Coming Soon"]
+  ];
+  const checkinPoints = [
+    ["33 Questions", "A structured self-reflection sequence."],
+    ["Free Basic Insights", "Introductory reflections when the tool is connected."],
+    ["Private Results", "Results stay with you; nothing is shown as a medical report."]
+  ];
+  const expertCards = [
+    ["Yoga &amp; Wellness Guidance", "General yoga, physical practice and healthy routine education.", "guidance/yoga-expert/index.html"],
+    ["Ayurveda &amp; Lifestyle Guidance", "Lifestyle, routine and wellness education grounded in Ayurveda themes.", "guidance/ayurveda-expert/index.html"]
+  ];
+  const guidanceThemes = [
+    "One-to-One Guidance",
+    "Customized Mentorship",
+    "Leadership &amp; Business Clarity",
+    "International Mentorship"
+  ];
+  const academyCourses = [
+    "Human Operating System™ Foundation Course",
+    "Human Mind &amp; Behaviour",
+    "Ancient Wisdom for Modern Life",
+    "Yoga &amp; Ayurveda Foundation"
+  ];
+  const homePrograms = [
+    ["Life Reset 7", "7-day online", "A seven-day online guided experience across brain, body, relationships, wealth and energy.", "programs/life-reset-7/index.html"],
+    ["Inner Balance &amp; Transformation", "9-day online", "A nine-day online guided program for sustained reflection on inner balance and behavioural awareness.", "programs/inner-balance-transformation/index.html"],
+    ["Life Reset One Day", "One-day retreat", "A guided day to pause, reconnect and restart—space for reflection and integration away from everyday routines.", "programs/life-reset-one-day/index.html"]
+  ];
+  const insightLinks = [
+    ["Learning topics", "knowledge/index.html", "Browse domains across human understanding, living well and inner development."],
+    ["Research insights", "research/index.html", "How CureSoulLife approaches evidence, limits and responsible inquiry."],
+    ["Stories", "experiences/stories/index.html", "Published personal reflections. Each one is one person's account."],
+    ["Updates", "blog/index.html", "Articles and educational writing from the CureSoulLife blog."]
+  ];
+  const latestArticles = blogPosts.slice(0, 3);
+  const startWithYou = [
+    ["Free Guided Practices", "guided-practices/index.html", "Coming Soon", "Audio library is public to browse; recordings publish only when verified."],
+    ["Free Learning Library", "knowledge/index.html", "Open to read", "Published knowledge pages do not require a login."],
+    ["Life Reset Check-in", "programs/life-reset-check-in/index.html", "Coming Soon", "Interactive check-in is not connected yet."],
+    ["Initial Expert Guidance", "yoga-ayurveda/index.html", "Coming Soon", "Free initial guidance opens after experts are verified."]
   ];
   return `
     <section class="hero home-hero" aria-labelledby="hero-title">
       <div class="hero-copy">
-        ${eyebrow("CureSoulLife · Human Transformation")}
+        ${eyebrow("CureSoulLife")}
         <h1 id="hero-title">Understand Yourself. Transform Your Life.</h1>
-        <p class="support">Explore a more conscious way of living through self-awareness, ancient wisdom, modern understanding and meaningful daily practices.</p>
+        <p class="support">A Global Human Transformation Institution integrating ancient wisdom, modern knowledge, guided practices and conscious living.</p>
         <p class="statement">Heal. Grow. Awaken. Transform.</p>
         <div class="cta-row">
-          ${cta(d, "programs/index.html", "Explore Our Programs")}
-          ${cta(d, "personal-guidance/index.html", "Discover Personal Guidance", "btn btn-secondary")}
+          ${cta(d, "register/index.html", "Start Your Free Journey", "btn btn-primary", "join_free")}
+          ${cta(d, "human-operating-system/index.html", "Explore Our Framework", "btn btn-secondary")}
         </div>
+        <p class="home-benefit-line">Free Membership · Guided Practices · Learning · Expert Guidance</p>
       </div>
       <div class="hero-media">
         ${picture("closing-horizon", 1800, 1196, "A person on a rocky ridge above misty valleys in warm light", { priority: true, lazy: false })}
       </div>
     </section>
 
-    <section class="section section-sand home-institution" aria-labelledby="about-title">
+    <section class="section section-sand" id="home-begin" aria-labelledby="begin-title">
       <div class="container">
-        <div class="home-intro reveal">
-          <div>
-            ${eyebrow("What is CureSoulLife?")}
-            <h2 id="about-title">A Human Transformation Institution.</h2>
-            <p class="support">CureSoulLife brings together Ancient Wisdom, Modern Science, Human Experience and Practical Application. The purpose is to create conditions in which people can understand themselves more deeply and live with greater awareness, balance, meaning and possibility.</p>
-            <p class="support">We have never known more. Yet many of us are struggling to live well. Our purpose is not to tell people who to become.</p>
-          </div>
-          <blockquote class="pull quote"><p>A modern institution born from timeless wisdom.</p></blockquote>
+        <div class="section-head reading-block reveal">
+          ${eyebrow("Begin")}
+          <h2 id="begin-title">Your Journey Begins Here</h2>
+          <p class="support">Choose how you want to begin.</p>
         </div>
-        <p class="approach-kicker reveal">Four perspectives. A more integrated understanding.</p>
-        <div class="home-perspectives reveal">
-          ${perspectives.map(([title, , copy, stem, w, h, pos]) => `<article class="home-photo-card">
-            <figure class="home-photo-card-media" style="--pos:${pos}">${picture(stem, w, h, "")}</figure>
-            <div class="home-photo-card-body"><h3>${title}</h3><p>${copy}</p></div>
+        <div class="home-begin-grid reveal">
+          ${beginCards.map(([title, label, copy, route]) => `
+          <a class="home-begin-card" href="${url(d, route)}">
+            <h3>${title}</h3>
+            <p class="home-begin-label">${label}</p>
+            <p>${copy}</p>
+            <span class="link-arrow">Open landing${arrow}</span>
+          </a>`).join("")}
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-white home-institution" aria-labelledby="institution-title">
+      <div class="container">
+        <div class="section-head reading-block reveal">
+          ${eyebrow("The institution")}
+          <h2 id="institution-title">More Than Wellness. A Human Transformation Institution.</h2>
+          <p class="support">Short summaries from About, Mission, Vision and Philosophy. Full detail lives on dedicated pages.</p>
+        </div>
+        <div class="home-institution-grid reveal">
+          ${institutionPoints.map(([title, route, copy]) => `
+          <article>
+            <h3>${title}</h3>
+            <p>${copy}</p>
+            ${textLink(d, route, `Read ${title}`)}
           </article>`).join("")}
         </div>
-        <p class="section-note">These perspectives are held with equal weight. Traditional understanding and scientific evidence are not treated as interchangeable.</p>
         <div class="cta-row">${cta(d, "curesoullife/index.html", "Discover CureSoulLife")}</div>
       </div>
     </section>
 
-    <section class="section section-white home-hos" aria-labelledby="hos-title">
+    <section class="section home-hos" aria-labelledby="hos-title">
       <div class="container home-hos-grid">
         <div class="home-hos-text reveal">
-          ${eyebrow("The Human Operating System™")}
-          <h2 id="hos-title">Nine interconnected dimensions of human life.</h2>
-          <p class="support">A holistic framework for exploring the different dimensions of human life and how they relate to everyday experience, choices and development.</p>
-          <div class="cta-row">${cta(d, "human-operating-system/index.html", "Explore Human Operating System™")}</div>
+          ${eyebrow("Our Core Intellectual Property")}
+          <h2 id="hos-title">The Human Operating System™</h2>
+          <p class="support">Nine approved dimensions for exploring human life: Body, Mind, Emotion, Energy, Relationships, Purpose, Work &amp; Wealth, Consciousness and Legacy.</p>
+          <div class="cta-row">${cta(d, "human-operating-system/index.html", "Explore the Human Operating System™")}</div>
         </div>
         <div class="home-hos-figure reveal">
           <div class="home-hos-orbit" aria-hidden="true">
@@ -395,124 +375,180 @@ function home() {
       </div>
     </section>
 
-    <section class="section home-paths" id="home-programs" aria-labelledby="programs-title">
+    <section class="section section-sand" id="home-daily" aria-labelledby="daily-title">
       <div class="container">
         <div class="section-head reading-block reveal">
-          ${eyebrow("Programs &amp; Experiences")}
-          <h2 id="programs-title">Three developed programs. Registration is closed.</h2>
-          <p class="support">Each program page separates the published description, any verified past delivery, and whether registration is open. Closed registration does not show whether a program has been conducted before.</p>
+          ${eyebrow("Daily practice")}
+          <h2 id="daily-title">A Little Time for Yourself, Every Day.</h2>
+          <p class="support">Audio first. Free when published. A founder photograph is not required. Practices stay Coming Soon until the file is verified.</p>
         </div>
-        <div class="community-cards community-wide reveal">
-          ${programs.map(([name, copy, route]) => `<article><h3>${name}</h3><p>${copy}</p><p>Program developed. Previous delivery is not recorded here. Registration is closed.</p>${textLink(d, route, "View program")}</article>`).join("")}
+        <div class="home-practice-grid reveal">
+          ${dailyPractices.map(([title, format, status]) => `
+          <article class="home-practice-card">
+            <p class="home-practice-status">${status}</p>
+            <h3>${title}</h3>
+            <p>${format} · Free</p>
+          </article>`).join("")}
         </div>
-        <div class="cta-row">
-          ${cta(d, "programs/index.html", "Explore Our Programs")}
-          ${cta(d, "experiences/index.html", "Explore Experiences", "btn btn-secondary")}
+        <div class="cta-row">${cta(d, "guided-practices/index.html", "Explore Free Practice Library")}</div>
+      </div>
+    </section>
+
+    <section class="section section-white" id="home-checkin" aria-labelledby="checkin-title">
+      <div class="container home-checkin-grid">
+        <div class="reveal">
+          ${eyebrow("Life Reset Check-in")}
+          <h2 id="checkin-title">How Well Do You Understand Your Life?</h2>
+          <p class="support">Explore habits, emotional patterns, lifestyle and wellbeing through a self-reflection tool.</p>
+          <ul class="home-checkin-points">
+            ${checkinPoints.map(([title, copy]) => `<li><strong>${title}</strong><span>${copy}</span></li>`).join("")}
+          </ul>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="${url(d, "programs/life-reset-check-in/index.html")}" data-ga-event="check_in">Start Your Free Check-in<span class="btn-status">Coming Soon</span>${arrow}</a>
+          </div>
+          <p class="section-note">A self-reflection tool, not a medical diagnostic assessment. No price is shown yet.</p>
         </div>
       </div>
     </section>
 
-    <section class="section section-white" id="home-guidance" aria-labelledby="guidance-title">
-      <div class="container reading-block reveal">
-        ${eyebrow("Personal Guidance")}
-        <h2 id="guidance-title">Understand your patterns. Find your direction.</h2>
-        <p class="support">Personal guidance for self-awareness, life clarity, conscious decision-making and meaningful personal growth. It is guided by Sarvesh Mishra, Founder, CureSoulLife.</p>
-        <p class="support">It is not a replacement for licensed mental health care, and selecting it here does not open a booking.</p>
-        <div class="cta-row">${cta(d, "personal-guidance/index.html", "Discover Personal Guidance")}</div>
-      </div>
-    </section>
-
-    <section class="section section-sand" id="home-stories" aria-labelledby="stories-title">
+    <section class="section section-sand" id="home-expert-guidance" aria-labelledby="expert-guidance-title">
       <div class="container">
         <div class="section-head reading-block reveal">
-          ${eyebrow("Real experiences")}
-          <h2 id="stories-title">Individual reflections.</h2>
-          <p class="support">These are three published Google reviews. Each one is one person's account. They do not establish a typical result, a success rate, or a guarantee.</p>
+          ${eyebrow("Expert guidance")}
+          <h2 id="expert-guidance-title">You Don't Have to Figure Everything Out Alone.</h2>
+          <p class="support">Free Initial Guidance is Coming Soon until experts are verified. No expert profiles are published on this page.</p>
         </div>
-        <div class="community-cards community-wide reveal">
-          ${homepageReviews().map((review) => reviewCard(review)).join("")}
+        <div class="home-expert-grid reveal">
+          ${expertCards.map(([title, copy, route]) => `
+          <article class="home-expert-card">
+            <p class="home-practice-status">Coming Soon</p>
+            <h3>${title}</h3>
+            <p>${copy}</p>
+            <p class="home-begin-label">Free Initial Guidance</p>
+            ${textLink(d, route, "View landing")}
+          </article>`).join("")}
         </div>
-        <div class="cta-row">${cta(d, "experiences/stories/index.html", "Read all reflections")}</div>
       </div>
     </section>
 
-    <section class="section section-white home-founder" aria-labelledby="founder-name">
+    <section class="section section-white home-founder-guidance" id="home-personal-guidance" aria-labelledby="personal-guidance-title">
       <div class="container founder-grid">
         <div class="founder-copy reveal">
-          ${eyebrow("The founder")}
-          <h2 class="founder-name" id="founder-name">Sarvesh Mishra</h2>
+          ${eyebrow("Founder-led Personal Guidance")}
+          <h2 id="personal-guidance-title">Understand Your Patterns. Find Your Direction.</h2>
+          <h3 class="founder-name">Sarvesh Mishra</h3>
           <p class="founder-identity">Media, IP &amp; Wellness Entrepreneur</p>
           <p class="founder-identity founder-identity-sub">Founder, CureSoulLife <span aria-hidden="true">|</span> Creator of Human Operating System™</p>
-          <p class="support">CureSoulLife is shaped by a continuing exploration of human behaviour, ancient wisdom, modern knowledge, personal understanding and the possibilities of human transformation.</p>
-          <div class="cta-row">${cta(d, "about/founder/index.html", "Meet the Founder")}</div>
+          <ul class="home-guidance-themes">
+            ${guidanceThemes.map((theme) => `<li>${theme}</li>`).join("")}
+          </ul>
+          <div class="cta-row">
+            ${cta(d, "contact/index.html?enquiry=personal_guidance", "Book Personal Guidance", "btn btn-primary", "guidance_enquiry")}
+            ${cta(d, "mentorship/index.html", "Explore Mentorship", "btn btn-secondary")}
+          </div>
+          <p class="section-note">Book Personal Guidance opens an enquiry for now. It does not confirm a booking, fee or session.</p>
         </div>
         <figure class="founder-figure reveal">
-          <div class="portrait-placeholder portrait-monogram" role="img" aria-label="Monogram placeholder for Sarvesh Mishra. An approved photograph is not shown.">
+          <div class="portrait-placeholder portrait-monogram" role="img" aria-label="Monogram for Sarvesh Mishra. An approved portrait photograph is not published yet.">
             <span class="portrait-mark" aria-hidden="true">SM</span>
           </div>
         </figure>
       </div>
     </section>
 
-    <section class="section home-journey" aria-labelledby="journey-title">
-      <div class="container home-journey-grid">
-        <div class="home-journey-main">
-          <div class="section-head section-header reveal">
-            ${eyebrow("Human Transformation")}
-            <h2 id="journey-title">Transformation is a lifelong journey.</h2>
-            <p class="support">Meaningful change can begin with awareness, deepen through understanding, and take shape through practice, integration and contribution.</p>
-          </div>
-          <div class="journey-block timeline diagram reveal">
-            <ol class="journey">${stageItems}</ol>
-            <svg class="journey-arc" viewBox="0 0 1000 64" preserveAspectRatio="xMidYMin meet" aria-hidden="true" focusable="false">
-              <path class="journey-return" d="M929 6C929 58 71 58 71 6" fill="none" stroke="currentColor" stroke-width="1.25"/>
-              <path d="M63 16 71 6l8 10" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <p class="journey-note">These stages are not strictly linear. People may revisit different stages throughout life. They are a conceptual framework, not a validated psychological model, a fixed ranking, or a guaranteed sequence.</p>
-          </div>
-          <div class="cta-row">${cta(d, "human-transformation/index.html", "Explore Human Transformation")}</div>
+    <section class="section" id="home-academy" aria-labelledby="academy-title">
+      <div class="container">
+        <div class="section-head reading-block reveal">
+          ${eyebrow("Academy")}
+          <h2 id="academy-title">Learn. Understand. Transform.</h2>
+          <p class="support">Proposed course categories. Notify Me is available; no payment is collected here.</p>
         </div>
-        <figure class="home-journey-media reveal">
-          ${picture("institutional-hills", 1800, 1072, "A winding road through green hills at sunrise")}
-        </figure>
+        <div class="home-academy-grid reveal">
+          ${academyCourses.map((title) => `
+          <article class="home-academy-card">
+            <h3>${title}</h3>
+            <p class="home-practice-status">Notify Me</p>
+            <p>Proposed category. A syllabus, fee and enrolment are not published.</p>
+            ${textLink(d, "contact/index.html?enquiry=notify_me", "Notify Me", "notify_me")}
+          </article>`).join("")}
+        </div>
+        <div class="cta-row">${cta(d, "academy/index.html", "Explore Academy")}</div>
       </div>
     </section>
 
-    <section class="section section-sand" id="home-vision" aria-labelledby="vision-title">
-      <div class="container reading-block reveal">
-        ${eyebrow("Global vision")}
-        <h2 id="vision-title">A world where human transformation is part of lifelong learning.</h2>
-        <p class="support">The Global Network is a developing institutional vision. It does not represent active offices, centres, or partnerships.</p>
-        <div class="cta-row">
-          ${cta(d, "knowledge/index.html", "Explore Knowledge", "btn btn-secondary")}
-          ${cta(d, "research/index.html", "Explore Research", "btn btn-secondary")}
-          ${cta(d, "community/index.html", "Explore Community", "btn btn-secondary")}
-          ${cta(d, "community/global-network/index.html", "Explore Global Network", "btn btn-secondary")}
+    <section class="section section-sand" id="home-programs" aria-labelledby="programs-title">
+      <div class="container">
+        <div class="section-head reading-block reveal">
+          ${eyebrow("Programs")}
+          <h2 id="programs-title">Developed programs. Registration is closed.</h2>
+          <p class="support">Each program page separates the published description, any verified past delivery, and whether registration is open.</p>
         </div>
+        <div class="home-program-grid reveal">
+          ${homePrograms.map(([title, format, copy, route]) => `
+          <article>
+            <p class="home-begin-label">${format}</p>
+            <h3>${title}</h3>
+            <p>${copy}</p>
+            <p>Program developed. Previous delivery is not recorded here. Registration is closed.</p>
+            ${textLink(d, route, "View program")}
+          </article>`).join("")}
+        </div>
+        <div class="cta-row">${cta(d, "programs/index.html", "Explore Our Programs")}</div>
       </div>
     </section>
 
-    <section class="finale finale-plain cta-section cta-forest home-finale" aria-labelledby="finale-title">
+    <section class="section section-white" id="home-insights" aria-labelledby="insights-title">
+      <div class="container">
+        <div class="section-head reading-block reveal">
+          ${eyebrow("Knowledge, Research &amp; Insights")}
+          <h2 id="insights-title">Learn from articles, research and lived reflection.</h2>
+          <p class="support">Latest articles, learning topics, research insights, stories and updates.</p>
+        </div>
+        <div class="home-article-grid reveal">
+          ${latestArticles.map((post) => `
+          <article>
+            <h3>${post.title}</h3>
+            <p>${post.description}</p>
+            ${textLink(d, `blog/${post.slug}/index.html`, post.readLabel)}
+          </article>`).join("")}
+        </div>
+        <div class="home-insight-links reveal">
+          ${insightLinks.map(([title, route, copy]) => `
+          <a class="home-insight-link" href="${url(d, route)}">
+            <strong>${title}</strong>
+            <span>${copy}</span>
+          </a>`).join("")}
+        </div>
+        <div class="cta-row">${cta(d, "knowledge/index.html", "Explore Knowledge Hub")}</div>
+      </div>
+    </section>
+
+    <section class="finale finale-plain cta-section cta-forest home-finale" aria-labelledby="start-with-you-title">
       <figure class="finale-media" aria-hidden="true">
         ${picture("question-forest", 1600, 1066, "")}
       </figure>
       <div class="finale-inner">
-        <p class="eyebrow eyebrow-on-dark"><span class="eyebrow-rule" aria-hidden="true"></span>Explore your next step</p>
-        <h2 id="finale-title">What would become possible if you understood yourself more deeply?</h2>
-        <div class="finale-copy">
-          <p>There is no single path to transformation.</p>
-          <p>You can send an enquiry from the contact page, or write to curesoullife@gmail.com.</p>
+        <p class="eyebrow eyebrow-on-dark"><span class="eyebrow-rule" aria-hidden="true"></span>Membership</p>
+        <h2 id="start-with-you-title">Your Journey Starts With You.</h2>
+        <div class="home-start-grid">
+          ${startWithYou.map(([title, route, status, copy]) => `
+          <a class="home-start-card" href="${url(d, route)}">
+            <span class="home-practice-status">${status}</span>
+            <strong>${title}</strong>
+            <span>${copy}</span>
+          </a>`).join("")}
         </div>
         <div class="cta-row">
-          ${cta(d, "contact/index.html", "Contact CureSoulLife", "btn btn-light")}
-          ${cta(d, "programs/index.html", "Explore Our Programs", "btn btn-ghost-light")}
+          ${cta(d, "register/index.html", "Create Your Free Account", "btn btn-light", "join_free")}
         </div>
+        <p class="finale-enquiry">No payment required to join.</p>
       </div>
     </section>`;
 }
 
-function textLink(depth, route, label) {
-  return `<a class="link-arrow" href="${url(depth, route)}">${label}${arrow}</a>`;
+function textLink(depth, route, label, gaEvent = "") {
+  const ga = gaEvent ? ` data-ga-event="${gaEvent}"` : "";
+  return `<a class="link-arrow" href="${url(depth, route)}"${ga}>${label}${arrow}</a>`;
 }
 
 function pageHero(depth, kicker, title, lede) {
@@ -1843,6 +1879,7 @@ function knowledgePage(depth) {
             ${eyebrow("CureSoulLife Knowledge")}
             <h1>Understand more. Explore deeper. Live with greater awareness.</h1>
             <p class="lede">The way we understand ourselves shapes the way we live. Explore knowledge that brings together Ancient Wisdom, Modern Science and lived human experience to help you understand human life more deeply and apply what you learn with greater intention.</p>
+            <p class="section-note">Access: the Human Transformation Library is public to read. No login is required for published articles and guides. Saving a reading list or member-only series—when those exist—may require free membership. Join Free is Coming Soon.</p>
             <div class="cta-row">
               <a class="btn btn-primary" href="#knowledge-domains">Explore Knowledge${arrow}</a>
               <a class="btn btn-secondary" href="${url(depth, "human-transformation/index.html")}">Discover Human Transformation${arrow}</a>
@@ -1912,7 +1949,34 @@ function knowledgePage(depth) {
       </div>
     </section>
 
-    <section class="section section-white" id="knowledge-frameworks" aria-labelledby="frameworks-knowledge-title">
+    <section class="section section-sand" id="knowledge-public-articles" aria-labelledby="public-articles-title">
+      <div class="container">
+        <div class="section-head reading-block">
+          <h2 id="public-articles-title">Public knowledge articles</h2>
+          <p class="support">Published blog articles stay public to read. No login is required. Member-only reading lists, when they exist, will be marked separately.</p>
+        </div>
+        <div class="community-cards community-wide">
+          ${blogPosts.slice(0, 6).map((post) => `<article><h3>${post.title}</h3><p>${post.description}</p>${textLink(depth, `blog/${post.slug}/index.html`, post.readLabel)}</article>`).join("")}
+        </div>
+        <div class="cta-row">${cta(depth, "blog/index.html", "Explore all articles")}</div>
+      </div>
+    </section>
+
+    <section class="section section-white" id="knowledge-topics" aria-labelledby="knowledge-topics-title">
+      <div class="container">
+        <div class="section-head reading-block">
+          <h2 id="knowledge-topics-title">Dedicated topic pages</h2>
+          <p class="support">Yoga, Meditation and Ayurveda now have public topic landings. They do not invent class schedules, prices or expert profiles.</p>
+        </div>
+        <div class="community-cards community-wide">
+          <article><h3>Yoga</h3><p>Movement and practice themes across knowledge and guided practices.</p>${textLink(depth, "yoga/index.html", "Explore Yoga")}</article>
+          <article><h3>Meditation</h3><p>Attention and awareness themes linked to the practice library.</p>${textLink(depth, "meditation/index.html", "Explore Meditation")}</article>
+          <article><h3>Ayurveda</h3><p>Lifestyle and wellness education themes.</p>${textLink(depth, "ayurveda/index.html", "Explore Ayurveda")}</article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="knowledge-frameworks" aria-labelledby="frameworks-knowledge-title">
       <div class="container">
         <div class="section-head reading-block">
           <h2 id="frameworks-knowledge-title">Move from understanding to deeper exploration.</h2>
@@ -2305,7 +2369,7 @@ function experiencesPage(depth) {
             <h1>Some things are understood through knowledge. Others through experience.</h1>
             <p class="lede">CureSoulLife explores how understanding can become part of everyday life through guided practices, shared learning and immersive experiences. Each experience is designed with a clear purpose, thoughtful facilitation and respect for the individual journey.</p>
             <div class="cta-row">
-              <a class="btn btn-primary" href="#experience-formats">Explore Experiences${arrow}</a>
+              <a class="btn btn-primary" href="#experience-directory">Explore Experiences${arrow}</a>
               <a class="btn btn-secondary" href="${url(depth, "human-transformation/index.html")}">Explore Human Transformation${arrow}</a>
             </div>
           </div>
@@ -2315,6 +2379,24 @@ function experiencesPage(depth) {
         </div>
       </div>
     </header>
+
+    <section class="section section-sand" id="experience-directory" aria-labelledby="experience-directory-title">
+      <div class="container">
+        <div class="section-head reading-block">
+          ${eyebrow("Experience directory")}
+          <h2 id="experience-directory-title">Choose a starting point.</h2>
+          <p class="support">Public destinations for practice, programs, retreats, stories and guidance. Items that are not live are marked Coming Soon.</p>
+        </div>
+        <div class="community-cards community-wide">
+          <article><h3>Guided Practices</h3><p>Audio-first library. Recordings publish only after verification.</p><p class="home-practice-status">Library in development</p>${textLink(depth, "guided-practices/index.html", "Explore Guided Practices")}</article>
+          <article><h3>Programs</h3><p>Three developed programs. Registration is closed. No prices published.</p>${textLink(depth, "programs/index.html", "Explore Programs")}</article>
+          <article><h3>Retreats</h3><p>Approach to immersive experiences. Confirmed retreat listings appear only when verified.</p>${textLink(depth, "experiences/retreats/index.html", "Explore Retreats")}</article>
+          <article><h3>Stories</h3><p>Published personal reflections. Each one is one person's account.</p>${textLink(depth, "experiences/stories/index.html", "Read stories")}</article>
+          <article><h3>Personal Guidance</h3><p>Founder-led reflective conversations. Enquiry only; no invented fee.</p>${textLink(depth, "personal-guidance/index.html", "Personal Guidance")}</article>
+          <article><p class="home-practice-status">Coming Soon</p><h3>Life Reset Check-in</h3><p>Free self-reflection tool. Not a medical diagnostic assessment.</p>${textLink(depth, "programs/life-reset-check-in/index.html", "Life Reset Check-in", "check_in")}</article>
+        </div>
+      </div>
+    </section>
 
     <section class="section section-white" id="experiences-why" aria-labelledby="experiences-why-title">
       <div class="container about-duo about-duo-wide">
@@ -2520,17 +2602,24 @@ function personalGuidancePage(depth) {
     <section class="section section-sand" id="guidance-begin" aria-labelledby="guidance-begin-title">
       <div class="container reading-block">
         <h2 id="guidance-begin-title">Contact and next steps</h2>
-        <p class="support">If you would like to explore whether Personal Guidance is appropriate for your situation, you may contact CureSoulLife with a brief enquiry.</p>
-        <p class="support"><strong>Contact:</strong> curesoullife@gmail.com</p>
-        <p class="support">Visitors may write directly to this address, or send an enquiry from the contact page. The owner has confirmed that this mailbox receives email.</p>
-        <p class="support">Session availability, suitability and any professional fees will be confirmed before a session is agreed.</p>
+        <p class="support">If you would like to explore whether Personal Guidance is appropriate for your situation, send an enquiry below or write to curesoullife@gmail.com.</p>
+        <p class="support">The owner has confirmed that this mailbox receives email. Session availability, suitability and any professional fees will be confirmed before a session is agreed. No price is published on this page.</p>
         <div class="cta-row">
-          ${cta(depth, "contact/index.html", "Go to Contact")}
+          <a class="btn btn-primary" href="#notify-form" data-ga-event="guidance_enquiry">Book Personal Guidance / Send enquiry${arrow}</a>
+          ${cta(depth, "mentorship/index.html", "Explore Mentorship", "btn btn-secondary")}
           ${cta(depth, "experiences/stories/index.html", "Read reflections", "btn btn-secondary")}
         </div>
+        <p class="section-note">Legal pages linked from this site remain drafts pending owner and legal approval.</p>
         <p class="founder-close-line">Heal. Grow. Awaken. Transform.</p>
       </div>
-    </section>`;
+    </section>
+    ${notifyEnquiryForm(depth, {
+      title: "Personal Guidance enquiry",
+      intro: "This form uses the same FormSubmit delivery method as the contact page. Sending an enquiry does not confirm a booking, fee or session.",
+      category: "personal_guidance",
+      categoryLabel: "Personal Guidance",
+      defaultMessage: "I would like to enquire about Personal Guidance with Sarvesh Mishra."
+    })}`;
 }
 
 function storiesPage(depth) {
@@ -2595,6 +2684,12 @@ function guidedPracticesPage(depth) {
     ["Calm &amp; Grounding", "Practices in this area are intended for slowing down and returning attention to the body and the breath."],
     ["Awareness &amp; Clarity", "Practices in this area are intended for noticing thought and returning to a steadier kind of attention."]
   ];
+  const planned = [
+    ["Yoga Nidra", "30 min audio", "Rest &amp; Sleep"],
+    ["Deep Sleep Meditation", "30 min audio", "Rest &amp; Sleep"],
+    ["Overthinking Reset", "20 min audio", "Awareness &amp; Clarity"],
+    ["Daily Yoga", "Video", "Calm &amp; Grounding"]
+  ];
   return `
     <header class="page-hero" id="practices-hero">
       <div class="container">
@@ -2609,6 +2704,7 @@ function guidedPracticesPage(depth) {
           ${eyebrow("CureSoulLife · Guided Practices")}
           <h1>Guided Practices</h1>
           <p class="lede">CureSoulLife is preparing an audio-first library for rest, grounding and a quieter kind of attention. A recording is added only after its audio file has been checked. The library is being developed.</p>
+          <p class="section-note">Access: this public library page does not require a login. Playing published audio will stay free. Saving favourites or a practice history—when those tools exist—may require free membership login. Join Free remains Coming Soon.</p>
         </div>
       </div>
     </header>
@@ -2624,6 +2720,22 @@ function guidedPracticesPage(depth) {
         ${visible.length ? `<div class="community-cards">${cards}</div>` : ""}
       </div>
     </section>
+    <section class="section section-sand" id="practice-planned" aria-labelledby="practice-planned-title">
+      <div class="container">
+        <div class="section-head reading-block">
+          <h2 id="practice-planned-title">Planned practices</h2>
+          <p class="support">These titles are Coming Soon. They are listed for orientation only. No audio player, download or Listen link is published until a file is verified.</p>
+        </div>
+        <div class="community-cards community-wide">
+          ${planned.map(([title, format, area]) => `<article><p class="home-practice-status">Coming Soon</p><h3>${title}</h3><p>${format} · Free when published · ${area}</p></article>`).join("")}
+        </div>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#notify-form" data-ga-event="notify_me">Notify Me${arrow}</a>
+          ${cta(depth, "meditation/index.html", "Meditation", "btn btn-secondary")}
+          ${cta(depth, "yoga/index.html", "Yoga", "btn btn-secondary")}
+        </div>
+      </div>
+    </section>
     <section class="section" id="practice-care" aria-labelledby="practice-care-title">
       <div class="container reading-block">
         <h2 id="practice-care-title">Care and limits</h2>
@@ -2633,10 +2745,16 @@ function guidedPracticesPage(depth) {
           ${cta(depth, "experiences/index.html", "Explore Experiences")}
           ${cta(depth, "personal-guidance/index.html", "Discover Personal Guidance", "btn btn-secondary")}
           ${cta(depth, "programs/index.html", "Explore Our Programs", "btn btn-secondary")}
-          ${cta(depth, "contact/index.html", "Contact CureSoulLife", "btn btn-secondary")}
         </div>
       </div>
-    </section>`;
+    </section>
+    ${notifyEnquiryForm(depth, {
+      title: "Notify Me about guided practices",
+      intro: "Ask to be notified when verified practice recordings are published. This form uses the same FormSubmit delivery method as the contact page.",
+      category: "notify_me",
+      categoryLabel: "Notify Me",
+      defaultMessage: "Please notify me when Guided Practices recordings are published."
+    })}`;
 }
 
 function programStatus(delivery) {
@@ -2718,7 +2836,7 @@ function programsPage(depth) {
         <div class="reading-block">
           ${eyebrow("CureSoulLife · Programs")}
           <h1>Programs</h1>
-          <p class="lede">Three developed programs. Each page separates the published description, any verified past delivery, and whether registration is open.</p>
+          <p class="lede">Three developed programs. Each page separates the published description, any verified past delivery, and whether registration is open. No prices are published.</p>
         </div>
       </div>
     </header>
@@ -2733,14 +2851,37 @@ function programsPage(depth) {
       </div>
     </section>
 
+    <section class="section section-sand" id="programs-related" aria-labelledby="programs-related-title">
+      <div class="container">
+        <div class="section-head reading-block">
+          <h2 id="programs-related-title">Related pathways</h2>
+        </div>
+        <div class="community-cards community-wide">
+          <article><p class="home-practice-status">Coming Soon</p><h3>Life Reset Check-in</h3><p>A free self-reflection tool. Not a medical diagnostic assessment. No price is shown.</p>${textLink(depth, "programs/life-reset-check-in/index.html", "Life Reset Check-in", "check_in")}</article>
+          <article><p class="home-practice-status">Coming Soon</p><h3>Daily Membership</h3><p>Membership tools are not sold on this website yet.</p>${textLink(depth, "membership/daily/index.html", "Daily Membership")}</article>
+          <article><h3>Academy</h3><p>Proposed course categories with Notify Me. No payment is collected there.</p>${textLink(depth, "academy/index.html", "Explore Academy")}</article>
+        </div>
+      </div>
+    </section>
+
     <section class="section" id="programs-boundary" aria-labelledby="programs-boundary-title">
       <div class="container reading-block">
         <h2 id="programs-boundary-title">Care and limits</h2>
         <p class="support">These programs are not a replacement for licensed mental health care, medical treatment, crisis support or other regulated professional services. Individual responses vary, and a program does not guarantee a result.</p>
         <p class="section-note">People experiencing severe psychological distress, suicidal thoughts or an immediate safety concern should seek qualified professional or emergency support.</p>
-        <div class="cta-row">${cta(depth, "experiences/index.html", "Back to Experiences", "btn btn-secondary")}</div>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#notify-form" data-ga-event="notify_me">Notify Me / Send an enquiry${arrow}</a>
+          ${cta(depth, "experiences/index.html", "Back to Experiences", "btn btn-secondary")}
+        </div>
       </div>
-    </section>`;
+    </section>
+    ${notifyEnquiryForm(depth, {
+      title: "Program expression of interest",
+      intro: "Registration remains closed. An expression of interest does not reserve a place or take payment. This form uses the same FormSubmit delivery method as the contact page.",
+      category: "programs_retreats",
+      categoryLabel: "Programs &amp; Retreats",
+      defaultMessage: "I would like to be notified about future CureSoulLife programs."
+    })}`;
 }
 
 function lifeResetSevenPage(depth) {
@@ -4159,7 +4300,8 @@ function contactPage(depth) {
     ["personal_guidance", "Personal Guidance", "For questions about possible personal guidance. Selecting this category does not mean a guidance service is open for booking."],
     ["wellness_mentorship", "Wellness Business Mentorship", "For questions about possible mentorship for a wellness business. Selecting this category does not mean a mentorship programme is currently offered."],
     ["institutional_collaboration", "Institutional Collaboration", "For universities, researchers, educators, professional organisations and other institutions interested in exploring possible collaboration."],
-    ["media_general", "Media & General Enquiries", "For media questions and other general messages. This is not a claim that a press office is operating."]
+    ["media_general", "Media & General Enquiries", "For media questions and other general messages. This is not a claim that a press office is operating."],
+    ["notify_me", "Notify Me", "For notification requests about Coming Soon pages such as Academy, practices, membership or check-in. Selecting this does not create an account."]
   ];
   const esc = (value) => value.replace(/&/g, "&amp;");
   const options = [`<option value="">Select an enquiry category</option>`].concat(categories.map(([value, label]) => `<option value="${value}">${esc(label)}</option>`)).join("");
@@ -4179,7 +4321,7 @@ function contactPage(depth) {
           <p class="lede">Have a question about CureSoulLife, an idea for collaboration or feedback to share?</p>
           <p class="support">We welcome thoughtful enquiries from individuals, educators, researchers, practitioners, media professionals and organisations interested in human transformation and lifelong learning.</p>
           <p class="support">Choose the category that best describes your question, then send the form or write directly to curesoullife@gmail.com.</p>
-          <div class="status-note">Visitors may write directly to curesoullife@gmail.com or use the form. The owner has confirmed that this mailbox receives email. FormSubmit delivers a submitted enquiry to that mailbox. The privacy page remains a draft pending owner and legal approval and is not an approved policy.</div>
+          <div class="status-note">Visitors may write directly to curesoullife@gmail.com or use the form. The owner has confirmed that this mailbox receives email. FormSubmit delivers a submitted enquiry to that mailbox. Privacy Policy, Terms of Use, Wellness Disclaimer and Refund &amp; Cancellation remain drafts pending owner and legal approval and are not approved policies.</div>
           <div class="cta-row"><a class="btn btn-primary" href="#enquiry-form">View the enquiry form${arrow}</a></div>
         </div>
       </div>
@@ -4200,7 +4342,7 @@ function contactPage(depth) {
       <div class="container reading-block">
         <h2 id="contact-form-title">The enquiry form</h2>
         <p class="support">Send an enquiry with this form, or write directly to curesoullife@gmail.com. The owner has confirmed that this mailbox receives email. The message is sent only after you choose Send enquiry.</p>
-        <form id="enquiry-form" class="enquiry-form" data-delivery="ready" novalidate>
+        <form id="enquiry-form" class="enquiry-form" data-delivery="ready" data-ga-submit="enquiry_submit" novalidate>
           <div class="field">
             <label for="full-name">Full name <span class="req">(required)</span></label>
             <input id="full-name" name="full_name" type="text" autocomplete="name" placeholder="Enter your full name" aria-describedby="full-name-error" required>
@@ -4626,6 +4768,690 @@ function blogGuidePage(depth) {
   return blogArticlePage(depth, blogGuide);
 }
 
+function comingSoonPage(depth, page) {
+  const extras = (page.extraLinks || [])
+    .map(([route, label, ga]) => textLink(depth, route, label, ga || ""))
+    .join("");
+  const form = page.withForm === false
+    ? `
+    <section class="section section-white" aria-labelledby="enquiry-option-title">
+      <div class="container reading-block">
+        <h2 id="enquiry-option-title">Enquiry option</h2>
+        <p class="support">There is no login or registration form on this page. Authentication is not available yet, so no credentials can be entered here.</p>
+        <p class="support">If you want to be notified when accounts open, send an enquiry from the contact page. That enquiry uses the existing FormSubmit delivery method and a draft Privacy Policy consent checkbox. No account is created from an enquiry.</p>
+        <div class="cta-row">
+          ${cta(depth, "contact/index.html?enquiry=notify_me", "Send an enquiry", "btn btn-primary", "notify_me")}
+          ${cta(depth, "app/index.html", "Preview member shell", "btn btn-secondary")}
+        </div>
+        <p class="section-note">No payment is required to join when free membership opens.</p>
+      </div>
+    </section>`
+    : notifyEnquiryForm(depth, {
+      title: "Notify Me",
+      intro: "This feature is not ready yet. Use the form below if you would like to be notified when it opens. No account, membership or enrolment is created from this page.",
+      category: "notify_me",
+      categoryLabel: "Notify Me",
+      defaultMessage: `Please notify me when ${page.h1} becomes available.`
+    });
+  return `
+    <header class="page-hero" id="coming-soon-hero">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <ol>
+            <li><a href="${url(depth, "index.html")}">Home</a></li>
+            <li aria-current="page">${page.h1}</li>
+          </ol>
+        </nav>
+        ${eyebrow("Coming Soon")}
+        <h1>${page.h1}</h1>
+        <p class="lede">${page.lede}</p>
+        <div class="cta-row">
+          ${cta(depth, "contact/index.html?enquiry=notify_me", "Send an enquiry", "btn btn-primary", "notify_me")}
+          ${cta(depth, "index.html", "Back to home", "btn btn-secondary")}
+        </div>
+        ${extras ? `<div class="finale-copy coming-soon-links">${extras}</div>` : ""}
+      </div>
+    </header>
+    ${form}`;
+}
+
+function authComingSoonPage(depth, kind) {
+  const isLogin = kind === "login";
+  return comingSoonPage(depth, {
+    h1: isLogin ? "Login" : "Join Free",
+    lede: isLogin
+      ? "Member login is not available yet. When accounts open, this page will sign you in. There is no fake sign-in form here."
+      : "Free registration is not available yet. When membership opens, this page will create your account. There is no fake registration form here.",
+    withForm: false,
+    extraLinks: isLogin
+      ? [["register/index.html", "Join Free", "join_free"], ["help/index.html", "Help & Support"]]
+      : [["login/index.html", "Member Login", "login"], ["help/index.html", "Help & Support"]]
+  });
+}
+
+function notifyEnquiryForm(depth, {
+  title = "Notify Me / Send an enquiry",
+  intro = "This form uses the same delivery method as the contact page. FormSubmit delivers a submitted enquiry to curesoullife@gmail.com. Sending does not create an account, booking, membership or paid enrolment.",
+  category = "notify_me",
+  categoryLabel = "Notify Me",
+  defaultMessage = "",
+  submitLabel = "Send enquiry"
+} = {}) {
+  const gaEvent = category === "personal_guidance" ? "guidance_enquiry" : category === "notify_me" ? "notify_me" : "";
+  const gaSubmit = gaEvent ? ` data-ga-submit="${gaEvent}"` : "";
+  return `
+    <section class="section section-sand" id="notify-form" aria-labelledby="notify-form-title">
+      <div class="container reading-block">
+        <h2 id="notify-form-title">${title}</h2>
+        <p class="support">${intro}</p>
+        <p class="section-note">The Privacy Policy, Terms of Use and related legal pages remain drafts pending owner and legal approval. They are not approved policies.</p>
+        <form id="enquiry-form" class="enquiry-form" data-delivery="ready"${gaSubmit} novalidate>
+          <div class="field">
+            <label for="full-name">Full name <span class="req">(required)</span></label>
+            <input id="full-name" name="full_name" type="text" autocomplete="name" placeholder="Enter your full name" aria-describedby="full-name-error" required>
+            <p id="full-name-error" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="email">Email address <span class="req">(required)</span></label>
+            <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" aria-describedby="email-error" required>
+            <p id="email-error" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="country">Country or region <span class="req">(required)</span></label>
+            <input id="country" name="country" type="text" autocomplete="country-name" aria-describedby="country-error" required>
+            <p id="country-error" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="enquiry-type">Enquiry category <span class="req">(required)</span></label>
+            <select id="enquiry-type" name="enquiry_category" aria-describedby="enquiry-type-error" required>
+              <option value="${category}" selected>${categoryLabel}</option>
+            </select>
+            <p id="enquiry-type-error" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="message">Message <span class="req">(required)</span></label>
+            <textarea id="message" name="message" maxlength="3000" rows="5" placeholder="Briefly describe your question or notification request." aria-describedby="message-count message-error" required>${defaultMessage}</textarea>
+            <p id="message-count" class="field-count">${defaultMessage.length} / 3000</p>
+            <p id="message-error" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="telephone">Telephone <span class="opt">(optional)</span></label>
+            <input id="telephone" name="telephone" type="tel" autocomplete="tel" aria-describedby="telephone-note telephone-error">
+            <p id="telephone-note" class="section-note">Include a country code if you choose to leave a number. This field is not required.</p>
+            <p id="telephone-error" class="field-error" hidden></p>
+          </div>
+          <div class="hp-field" aria-hidden="true">
+            <label for="company-website">Company website</label>
+            <input id="company-website" name="company_website" type="text" tabindex="-1" autocomplete="off">
+          </div>
+          <div class="field field-check">
+            <input id="privacy" name="privacy" type="checkbox" value="yes" aria-describedby="privacy-note privacy-error" required>
+            <label for="privacy">I have read the draft Privacy Policy and I want to send this enquiry.</label>
+            <p id="privacy-note" class="section-note">Read the <a href="${url(depth, "privacy-policy/index.html")}">draft Privacy Policy</a>. It is pending owner and legal approval and is not an approved policy. Sending delivers the enquiry to curesoullife@gmail.com. The website does not keep its own copy.</p>
+            <p id="privacy-error" class="field-error" hidden></p>
+          </div>
+          <p id="enquiry-status" class="form-status" role="status" tabindex="-1"></p>
+          <button class="btn btn-primary" type="submit">${submitLabel}</button>
+        </form>
+      </div>
+    </section>`;
+}
+
+function topicPublicPage(depth, page) {
+  const crumbs = (page.crumbs || [])
+    .map(([route, label]) => `<li><a href="${url(depth, route)}">${label}</a></li>`)
+    .join("");
+  const related = (page.related || [])
+    .map(([route, label, copy]) => `<article><h3>${label}</h3><p>${copy}</p>${textLink(depth, route, `Explore ${label}`)}</article>`)
+    .join("");
+  const points = (page.points || [])
+    .map(([title, copy]) => `<article><h3>${title}</h3><p>${copy}</p></article>`)
+    .join("");
+  return `
+    <header class="page-hero" id="topic-hero">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <ol>
+            <li><a href="${url(depth, "index.html")}">Home</a></li>
+            ${crumbs}
+            <li aria-current="page">${page.h1}</li>
+          </ol>
+        </nav>
+        ${eyebrow(page.kicker || "Public page")}
+        <h1>${page.h1}</h1>
+        <p class="lede">${page.lede}</p>
+        ${page.statusNote ? `<p class="status-note">${page.statusNote}</p>` : ""}
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#notify-form" data-ga-event="${page.formCategory === "personal_guidance" ? "guidance_enquiry" : page.formGaEvent || "notify_me"}">${page.formCta || "Notify Me"}${arrow}</a>
+          ${page.secondaryRoute ? cta(depth, page.secondaryRoute, page.secondaryLabel || "Continue", "btn btn-secondary", page.secondaryRoute.includes("register/") ? "join_free" : page.secondaryRoute.includes("login/") ? "login" : "") : cta(depth, "index.html", "Back to home", "btn btn-secondary")}
+        </div>
+      </div>
+    </header>
+    <section class="section section-white" aria-labelledby="topic-about-title">
+      <div class="container reading-block">
+        <h2 id="topic-about-title">${page.aboutTitle || "What this page covers"}</h2>
+        ${(page.about || []).map((para) => `<p class="support">${para}</p>`).join("")}
+        ${page.boundary ? `<p class="section-note">${page.boundary}</p>` : ""}
+      </div>
+    </section>
+    ${points ? `<section class="section" aria-labelledby="topic-points-title"><div class="container"><div class="section-head reading-block"><h2 id="topic-points-title">${page.pointsTitle || "At a glance"}</h2></div><div class="community-cards community-wide">${points}</div></div></section>` : ""}
+    <section class="section section-white" aria-labelledby="topic-access-title">
+      <div class="container reading-block">
+        <h2 id="topic-access-title">Access and login</h2>
+        ${(page.access || []).map((para) => `<p class="support">${para}</p>`).join("")}
+        <p class="section-note">${page.accessNote || "Reading this public page does not create an account, membership, booking or paid enrolment. No price is published here."}</p>
+      </div>
+    </section>
+    ${related ? `<section class="section" aria-labelledby="topic-related-title"><div class="container"><div class="section-head reading-block"><h2 id="topic-related-title">Related public pages</h2></div><div class="community-cards community-wide">${related}</div></div></section>` : ""}
+    ${notifyEnquiryForm(depth, {
+      title: page.formTitle || "Notify Me / Send an enquiry",
+      intro: page.formIntro || "Use this form to ask a question or request a notification. It uses the same FormSubmit delivery method as the contact page.",
+      category: page.formCategory || "notify_me",
+      categoryLabel: page.formCategoryLabel || "Notify Me",
+      defaultMessage: page.formMessage || `Please notify me when more information about ${page.h1} is available.`
+    })}`;
+}
+
+function lifeResetCheckInPage(depth) {
+  return topicPublicPage(depth, {
+    crumbs: [["programs/index.html", "Programs"]],
+    kicker: "Life Reset Check-in · Coming Soon",
+    h1: "Life Reset Check-in",
+    lede: "A free self-reflection check-in exploring habits, emotional patterns, lifestyle and wellbeing. The interactive tool is not connected yet.",
+    statusNote: "Coming Soon. No score, report or medical diagnostic assessment is published on this page.",
+    aboutTitle: "What the check-in is intended to be",
+    about: [
+      "The Life Reset Check-in is planned as a structured self-reflection experience. Public materials describe 33 questions, free basic insights and private results.",
+      "Those features are not live until the tool is connected. This page explains the idea and how to ask for a notification.",
+      "It is separate from Life Reset 7 and the one-day Life Reset retreat. Those program pages remain available to read; registration on those pages is closed."
+    ],
+    boundary: "A self-reflection tool, not a medical diagnostic assessment. No price is shown.",
+    pointsTitle: "Planned features",
+    points: [
+      ["33 Questions", "A structured self-reflection sequence when the tool opens."],
+      ["Free Basic Insights", "Introductory reflections. Details are not published until the tool is connected."],
+      ["Private Results", "Results are intended to stay with the person using the tool."]
+    ],
+    access: [
+      "You can read this page without logging in.",
+      "When the check-in opens, a free membership account may be required to save private results. Join Free and Member Login remain Coming Soon.",
+      "Sending Notify Me does not create a check-in result or enrolment."
+    ],
+    related: [
+      ["programs/life-reset-7/index.html", "Life Reset 7", "Seven-day online guided experience. Registration is closed."],
+      ["programs/life-reset-one-day/index.html", "Life Reset One Day", "One-day retreat description. Registration is closed."],
+      ["register/index.html", "Join Free", "Free registration is Coming Soon."]
+    ],
+    secondaryRoute: "programs/index.html",
+    secondaryLabel: "View Programs",
+    formCategory: "notify_me",
+    formCategoryLabel: "Notify Me",
+    formGaEvent: "notify_me",
+    formMessage: "Please notify me when the Life Reset Check-in opens."
+  });
+}
+
+function mentorshipLandingPage(depth) {
+  return topicPublicPage(depth, {
+    kicker: "Personal Mentorship · Coming Soon",
+    h1: "Personal Mentorship with Sarvesh Mishra",
+    lede: "Deeper, ongoing mentorship guided by Sarvesh Mishra, Founder of CureSoulLife. Enrolment is not open yet.",
+    statusNote: "Coming Soon. No booking calendar, fee or mentorship package is published.",
+    aboutTitle: "What mentorship means here",
+    about: [
+      "Personal mentorship is intended for longer guidance with the founder. It is separate from Personal Guidance, the published reflective conversation offering.",
+      "Themes may include one-to-one guidance, customized mentorship, leadership and business clarity, and international mentorship when those pathways are ready.",
+      "Mentorship is not a replacement for licensed mental health care, medical treatment or crisis support."
+    ],
+    pointsTitle: "Guidance themes",
+    points: [
+      ["One-to-One Guidance", "A personal conversation format when mentorship opens."],
+      ["Customized Mentorship", "A longer pathway shaped by the person's questions."],
+      ["Leadership &amp; Business Clarity", "Reflection on leadership, work and business direction."],
+      ["International Mentorship", "Mentorship conversations that may span locations when available."]
+    ],
+    access: [
+      "This page is public. No login is required to read it.",
+      "When mentorship opens, a free membership login may be required to request a place. Registration and login are Coming Soon.",
+      "An enquiry does not create a mentorship relationship or confirm availability."
+    ],
+    related: [
+      ["personal-guidance/index.html", "Personal Guidance", "Published founder-led reflective guidance offering."],
+      ["about/founder/index.html", "Founder", "About Sarvesh Mishra."],
+      ["contact/index.html", "Contact", "Full enquiry form with all categories."]
+    ],
+    secondaryRoute: "personal-guidance/index.html",
+    secondaryLabel: "Personal Guidance",
+    formCategory: "wellness_mentorship",
+    formCategoryLabel: "Wellness Business Mentorship",
+    formMessage: "I would like to enquire about Personal Mentorship with Sarvesh Mishra."
+  });
+}
+
+function academyLandingPage(depth) {
+  const courses = [
+    ["Human Operating System™ Foundation Course", "Proposed Academy category. No syllabus or fee is published."],
+    ["Human Mind &amp; Behaviour", "Proposed Academy category. No syllabus or fee is published."],
+    ["Ancient Wisdom for Modern Life", "Proposed Academy category. No syllabus or fee is published."],
+    ["Yoga &amp; Ayurveda Foundation", "Proposed Academy category. No syllabus or fee is published."]
+  ];
+  return `
+    <header class="page-hero" id="academy-hero">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <ol>
+            <li><a href="${url(depth, "index.html")}">Home</a></li>
+            <li aria-current="page">Academy</li>
+          </ol>
+        </nav>
+        ${eyebrow("CureSoulLife Academy")}
+        <h1>Learn. Understand. Transform.</h1>
+        <p class="lede">The Academy will host structured courses when content is ready. Framework pages remain freely readable. No payment is collected here.</p>
+        <p class="status-note">Course library Coming Soon. Notify Me is available. No certificate, price or enrolment claim is published.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#notify-form" data-ga-event="notify_me">Notify Me${arrow}</a>
+          ${cta(depth, "human-operating-system/index.html", "Explore the Human Operating System™", "btn btn-secondary")}
+        </div>
+      </div>
+    </header>
+    <section class="section section-white" aria-labelledby="academy-courses-title">
+      <div class="container">
+        <div class="section-head reading-block">
+          <h2 id="academy-courses-title">Proposed course categories</h2>
+          <p class="support">These titles describe intended Academy themes. They are not open for enrolment and do not list prices.</p>
+        </div>
+        <div class="community-cards community-wide">
+          ${courses.map(([title, copy]) => `<article><p class="home-practice-status">Notify Me</p><h3>${title}</h3><p>${copy}</p></article>`).join("")}
+        </div>
+      </div>
+    </section>
+    <section class="section" aria-labelledby="academy-paths-title">
+      <div class="container">
+        <div class="section-head reading-block">
+          <h2 id="academy-paths-title">Academy destinations</h2>
+        </div>
+        <div class="community-cards community-wide">
+          <article><h3>Learning Pathways</h3><p>Structured pathways are not published yet.</p>${textLink(depth, "academy/learning-pathways/index.html", "Learning Pathways")}</article>
+          <article><h3>Human Operating System™ Education</h3><p>Dedicated Academy courses on the framework are not open yet. The framework page is public.</p>${textLink(depth, "academy/human-operating-system-education/index.html", "HOS Education")}</article>
+          <article><h3>Knowledge Library</h3><p>Public articles and knowledge pages remain free to read.</p>${textLink(depth, "knowledge/index.html", "Explore Knowledge")}</article>
+        </div>
+      </div>
+    </section>
+    <section class="section section-white" aria-labelledby="academy-access-title">
+      <div class="container reading-block">
+        <h2 id="academy-access-title">Access and login</h2>
+        <p class="support">You can read this Academy page without logging in.</p>
+        <p class="support">Browsing published outlines will stay public where possible. Starting a course, tracking progress or receiving certificates—when those exist—may require free membership login. Join Free is Coming Soon.</p>
+        <p class="section-note">An enquiry or Notify Me request does not enrol you in a course and does not take payment.</p>
+      </div>
+    </section>
+    ${notifyEnquiryForm(depth, {
+      title: "Notify Me about Academy courses",
+      intro: "Ask to be notified when Academy courses open. This form uses the same FormSubmit delivery method as the contact page.",
+      category: "notify_me",
+      categoryLabel: "Notify Me",
+      defaultMessage: "Please notify me when CureSoulLife Academy courses open."
+    })}`;
+}
+
+function learningPathwaysPage(depth) {
+  return topicPublicPage(depth, {
+    crumbs: [["academy/index.html", "Academy"]],
+    kicker: "Academy · Learning Pathways",
+    h1: "Learning Pathways",
+    lede: "Structured learning pathways are not published yet. You can explore Human Transformation and Knowledge now.",
+    statusNote: "Coming Soon. No pathway schedule, fee or certificate is published.",
+    aboutTitle: "What pathways will be",
+    about: [
+      "Learning Pathways are intended to arrange public learning into coherent sequences when content is ready.",
+      "Until then, Human Transformation, the Human Operating System™ and the Knowledge Library remain available to read without payment."
+    ],
+    access: [
+      "This page is public.",
+      "Future pathway progress tracking may require free membership login. Join Free is Coming Soon."
+    ],
+    related: [
+      ["academy/index.html", "Academy", "Proposed course categories and Notify Me."],
+      ["human-transformation/index.html", "Human Transformation", "Public framework page."],
+      ["knowledge/index.html", "Knowledge Library", "Public knowledge hub."]
+    ],
+    secondaryRoute: "academy/index.html",
+    secondaryLabel: "Explore Academy",
+    formMessage: "Please notify me when Academy Learning Pathways open."
+  });
+}
+
+function hosEducationPage(depth) {
+  return topicPublicPage(depth, {
+    crumbs: [["academy/index.html", "Academy"]],
+    kicker: "Academy · Human Operating System™ Education",
+    h1: "Human Operating System™ Education",
+    lede: "Dedicated Academy courses on the Human Operating System™ are not open yet. The framework page is available to read.",
+    statusNote: "Coming Soon. No course fee or enrolment is published.",
+    aboutTitle: "Framework learning today",
+    about: [
+      "The Human Operating System™ public page explains nine dimensions and alignment principles.",
+      "Academy-specific education modules will appear here only when content is ready. This page does not invent a curriculum or price."
+    ],
+    access: [
+      "The framework page stays public without login.",
+      "Academy course access, when it exists, may require free membership."
+    ],
+    related: [
+      ["human-operating-system/index.html", "Human Operating System™", "Public framework."],
+      ["academy/index.html", "Academy", "Proposed categories."],
+      ["academy/learning-pathways/index.html", "Learning Pathways", "Pathways Coming Soon."]
+    ],
+    secondaryRoute: "human-operating-system/index.html",
+    secondaryLabel: "Explore the framework",
+    formMessage: "Please notify me when Human Operating System™ Education courses open."
+  });
+}
+
+function yogaPage(depth) {
+  return topicPublicPage(depth, {
+    crumbs: [["knowledge/index.html", "Knowledge"]],
+    kicker: "Learn &amp; Practice · Yoga",
+    h1: "Yoga",
+    lede: "A public introduction to Yoga as a learning and practice theme at CureSoulLife. Dedicated courses and expert sessions are not open yet.",
+    statusNote: "Public topic page. No class schedule, teacher profile or price is published.",
+    aboutTitle: "How Yoga appears on this site",
+    about: [
+      "Yoga appears as a theme across Knowledge, Guided Practices and future Academy categories.",
+      "This page does not publish asana sequences, medical claims or teacher credentials.",
+      "Related public pages introduce movement, rest and wellness education without inventing a studio timetable."
+    ],
+    boundary: "Educational wellness material only. Not medical treatment or a diagnosis.",
+    pointsTitle: "Related routes",
+    points: [
+      ["Knowledge", "Movement and Yoga appear as Living Well topics."],
+      ["Guided Practices", "Audio-first practice library under development."],
+      ["Yoga Expert Guidance", "Free initial guidance Coming Soon until experts are verified."]
+    ],
+    access: [
+      "This page is free to read without login.",
+      "Published knowledge articles stay public. Member-only practice history, when it exists, may require Join Free."
+    ],
+    related: [
+      ["knowledge/index.html", "Knowledge Library", "Public learning hub."],
+      ["guided-practices/index.html", "Guided Practices", "Audio library approach."],
+      ["guidance/yoga-expert/index.html", "Yoga Expert", "Guidance pathway Coming Soon."],
+      ["yoga-ayurveda/index.html", "Yoga &amp; Ayurveda", "Combined guidance landing."]
+    ],
+    secondaryRoute: "knowledge/index.html",
+    secondaryLabel: "Explore Knowledge",
+    formMessage: "Please notify me when more Yoga learning and practice pages are available."
+  });
+}
+
+function meditationPage(depth) {
+  return topicPublicPage(depth, {
+    crumbs: [["knowledge/index.html", "Knowledge"]],
+    kicker: "Learn &amp; Practice · Meditation",
+    h1: "Meditation",
+    lede: "A public introduction to meditation as a learning and practice theme. Individual recordings publish only after audio files are verified.",
+    statusNote: "Public topic page. No live audio player is published until a recording is verified.",
+    aboutTitle: "How meditation appears on this site",
+    about: [
+      "Meditation themes appear in Knowledge, Guided Practices and blog articles.",
+      "The Guided Practices library is audio-first and remains under development.",
+      "This page does not invent session lengths, medical outcomes or teacher profiles."
+    ],
+    boundary: "Educational wellness material only. Not a medical or clinical treatment.",
+    access: [
+      "Reading this page does not require a login.",
+      "Playing published audio will stay free when files are verified."
+    ],
+    related: [
+      ["guided-practices/index.html", "Guided Practices", "Practice library categories."],
+      ["knowledge/index.html", "Knowledge Library", "Public articles and domains."],
+      ["blog/index.html", "Blog", "Published articles remain public."]
+    ],
+    secondaryRoute: "guided-practices/index.html",
+    secondaryLabel: "Guided Practices",
+    formMessage: "Please notify me when meditation practices are published."
+  });
+}
+
+function ayurvedaPage(depth) {
+  return topicPublicPage(depth, {
+    crumbs: [["knowledge/index.html", "Knowledge"]],
+    kicker: "Learn &amp; Practice · Ayurveda",
+    h1: "Ayurveda",
+    lede: "A public introduction to Ayurveda as a lifestyle and wellness education theme. Dedicated courses and expert sessions are not open yet.",
+    statusNote: "Public topic page. No consultation booking, dosha diagnosis or price is published.",
+    aboutTitle: "How Ayurveda appears on this site",
+    about: [
+      "Ayurveda is introduced as lifestyle and wellness education, not as a clinical service on this website.",
+      "Related routes include Knowledge, Yoga &amp; Ayurveda guidance and future Academy categories.",
+      "This page does not invent remedies, prescriptions or practitioner credentials."
+    ],
+    boundary: "Educational wellness material only. Not medical advice, diagnosis or treatment.",
+    access: [
+      "This page is free to read without login.",
+      "Expert Ayurveda guidance remains Coming Soon until experts are verified."
+    ],
+    related: [
+      ["knowledge/index.html", "Knowledge Library", "Public learning hub."],
+      ["guidance/ayurveda-expert/index.html", "Ayurveda Expert", "Guidance pathway Coming Soon."],
+      ["yoga-ayurveda/index.html", "Yoga &amp; Ayurveda", "Combined guidance landing."]
+    ],
+    secondaryRoute: "knowledge/index.html",
+    secondaryLabel: "Explore Knowledge",
+    formMessage: "Please notify me when more Ayurveda education pages are available."
+  });
+}
+
+function freeExpertGuidancePage(depth) {
+  return topicPublicPage(depth, {
+    crumbs: [["personal-guidance/index.html", "Guidance"]],
+    kicker: "Expert Guidance · Coming Soon",
+    h1: "Free Expert Guidance",
+    lede: "Free Initial Guidance is Coming Soon until experts are verified. No expert profiles are published on this page.",
+    statusNote: "Coming Soon. Personal Guidance remains the published reflective conversation offering.",
+    aboutTitle: "What this pathway is for",
+    about: [
+      "Free Expert Guidance is intended as an initial educational conversation pathway when verified experts are available.",
+      "Yoga &amp; Wellness Guidance and Ayurveda &amp; Lifestyle Guidance are related public landings. They also remain Coming Soon for live sessions.",
+      "Selecting this page does not open a booking and does not create a clinical relationship."
+    ],
+    pointsTitle: "Related guidance routes",
+    points: [
+      ["Yoga &amp; Wellness Guidance", "General yoga, physical practice and healthy routine education."],
+      ["Ayurveda &amp; Lifestyle Guidance", "Lifestyle, routine and wellness education."],
+      ["Personal Guidance", "Founder-led reflective guidance that is already published as an enquiry pathway."]
+    ],
+    access: [
+      "Reading this page does not require a login.",
+      "When Free Expert Guidance opens, continuing a conversation may require free membership."
+    ],
+    related: [
+      ["guidance/yoga-expert/index.html", "Yoga Expert", "Yoga guidance landing."],
+      ["guidance/ayurveda-expert/index.html", "Ayurveda Expert", "Ayurveda guidance landing."],
+      ["personal-guidance/index.html", "Personal Guidance", "Published founder-led offering."]
+    ],
+    secondaryRoute: "personal-guidance/index.html",
+    secondaryLabel: "Personal Guidance",
+    formCategory: "personal_guidance",
+    formCategoryLabel: "Personal Guidance",
+    formMessage: "Please notify me when Free Expert Guidance opens."
+  });
+}
+
+function yogaExpertPage(depth) {
+  return topicPublicPage(depth, {
+    crumbs: [["guidance/free-expert/index.html", "Expert Guidance"]],
+    kicker: "Yoga &amp; Wellness Guidance · Coming Soon",
+    h1: "Yoga &amp; Wellness Guidance",
+    lede: "General yoga, physical practice and healthy routine education. Free Initial Guidance is Coming Soon until experts are verified.",
+    statusNote: "Coming Soon. No expert profile, schedule or price is published.",
+    aboutTitle: "Scope",
+    about: [
+      "This landing describes Yoga &amp; Wellness Guidance as an educational pathway.",
+      "It does not name experts, publish credentials or open a booking calendar."
+    ],
+    boundary: "Not medical treatment. Not a replacement for licensed care.",
+    access: [
+      "Public to read without login.",
+      "Session requests, when available, may require free membership."
+    ],
+    related: [
+      ["yoga/index.html", "Yoga", "Public Yoga topic page."],
+      ["guidance/free-expert/index.html", "Free Expert Guidance", "Overview landing."],
+      ["personal-guidance/index.html", "Personal Guidance", "Founder-led guidance."]
+    ],
+    secondaryRoute: "yoga/index.html",
+    secondaryLabel: "Yoga",
+    formCategory: "personal_guidance",
+    formCategoryLabel: "Personal Guidance",
+    formMessage: "Please notify me when Yoga & Wellness Guidance opens."
+  });
+}
+
+function ayurvedaExpertPage(depth) {
+  return topicPublicPage(depth, {
+    crumbs: [["guidance/free-expert/index.html", "Expert Guidance"]],
+    kicker: "Ayurveda &amp; Lifestyle Guidance · Coming Soon",
+    h1: "Ayurveda &amp; Lifestyle Guidance",
+    lede: "Lifestyle, routine and wellness education. Free Initial Guidance is Coming Soon until experts are verified.",
+    statusNote: "Coming Soon. No expert profile, consultation fee or diagnosis tool is published.",
+    aboutTitle: "Scope",
+    about: [
+      "This landing describes Ayurveda &amp; Lifestyle Guidance as educational wellness support.",
+      "It does not invent practitioner profiles, prescriptions or clinical services."
+    ],
+    boundary: "Not medical advice, diagnosis or treatment.",
+    access: [
+      "Public to read without login.",
+      "Session requests, when available, may require free membership."
+    ],
+    related: [
+      ["ayurveda/index.html", "Ayurveda", "Public Ayurveda topic page."],
+      ["guidance/free-expert/index.html", "Free Expert Guidance", "Overview landing."],
+      ["personal-guidance/index.html", "Personal Guidance", "Founder-led guidance."]
+    ],
+    secondaryRoute: "ayurveda/index.html",
+    secondaryLabel: "Ayurveda",
+    formCategory: "personal_guidance",
+    formCategoryLabel: "Personal Guidance",
+    formMessage: "Please notify me when Ayurveda & Lifestyle Guidance opens."
+  });
+}
+
+function yogaAyurvedaLandingPage(depth) {
+  return topicPublicPage(depth, {
+    kicker: "Yoga &amp; Ayurveda Guidance",
+    h1: "Yoga &amp; Ayurveda Guidance",
+    lede: "A public landing for Yoga and Ayurveda guidance pathways. Dedicated expert sessions are Coming Soon until experts are verified.",
+    statusNote: "No expert profiles are published. Free Initial Guidance is not live yet.",
+    aboutTitle: "Guidance pathways",
+    about: [
+      "Use the Yoga &amp; Wellness and Ayurveda &amp; Lifestyle landings for pathway detail.",
+      "Yoga, Meditation and Ayurveda topic pages introduce learning themes without inventing class schedules.",
+      "Personal Guidance remains available as a published reflective conversation enquiry pathway."
+    ],
+    pointsTitle: "Choose a pathway",
+    points: [
+      ["Yoga &amp; Wellness Guidance", "General yoga, physical practice and healthy routine education."],
+      ["Ayurveda &amp; Lifestyle Guidance", "Lifestyle, routine and wellness education."]
+    ],
+    access: [
+      "Reading these landings does not require a login.",
+      "When expert guidance opens, continuing a member pathway may require free membership."
+    ],
+    related: [
+      ["guidance/yoga-expert/index.html", "Yoga Expert", "Yoga &amp; Wellness landing."],
+      ["guidance/ayurveda-expert/index.html", "Ayurveda Expert", "Ayurveda &amp; Lifestyle landing."],
+      ["yoga/index.html", "Yoga", "Topic page."],
+      ["ayurveda/index.html", "Ayurveda", "Topic page."]
+    ],
+    secondaryRoute: "personal-guidance/index.html",
+    secondaryLabel: "Personal Guidance",
+    formCategory: "personal_guidance",
+    formCategoryLabel: "Personal Guidance",
+    formMessage: "Please notify me when Yoga & Ayurveda guidance opens."
+  });
+}
+
+function membershipDailyPage(depth) {
+  return topicPublicPage(depth, {
+    crumbs: [["community/index.html", "Community"]],
+    kicker: "Membership · Coming Soon",
+    h1: "Daily Membership",
+    lede: "Daily Membership is not available yet. Community pages describe participation principles, not paid membership tiers.",
+    statusNote: "Coming Soon. No membership price, billing plan or paid tier is published.",
+    aboutTitle: "What membership will mean",
+    about: [
+      "Free Join / Login pages will create accounts when authentication is ready. Those pages are Coming Soon.",
+      "Community and Global Network pages describe collaboration principles. They do not sell membership.",
+      "This page does not invent benefits packages or recurring fees."
+    ],
+    access: [
+      "Reading this page does not require a login and does not create a membership.",
+      "Notify Me does not take payment."
+    ],
+    related: [
+      ["register/index.html", "Join Free", "Free registration Coming Soon."],
+      ["login/index.html", "Member Login", "Login Coming Soon."],
+      ["community/index.html", "Community", "Participation principles."]
+    ],
+    secondaryRoute: "register/index.html",
+    secondaryLabel: "Join Free",
+    formMessage: "Please notify me when Daily Membership or free accounts open."
+  });
+}
+
+function helpSupportPage(depth) {
+  return `
+    <header class="page-hero" id="help-hero">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <ol>
+            <li><a href="${url(depth, "index.html")}">Home</a></li>
+            <li aria-current="page">Help &amp; Support</li>
+          </ol>
+        </nav>
+        ${eyebrow("Member Support")}
+        <h1>Help &amp; Support</h1>
+        <p class="lede">A dedicated help centre is Coming Soon. For now, send an enquiry with the form below or write to curesoullife@gmail.com.</p>
+        <p class="status-note">Legal pages linked from this site remain drafts pending owner and legal approval.</p>
+      </div>
+    </header>
+    <section class="section section-white" aria-labelledby="help-topics-title">
+      <div class="container">
+        <div class="section-head reading-block">
+          <h2 id="help-topics-title">Common destinations</h2>
+        </div>
+        <div class="community-cards community-wide">
+          <article><h3>Contact</h3><p>Full enquiry categories for programmes, guidance, collaboration and media.</p>${textLink(depth, "contact/index.html", "Contact Us")}</article>
+          <article><h3>Join Free / Login</h3><p>Account tools are Coming Soon. No payment is required to join when accounts open.</p>${textLink(depth, "register/index.html", "Join Free", "join_free")}</article>
+          <article><h3>Draft legal pages</h3><p>Privacy, Terms, Disclaimer and Refund drafts for review.</p>${textLink(depth, "privacy-policy/index.html", "Privacy Policy (draft)")}</article>
+        </div>
+      </div>
+    </section>
+    ${notifyEnquiryForm(depth, {
+      title: "Send a help enquiry",
+      intro: "Use this form for help and support questions. It uses the same FormSubmit delivery method as the contact page.",
+      category: "media_general",
+      categoryLabel: "Media &amp; General Enquiries",
+      defaultMessage: "I need help with the CureSoulLife website."
+    })}`;
+}
+
+function refundCancellationPage(depth) {
+  return policyDocument(depth, "Refund &amp; Cancellation", "Draft Refund &amp; Cancellation", "This draft is a placeholder for a future Refund &amp; Cancellation policy. It is not an approved policy and does not publish fees, refund windows or company registration details.", [
+    ["Status", `<p class="support">No paid product, membership billing or ticket sale is completed through this website yet. Because no payment flow is live, this draft does not state refund periods, cancellation fees or chargeback rules.</p>`],
+    ["What is intentionally omitted", `<ul class="format-list"><li>Company or foundation registration details.</li><li>Prices, deposits or payment schedules.</li><li>A refund window, percentage table or processing timeline.</li><li>A governing law or dispute forum.</li></ul><p class="section-note">Those details will be added only after owner and legal approval.</p>`],
+    ["How to ask a question", `<p class="support">If you have a question about a future programme payment or cancellation, send an enquiry from the contact page or use the form below. Writing does not create a booking or payment.</p>`]
+  ]) + notifyEnquiryForm(depth, {
+    title: "Ask about refunds or cancellations",
+    intro: "Use this form for a question about a future refund or cancellation policy. It uses the same FormSubmit delivery method as the contact page. No payment is taken here.",
+    category: "media_general",
+    categoryLabel: "Media &amp; General Enquiries",
+    defaultMessage: "I have a question about a future refund or cancellation policy."
+  });
+}
+
 const pages = [
   {
     file: "index.html",
@@ -4848,7 +5674,7 @@ const pages = [
   {
     file: "programs/index.html",
     depth: 1,
-    current: "experiences",
+    current: "programs",
     title: "Programs | CureSoulLife",
     description: "Three developed CureSoulLife programs. Registration is closed. A closed registration does not record a past gathering.",
     head: `  <link rel="canonical" href="https://curesoullife.org/programs">
@@ -4862,7 +5688,7 @@ const pages = [
   {
     file: "programs/life-reset-7/index.html",
     depth: 2,
-    current: "experiences",
+    current: "programs",
     title: "Life Reset 7 | CureSoulLife",
     description: "Life Reset 7 is a developed seven-day online guided experience across brain, body, relationships, wealth and energy. Registration is closed.",
     head: `  <link rel="canonical" href="https://curesoullife.org/programs/life-reset-7">
@@ -4876,7 +5702,7 @@ const pages = [
   {
     file: "programs/life-reset-one-day/index.html",
     depth: 2,
-    current: "experiences",
+    current: "programs",
     title: "LIFE RESET — A Day to Pause, Reconnect &amp; Restart | CureSoulLife",
     description: "A developed one-day in-person Life Reset retreat for pause, guided experience, reflection and integration. Registration is closed.",
     head: `  <link rel="canonical" href="https://curesoullife.org/programs/life-reset-one-day">
@@ -4890,7 +5716,7 @@ const pages = [
   {
     file: "programs/inner-balance-transformation/index.html",
     depth: 2,
-    current: "experiences",
+    current: "programs",
     title: "Inner Balance &amp; Transformation | CureSoulLife",
     description: "Inner Balance &amp; Transformation is a developed nine-day online program for sustained reflection, inner balance and behavioural awareness. Registration is closed.",
     head: `  <link rel="canonical" href="https://curesoullife.org/programs/inner-balance-transformation">
@@ -5122,7 +5948,259 @@ const pages = [
   <meta property="og:description" content="Draft Wellness Disclaimer for CureSoulLife educational material, pending owner and legal approval. It is not medical advice and not an approved disclaimer.">
   <meta property="og:url" content="https://curesoullife.org/wellness-disclaimer">`,
     body: wellnessDisclaimerPage(1)
-  }
+  },
+  {
+    file: "programs/life-reset-check-in/index.html",
+    depth: 2,
+    current: "programs",
+    title: "Life Reset Check-in | CureSoulLife",
+    description: "Public landing for the free Life Reset Check-in self-reflection tool. The interactive experience is Coming Soon and is not a medical diagnostic assessment.",
+    head: `  <link rel="canonical" href="https://curesoullife.org/programs/life-reset-check-in">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="Life Reset Check-in | CureSoulLife">
+  <meta property="og:description" content="Public landing for the free Life Reset Check-in self-reflection tool. The interactive experience is Coming Soon and is not a medical diagnostic assessment.">
+  <meta property="og:url" content="https://curesoullife.org/programs/life-reset-check-in">`,
+    body: lifeResetCheckInPage(2)
+  },
+  {
+    file: "mentorship/index.html",
+    depth: 1,
+    current: "guidance",
+    title: "Personal Mentorship with Sarvesh Mishra | CureSoulLife",
+    description: "Public landing for personal mentorship with Sarvesh Mishra. Enrolment is Coming Soon. Reading this page does not create a booking.",
+    head: `  <link rel="canonical" href="https://curesoullife.org/mentorship">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="Personal Mentorship with Sarvesh Mishra | CureSoulLife">
+  <meta property="og:description" content="Public landing for personal mentorship with Sarvesh Mishra. Enrolment is Coming Soon. Reading this page does not create a booking.">
+  <meta property="og:url" content="https://curesoullife.org/mentorship">`,
+    body: mentorshipLandingPage(1)
+  },
+  {
+    file: "academy/index.html",
+    depth: 1,
+    current: "academy",
+    title: "CureSoulLife Academy | Courses Coming Soon",
+    description: "Public landing for the CureSoulLife Academy. Course library enrolment is Coming Soon. Framework pages remain freely readable.",
+    head: `  <link rel="canonical" href="https://curesoullife.org/academy">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="CureSoulLife Academy | Courses Coming Soon">
+  <meta property="og:description" content="Public landing for the CureSoulLife Academy. Course library enrolment is Coming Soon. Framework pages remain freely readable.">
+  <meta property="og:url" content="https://curesoullife.org/academy">`,
+    body: academyLandingPage(1)
+  },
+  {
+    file: "yoga-ayurveda/index.html",
+    depth: 1,
+    current: "knowledge",
+    title: "Yoga &amp; Ayurveda Guidance | CureSoulLife",
+    description: "Public landing for Yoga and Ayurveda guidance pathways. Expert sessions are Coming Soon. Login requirements are explained on this page.",
+    head: `  <link rel="canonical" href="https://curesoullife.org/yoga-ayurveda">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="Yoga &amp; Ayurveda Guidance | CureSoulLife">
+  <meta property="og:description" content="Public landing for Yoga and Ayurveda guidance pathways. Expert sessions are Coming Soon. Login requirements are explained on this page.">
+  <meta property="og:url" content="https://curesoullife.org/yoga-ayurveda">`,
+    body: yogaAyurvedaLandingPage(1)
+  },
+  {
+    file: "yoga/index.html",
+    depth: 1,
+    current: "knowledge",
+    title: "Yoga | CureSoulLife",
+    description: "Public Yoga topic page at CureSoulLife. Dedicated courses and expert sessions are Coming Soon. No class schedule or price is published.",
+    head: `  <link rel="canonical" href="https://curesoullife.org/yoga">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="Yoga | CureSoulLife">
+  <meta property="og:description" content="Public Yoga topic page at CureSoulLife. Dedicated courses and expert sessions are Coming Soon. No class schedule or price is published.">
+  <meta property="og:url" content="https://curesoullife.org/yoga">`,
+    body: yogaPage(1)
+  },
+  {
+    file: "meditation/index.html",
+    depth: 1,
+    current: "knowledge",
+    title: "Meditation | CureSoulLife",
+    description: "Public Meditation topic page. Guided Practices remain audio-first and unpublished until files are verified.",
+    head: `  <link rel="canonical" href="https://curesoullife.org/meditation">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="Meditation | CureSoulLife">
+  <meta property="og:description" content="Public Meditation topic page. Guided Practices remain audio-first and unpublished until files are verified.">
+  <meta property="og:url" content="https://curesoullife.org/meditation">`,
+    body: meditationPage(1)
+  },
+  {
+    file: "ayurveda/index.html",
+    depth: 1,
+    current: "knowledge",
+    title: "Ayurveda | CureSoulLife",
+    description: "Public Ayurveda topic page for lifestyle and wellness education. No consultation booking or price is published.",
+    head: `  <link rel="canonical" href="https://curesoullife.org/ayurveda">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="Ayurveda | CureSoulLife">
+  <meta property="og:description" content="Public Ayurveda topic page for lifestyle and wellness education. No consultation booking or price is published.">
+  <meta property="og:url" content="https://curesoullife.org/ayurveda">`,
+    body: ayurvedaPage(1)
+  },
+  {
+    file: "guidance/free-expert/index.html",
+    depth: 2,
+    current: "guidance",
+    title: "Free Expert Guidance | CureSoulLife",
+    description: "Free Expert Guidance is Coming Soon until experts are verified. No expert profiles are published.",
+    head: `  <link rel="canonical" href="https://curesoullife.org/guidance/free-expert">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="Free Expert Guidance | CureSoulLife">
+  <meta property="og:description" content="Free Expert Guidance is Coming Soon until experts are verified. No expert profiles are published.">
+  <meta property="og:url" content="https://curesoullife.org/guidance/free-expert">`,
+    body: freeExpertGuidancePage(2)
+  },
+  {
+    file: "guidance/yoga-expert/index.html",
+    depth: 2,
+    current: "guidance",
+    title: "Yoga &amp; Wellness Guidance | CureSoulLife",
+    description: "Yoga &amp; Wellness Guidance landing. Free Initial Guidance is Coming Soon. No expert profiles or prices are published.",
+    head: `  <link rel="canonical" href="https://curesoullife.org/guidance/yoga-expert">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="Yoga &amp; Wellness Guidance | CureSoulLife">
+  <meta property="og:description" content="Yoga &amp; Wellness Guidance landing. Free Initial Guidance is Coming Soon. No expert profiles or prices are published.">
+  <meta property="og:url" content="https://curesoullife.org/guidance/yoga-expert">`,
+    body: yogaExpertPage(2)
+  },
+  {
+    file: "guidance/ayurveda-expert/index.html",
+    depth: 2,
+    current: "guidance",
+    title: "Ayurveda &amp; Lifestyle Guidance | CureSoulLife",
+    description: "Ayurveda &amp; Lifestyle Guidance landing. Free Initial Guidance is Coming Soon. No expert profiles or prices are published.",
+    head: `  <link rel="canonical" href="https://curesoullife.org/guidance/ayurveda-expert">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="Ayurveda &amp; Lifestyle Guidance | CureSoulLife">
+  <meta property="og:description" content="Ayurveda &amp; Lifestyle Guidance landing. Free Initial Guidance is Coming Soon. No expert profiles or prices are published.">
+  <meta property="og:url" content="https://curesoullife.org/guidance/ayurveda-expert">`,
+    body: ayurvedaExpertPage(2)
+  },
+  {
+    file: "academy/learning-pathways/index.html",
+    depth: 2,
+    current: "academy",
+    title: "Learning Pathways | CureSoulLife Academy",
+    description: "Academy learning pathways are Coming Soon. Human Transformation and Knowledge remain freely readable.",
+    head: `  <link rel="canonical" href="https://curesoullife.org/academy/learning-pathways">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="Learning Pathways | CureSoulLife Academy">
+  <meta property="og:description" content="Academy learning pathways are Coming Soon. Human Transformation and Knowledge remain freely readable.">
+  <meta property="og:url" content="https://curesoullife.org/academy/learning-pathways">`,
+    body: learningPathwaysPage(2)
+  },
+  {
+    file: "academy/human-operating-system-education/index.html",
+    depth: 2,
+    current: "academy",
+    title: "Human Operating System™ Education | CureSoulLife Academy",
+    description: "Dedicated Human Operating System™ Education courses are Coming Soon. The framework page remains public.",
+    head: `  <link rel="canonical" href="https://curesoullife.org/academy/human-operating-system-education">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="Human Operating System™ Education | CureSoulLife Academy">
+  <meta property="og:description" content="Dedicated Human Operating System™ Education courses are Coming Soon. The framework page remains public.">
+  <meta property="og:url" content="https://curesoullife.org/academy/human-operating-system-education">`,
+    body: hosEducationPage(2)
+  },
+  {
+    file: "membership/daily/index.html",
+    depth: 2,
+    current: "membership",
+    title: "Daily Membership | CureSoulLife",
+    description: "Daily Membership is Coming Soon. No membership price or paid tier is published. Community pages describe participation principles.",
+    head: `  <link rel="canonical" href="https://curesoullife.org/membership/daily">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="Daily Membership | CureSoulLife">
+  <meta property="og:description" content="Daily Membership is Coming Soon. No membership price or paid tier is published. Community pages describe participation principles.">
+  <meta property="og:url" content="https://curesoullife.org/membership/daily">`,
+    body: membershipDailyPage(2)
+  },
+  {
+    file: "help/index.html",
+    depth: 1,
+    current: "contact",
+    title: "Help &amp; Support | CureSoulLife",
+    description: "Help and support for CureSoulLife. A dedicated help centre is Coming Soon. Enquiries use the existing FormSubmit delivery method.",
+    head: `  <link rel="canonical" href="https://curesoullife.org/help">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="Help &amp; Support | CureSoulLife">
+  <meta property="og:description" content="Help and support for CureSoulLife. A dedicated help centre is Coming Soon. Enquiries use the existing FormSubmit delivery method.">
+  <meta property="og:url" content="https://curesoullife.org/help">`,
+    body: helpSupportPage(1)
+  },
+  {
+    file: "refund-cancellation/index.html",
+    depth: 1,
+    current: "",
+    title: "Draft Refund &amp; Cancellation | CureSoulLife",
+    description: "Draft Refund &amp; Cancellation placeholder pending owner and legal approval. It is not an approved policy and does not publish fees or registration details.",
+    head: `  <link rel="canonical" href="https://curesoullife.org/refund-cancellation">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="Draft Refund &amp; Cancellation | CureSoulLife">
+  <meta property="og:description" content="Draft Refund &amp; Cancellation placeholder pending owner and legal approval. It is not an approved policy and does not publish fees or registration details.">
+  <meta property="og:url" content="https://curesoullife.org/refund-cancellation">`,
+    body: refundCancellationPage(1)
+  },
+  {
+    file: "login/index.html",
+    depth: 1,
+    current: "",
+    title: "Login | CureSoulLife",
+    description: "Member login for CureSoulLife is coming soon. There is no fake sign-in form. Send an enquiry if you want to be notified.",
+    head: `  <link rel="canonical" href="https://curesoullife.org/login">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="Login | CureSoulLife">
+  <meta property="og:description" content="Member login for CureSoulLife is coming soon. There is no fake sign-in form. Send an enquiry if you want to be notified.">
+  <meta property="og:url" content="https://curesoullife.org/login">`,
+    body: authComingSoonPage(1, "login")
+  },
+  {
+    file: "register/index.html",
+    depth: 1,
+    current: "",
+    title: "Join Free | CureSoulLife",
+    description: "Free registration for CureSoulLife is coming soon. There is no fake registration form. Send an enquiry if you want to be notified.",
+    head: `  <link rel="canonical" href="https://curesoullife.org/register">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="Join Free | CureSoulLife">
+  <meta property="og:description" content="Free registration for CureSoulLife is coming soon. There is no fake registration form. Send an enquiry if you want to be notified.">
+  <meta property="og:url" content="https://curesoullife.org/register">`,
+    body: authComingSoonPage(1, "register")
+  },
+  ...[...COMING_SOON_PAGES, ...FOOTER_COMING_SOON_PAGES].map((page) => ({
+    file: page.file,
+    depth: page.depth,
+    current: page.current,
+    title: page.title,
+    description: page.description,
+    head: `  <link rel="canonical" href="${page.canonical}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="${page.title}">
+  <meta property="og:description" content="${page.description}">
+  <meta property="og:url" content="${page.canonical}">`,
+    body: comingSoonPage(page.depth, page)
+  }))
 ];
 
 for (const page of pages) {
@@ -5143,8 +6221,11 @@ ${sitemapUrls.map((loc) => `  <url><loc>${loc}</loc></url>`).join("\n")}
 `, "utf8");
 fs.writeFileSync(path.join(root, "robots.txt"), `User-agent: *
 Allow: /
+Disallow: /app/
 
 Sitemap: https://curesoullife.org/sitemap.xml
 `, "utf8");
 console.log("wrote sitemap.xml");
 console.log("wrote robots.txt");
+
+await import("./render-app.mjs");

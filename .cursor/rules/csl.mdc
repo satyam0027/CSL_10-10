@@ -1,0 +1,20 @@
+---
+description: CureSoulLife.org project standards — static site, design, content, and URL safety
+alwaysApply: true
+---
+
+# CureSoulLife.org
+
+Project: CureSoulLife.org. Static vanilla HTML/CSS/JS. No framework, no build step.
+
+- Inspect existing files and reuse existing styles before writing anything.
+- Never delete or rename an existing URL. If unavoidable, list it for a 301.
+- Keep existing content, meta tags, GA4 and google-site-verification.
+- Logo: use the original; compact symbol/wordmark variants only. Never redesign.
+- Colors (verify against logo): deep green #041719, gold #E8C782, ivory #F7F3E8, sage #789587.
+- Elegant readable headings, accessible body font, deep green / muted gold buttons.
+- Premium, calm, institutional. Minimal animation. No heavy video or backgrounds on mobile.
+- Mobile first, large touch targets, readable text. Member area is light, clean, functional.
+- No dead buttons, fake features, invented people, statistics or medical claims.
+- Unready features show Coming Soon / Enquiry / Notify Me.
+- After each task, list files changed.
