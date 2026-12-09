@@ -1,0 +1,25 @@
+{
+  "name": "curesoullife-api-tests",
+  "private": true,
+  "description": "package.json allowed only for /api and tests (Part 03 rules).",
+  "scripts": {
+    "dev": "node scripts/dev-server.mjs",
+    "test": "node --test tests/**/*.test.mjs",
+    "test:rls": "node --test tests/rls/*.test.mjs",
+    "test:auth": "node --test tests/api/auth-otp.test.mjs",
+    "test:unit": "node --test tests/auth-return.test.mjs tests/rls/schema-guards.test.mjs tests/api/auth-otp.test.mjs",
+    "seed:staging": "node scripts/seed-staging-accounts.mjs",
+    "seed:test": "node scripts/seed-test-users.mjs",
+    "test:security": "node --test tests/part03-security.test.mjs tests/api/auth-otp.test.mjs tests/rls/member-isolation.test.mjs",
+    "test:backup-restore": "node scripts/test-backup-restore.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.89.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
+  }
+}

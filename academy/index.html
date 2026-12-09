@@ -1,17 +1,25 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WL45HBQ3"></script>
-  <script>
+    <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
+    gtag('consent', 'default', {
+      analytics_storage: 'denied',
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+      wait_for_update: 500
+    });
     gtag('js', new Date());
   </script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WL45HBQ3"></script>
+  <script src="/js/csl-analytics.js" defer></script>
   <meta charset="utf-8">
   <script>document.documentElement.classList.add("js");</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Public landing for the CureSoulLife Academy. Course library enrolment is Coming Soon. Framework pages remain freely readable.">
-  <meta name="theme-color" content="#F7F4ED">
+  <meta name="theme-color" content="#F7F3E8">
   <link rel="canonical" href="https://curesoullife.org/academy">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="CureSoulLife">
@@ -20,10 +28,9 @@
   <meta property="og:url" content="https://curesoullife.org/academy">
   <title>CureSoulLife Academy | Courses Coming Soon</title>
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/tokens.css">
   <link rel="stylesheet" href="../css/styles.css">
+  <link rel="stylesheet" href="../css/components.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -287,6 +294,7 @@
     </div>
   </footer>
 <!-- site-footer:end -->
+  <script src="../js/auth-return.js" defer></script>
   <script src="../js/main.js" defer></script>
 </body>
 </html>

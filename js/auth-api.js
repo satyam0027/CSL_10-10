@@ -1,0 +1,439 @@
+/**
+ * Browser → /api auth helpers. No tokens, passwords, or Supabase keys in localStorage.
+ * Password auth surface: signUp, signIn, signOut, resetPassword (via /api).
+ */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === "object" && module.exports) {
+    module.exports = api;
+  }
+  if (root) {
+    root.CSLAuthApi = api;
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  var csrfToken = "";
+  var DEVICE_KEY = "csl_device_id";
+  var MEMBER_CACHE_PREFIX = "csl_member_";
+
+  function readCookie(name) {
+    if (typeof document === "undefined") return "";
+    var parts = String(document.cookie || "").split(";");
+    for (var i = 0; i < parts.length; i += 1) {
+      var part = parts[i].trim();
+      if (part.indexOf(name + "=") === 0) {
+        try {
+          return decodeURIComponent(part.slice(name.length + 1));
+        } catch (e) {
+          return part.slice(name.length + 1);
+        }
+      }
+    }
+    return "";
+  }
+
+  async function parseJson(response) {
+    var data = {};
+    try {
+      data = await response.json();
+    } catch (e) {
+      data = {};
+    }
+    return { ok: response.ok, status: response.status, data: data };
+  }
+
+  function getOrCreateDeviceId() {
+    if (typeof sessionStorage === "undefined") return "";
+    try {
+      var existing = sessionStorage.getItem(DEVICE_KEY);
+      if (existing) return existing;
+      var id =
+        "d_" +
+        Math.random().toString(36).slice(2) +
+        Date.now().toString(36);
+      sessionStorage.setItem(DEVICE_KEY, id);
+      return id;
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function clearMemberClientState() {
+    csrfToken = "";
+    try {
+      if (typeof sessionStorage !== "undefined") {
+        var keys = [];
+        for (var i = 0; i < sessionStorage.length; i += 1) {
+          var k = sessionStorage.key(i);
+          if (k && k.indexOf(MEMBER_CACHE_PREFIX) === 0) keys.push(k);
+        }
+        keys.forEach(function (k) {
+          sessionStorage.removeItem(k);
+        });
+      }
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
+  function withDeviceHeaders(headers) {
+    var out = Object.assign({}, headers || {});
+    var deviceId = getOrCreateDeviceId();
+    if (deviceId) out["x-csl-device-id"] = deviceId;
+    return out;
+  }
+
+  var authFlags = { otp_login_enabled: false, loaded: false };
+
+  async function ensureCsrf() {
+    csrfToken = readCookie("csl_csrf") || csrfToken;
+    if (csrfToken && authFlags.loaded) return csrfToken;
+    var response = await fetch("/api/csrf", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" }
+    });
+    var parsed = await parseJson(response);
+    csrfToken = (parsed.data && parsed.data.csrf_token) || readCookie("csl_csrf") || "";
+    if (parsed.data) {
+      authFlags.otp_login_enabled = !!parsed.data.otp_login_enabled;
+      authFlags.loaded = true;
+    }
+    return csrfToken;
+  }
+
+  async function getAuthFlags() {
+    await ensureCsrf();
+    return { otp_login_enabled: !!authFlags.otp_login_enabled };
+  }
+
+  async function post(path, body) {
+    var token = await ensureCsrf();
+    var response = await fetch(path, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "x-csrf-token": token
+      }),
+      body: JSON.stringify(body || {})
+    });
+    if (response.status === 403) {
+      csrfToken = "";
+      token = await ensureCsrf();
+      response = await fetch(path, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: withDeviceHeaders({
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          "x-csrf-token": token
+        }),
+        body: JSON.stringify(body || {})
+      });
+    }
+    return parseJson(response);
+  }
+
+  async function getMe() {
+    var response = await fetch("/api/auth/me", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
+    });
+    return parseJson(response);
+  }
+
+  function signUp(payload) {
+    return post("/api/auth/sign-up", payload);
+  }
+
+  function signIn(payload) {
+    return post("/api/auth/sign-in", payload);
+  }
+
+  function signInWithOtp(payload) {
+    return post("/api/auth/sign-in-otp", payload);
+  }
+
+  function verifyOtp(payload) {
+    return post("/api/auth/verify-otp", payload);
+  }
+
+  async function signOut() {
+    var result = await post("/api/auth/logout", {});
+    clearMemberClientState();
+    return result;
+  }
+
+  function resetPassword(payload) {
+    var action = payload && payload.action ? payload.action : "request";
+    if (action === "request" || action === "forgot") {
+      return post("/api/auth/forgot-password", { email: payload.email });
+    }
+    return post("/api/auth/reset-password", {
+      password: payload.password,
+      code: payload.code,
+      token_hash: payload.token_hash || payload.token
+    });
+  }
+
+  /** @deprecated OTP — kept for reauth helpers only */
+  function requestCode(payload) {
+    return post("/api/auth/request-code", payload);
+  }
+
+  function verifyCode(payload) {
+    return post("/api/auth/verify-code", payload);
+  }
+
+  async function logout() {
+    return signOut();
+  }
+
+  async function logoutAll() {
+    var result = await post("/api/auth/logout-all", {});
+    clearMemberClientState();
+    return result;
+  }
+
+  async function getMemberMe() {
+    var response = await fetch("/api/member/me", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
+    });
+    return parseJson(response);
+  }
+
+  async function patchMemberMe(payload) {
+    var token = await ensureCsrf();
+    var response = await fetch("/api/member/me", {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "x-csrf-token": token
+      },
+      body: JSON.stringify(payload || {})
+    });
+    if (response.status === 403) {
+      csrfToken = "";
+      token = await ensureCsrf();
+      response = await fetch("/api/member/me", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          "x-csrf-token": token
+        },
+        body: JSON.stringify(payload || {})
+      });
+    }
+    return parseJson(response);
+  }
+
+  async function getOnboarding() {
+    var response = await fetch("/api/member/onboarding", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" }
+    });
+    return parseJson(response);
+  }
+
+  function postOnboarding(payload) {
+    return post("/api/member/onboarding", payload);
+  }
+
+  async function getPreferences() {
+    var response = await fetch("/api/member/preferences", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" }
+    });
+    return parseJson(response);
+  }
+
+  async function patchPreferences(payload) {
+    var token = await ensureCsrf();
+    var response = await fetch("/api/member/preferences", {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "x-csrf-token": token
+      },
+      body: JSON.stringify(payload || {})
+    });
+    return parseJson(response);
+  }
+
+  async function getConsents() {
+    var response = await fetch("/api/member/consents", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" }
+    });
+    return parseJson(response);
+  }
+
+  function postConsent(payload) {
+    return post("/api/member/consents", payload);
+  }
+
+  async function getPrivacy(view) {
+    var q = view ? "?view=" + encodeURIComponent(view) : "";
+    var response = await fetch("/api/member/privacy" + q, {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" }
+    });
+    return parseJson(response);
+  }
+
+  function postPrivacy(payload) {
+    return post("/api/member/privacy", payload);
+  }
+
+  function requestReauth() {
+    return post("/api/auth/reauth", { action: "request" });
+  }
+
+  function verifyReauth(payload) {
+    return post("/api/auth/reauth", Object.assign({ action: "verify" }, payload || {}));
+  }
+
+  function startEmailChange(payload) {
+    return post("/api/member/email", Object.assign({ action: "start" }, payload || {}));
+  }
+
+  function verifyEmailChangeOld(payload) {
+    return post("/api/member/email", Object.assign({ action: "verify_old" }, payload || {}));
+  }
+
+  function verifyEmailChangeNew(payload) {
+    return post("/api/member/email", Object.assign({ action: "verify_new" }, payload || {}));
+  }
+
+  async function mfaStatus() {
+    var response = await fetch("/api/auth/mfa", {
+      method: "GET",
+      credentials: "include",
+      headers: { Accept: "application/json" }
+    });
+    return parseJson(response);
+  }
+
+  function mfaEnrollStart() {
+    return post("/api/auth/mfa", { action: "enroll_start" });
+  }
+
+  function mfaEnrollConfirm(payload) {
+    return post("/api/auth/mfa", Object.assign({ action: "enroll_confirm" }, payload || {}));
+  }
+
+  function mfaVerify(payload) {
+    return post("/api/auth/mfa", Object.assign({ action: "verify" }, payload || {}));
+  }
+
+  async function listRoles() {
+    var response = await fetch("/api/member/roles", {
+      method: "GET",
+      credentials: "include",
+      headers: { Accept: "application/json" }
+    });
+    return parseJson(response);
+  }
+
+  async function listEntitlements() {
+    var response = await fetch("/api/member/entitlements", {
+      method: "GET",
+      credentials: "include",
+      headers: { Accept: "application/json" }
+    });
+    return parseJson(response);
+  }
+
+  function buildQuery(params) {
+    var qs = new URLSearchParams();
+    Object.keys(params || {}).forEach(function (key) {
+      var value = params[key];
+      if (value != null && String(value) !== "") qs.set(key, String(value));
+    });
+    var s = qs.toString();
+    return s ? "?" + s : "";
+  }
+
+  async function adminMembers(filters) {
+    var response = await fetch("/api/admin/members" + buildQuery(filters || {}), {
+      method: "GET",
+      credentials: "include",
+      headers: { Accept: "application/json" }
+    });
+    return parseJson(response);
+  }
+
+  function adminSuspendMember(displayId) {
+    return post("/api/admin/members", { action: "suspend", display_id: displayId });
+  }
+
+  function adminRestoreMember(displayId) {
+    return post("/api/admin/members", { action: "restore", display_id: displayId });
+  }
+
+  function adminExportMembers(filters) {
+    return post("/api/admin/members", { action: "export", filters: filters || {} });
+  }
+
+  function adminMarketingExport(channel) {
+    return post("/api/admin/members", { action: "marketing_export", channel: channel });
+  }
+
+  return {
+    ensureCsrf: ensureCsrf,
+    getAuthFlags: getAuthFlags,
+    getMe: getMe,
+    signUp: signUp,
+    signIn: signIn,
+    signInWithOtp: signInWithOtp,
+    verifyOtp: verifyOtp,
+    signOut: signOut,
+    resetPassword: resetPassword,
+    getMemberMe: getMemberMe,
+    patchMemberMe: patchMemberMe,
+    getOnboarding: getOnboarding,
+    postOnboarding: postOnboarding,
+    getPreferences: getPreferences,
+    patchPreferences: patchPreferences,
+    getConsents: getConsents,
+    postConsent: postConsent,
+    getPrivacy: getPrivacy,
+    postPrivacy: postPrivacy,
+    requestCode: requestCode,
+    verifyCode: verifyCode,
+    logout: logout,
+    logoutAll: logoutAll,
+    requestReauth: requestReauth,
+    verifyReauth: verifyReauth,
+    startEmailChange: startEmailChange,
+    verifyEmailChangeOld: verifyEmailChangeOld,
+    verifyEmailChangeNew: verifyEmailChangeNew,
+    mfaStatus: mfaStatus,
+    mfaEnrollStart: mfaEnrollStart,
+    mfaEnrollConfirm: mfaEnrollConfirm,
+    mfaVerify: mfaVerify,
+    listRoles: listRoles,
+    listEntitlements: listEntitlements,
+    adminMembers: adminMembers,
+    adminSuspendMember: adminSuspendMember,
+    adminRestoreMember: adminRestoreMember,
+    adminExportMembers: adminExportMembers,
+    adminMarketingExport: adminMarketingExport,
+    getOrCreateDeviceId: getOrCreateDeviceId,
+    clearMemberClientState: clearMemberClientState
+  };
+});

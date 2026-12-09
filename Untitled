@@ -1,0 +1,38 @@
+# Server-only. Never expose to the browser or commit real values.
+
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+
+# Secrets for hashing OTPs / session tokens and signing CSRF (long random strings)
+OTP_PEPPER=
+SESSION_SECRET=
+CSRF_SECRET=
+
+# Member persistent session lifetime in days (sliding renewal on use).
+# Suggested default: 60. Confirm with the client if a different window is required.
+AUTH_SESSION_DAYS=60
+
+# Staff / elevated role sessions are short (hours)
+AUTH_STAFF_SESSION_HOURS=8
+
+# How long a recent OTP re-auth remains valid for sensitive changes
+AUTH_REAUTH_MINUTES=15
+
+# Cookie flags (set COOKIE_SECURE=false only for local http)
+COOKIE_SECURE=true
+
+# OTP email delivery: resend | stub_fail | stub_ok
+# stub_ok is for automated tests only — never enable in production.
+OTP_DELIVERY_MODE=stub_fail
+RESEND_API_KEY=
+OTP_FROM_EMAIL=
+OTP_FROM_NAME=CureSoulLife
+
+# Shown when a suspended account tries to sign in
+SUPPORT_EMAIL=curesoullife@gmail.com
+SUPPORT_URL=/contact
+
+# Staging seed (scripts/seed-staging-accounts.mjs) — optional overrides
+# STAGING_MEMBER_EMAIL=staging.member@curesoullife.test
+# STAGING_EXPERT_EMAIL=staging.expert@curesoullife.test
+# STAGING_ADMIN_EMAIL=staging.admin@curesoullife.test

@@ -1,0 +1,222 @@
+/* /app/account/ — private account hub */
+
+.app-account {
+  margin-top: 8px;
+}
+
+.app-account-gate {
+  margin-top: 16px;
+}
+
+.app-account-identity {
+  margin-top: 8px;
+  padding: 16px;
+  border: 1px solid var(--color-stone, #d7d2c8);
+  border-radius: 16px;
+  background: var(--color-white, #fff);
+}
+
+.app-account-name {
+  margin: 0;
+  font-family: var(--font-serif, "Cormorant Garamond", Georgia, serif);
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--color-deep-green, #041719);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.app-account-meta {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 0;
+}
+
+.app-account-meta > div,
+.app-account-fields > div {
+  display: grid;
+  gap: 4px;
+}
+
+.app-account-meta dt,
+.app-account-fields dt {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--color-muted, #53655B);
+}
+
+.app-account-meta dd,
+.app-account-fields dd {
+  margin: 0;
+  font-size: 16px;
+  color: var(--color-charcoal, #202923);
+  word-break: break-word;
+}
+
+.app-account-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.app-account-tab {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--color-stone, #d7d2c8);
+  border-radius: 999px;
+  background: var(--color-white, #fff);
+  color: var(--color-forest, #12362D);
+  font: inherit;
+  font-weight: 650;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.app-account-tab.is-active,
+.app-account-tab[aria-selected="true"] {
+  background: var(--color-forest, #12362D);
+  border-color: var(--color-forest, #12362D);
+  color: var(--color-ivory, #F7F3E8);
+}
+
+.app-account-tab:focus-visible {
+  outline: 2px solid var(--color-forest, #12362D);
+  outline-offset: 2px;
+}
+
+.app-account-panel {
+  margin-top: 24px;
+}
+
+.app-account-section {
+  margin-top: 24px;
+  padding: 16px;
+  border: 1px solid var(--color-stone, #d7d2c8);
+  border-radius: 16px;
+  background: var(--color-white, #fff);
+}
+
+.app-account-section:first-child {
+  margin-top: 0;
+}
+
+.app-account-section h3 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--color-deep-green, #041719);
+}
+
+.app-account-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.app-account-fields {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+.app-account-form .field {
+  margin-top: 16px;
+}
+
+.app-account-form .field > label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--color-charcoal, #202923);
+}
+
+.app-account-form input[type="text"],
+.app-account-form select {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-sage, #789587);
+  border-radius: 12px;
+  background: var(--color-white, #fff);
+  color: var(--color-charcoal, #202923);
+  font: inherit;
+}
+
+.app-account-form input:focus-visible,
+.app-account-form select:focus-visible {
+  outline: 2px solid var(--color-forest, #12362D);
+  outline-offset: 2px;
+}
+
+.app-account-logout-row {
+  margin-top: 24px;
+}
+
+.app-account-reserved {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-stone, #d7d2c8);
+}
+
+.app-account-reserved h4 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: var(--color-deep-green, #041719);
+}
+
+.app-account-reserved-list,
+.app-account-effects,
+.app-account-device-list {
+  margin: 8px 0 0;
+  padding-left: 1.25rem;
+  color: var(--color-muted, #53655B);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.app-account-reserved-list li,
+.app-account-effects li,
+.app-account-device-list li {
+  margin: 6px 0;
+}
+
+.app-account-privacy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.app-account-privacy-panel {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-stone, #d7d2c8);
+  border-radius: 12px;
+  background: var(--color-ivory, #F7F3E8);
+}
+
+.app-prefs:not([disabled]) .app-pref input {
+  width: 18px;
+  height: 18px;
+}
+
+.app-account-section .app-prefs {
+  margin-top: 12px;
+  border: 0;
+  padding: 0;
+}
+
+@media (min-width: 720px) {
+  .app-account-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .app-account-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

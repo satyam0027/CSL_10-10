@@ -1,0 +1,10 @@
+# Local Supabase CLI config. Link only to the TEST project — never production.
+# See docs/supabase-test-setup.md for commands.
+
+project_id = "csl-test"
+
+[api]
+enabled = true
+
+[db]
+major_version = 15

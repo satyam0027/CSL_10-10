@@ -1,0 +1,331 @@
+# Hindi UI strings — human review
+
+Source: `app/i18n/hi.json`  
+Interface only. Practices and modules show content language; experts show languages spoken. Country, time zone and currency fields are reserved (not saved yet).  
+Please review wording, formality, product names left in English, and regional variants.
+
+| Key | Hindi (draft) |
+| --- | --- |
+| meta.documentTitleSuffix | CureSoulLife ऐप |
+| shell.skip | सामग्री पर जाएँ |
+| shell.brandHome | CureSoulLife डैशबोर्ड |
+| shell.brandMobile | CureSoulLife होम |
+| shell.closeMenu | मेनू बंद करें |
+| shell.openMenu | मेनू खोलें |
+| shell.memberNav | सदस्य नेविगेशन |
+| shell.appSections | ऐप अनुभाग |
+| shell.sideNote | सदस्य शेल · जल्द आ रहा है |
+| shell.search | खोजें |
+| shell.language | भाषा |
+| shell.notifications | सूचनाएँ |
+| shell.profile | प्रोफ़ाइल |
+| shell.primaryNav | मुख्य |
+| shell.eyebrow | सदस्य शेल · जल्द आ रहा है |
+| shell.insecure | यह सदस्य शेल केवल HTTPS के लिए है। |
+| shell.signIn | साइन इन |
+| nav.dashboard | डैशबोर्ड |
+| nav.practices | अभ्यास |
+| nav.learning | अधिगम |
+| nav.checkin | लाइफ़ चेक-इन |
+| nav.experts | विशेषज्ञ |
+| nav.academy | अकादमी |
+| nav.mentorship | मेंटरशिप |
+| nav.programs | कार्यक्रम |
+| nav.membership | सदस्यता |
+| nav.progress | मेरी प्रगति |
+| nav.account | मेरा खाता |
+| tab.home | होम |
+| tab.practice | अभ्यास |
+| tab.learn | सीखें |
+| tab.experts | विशेषज्ञ |
+| tab.profile | प्रोफ़ाइल |
+| common.comingSoon | जल्द आ रहा है |
+| common.free | निःशुल्क |
+| common.paid | सशुल्क |
+| common.owned | स्वामित्व में |
+| common.freeMembership | निःशुल्क सदस्यता |
+| common.preview | पूर्वावलोकन |
+| common.noPlayback | कोई प्लेबैक नहीं |
+| common.open | खोलें |
+| common.viewDetails | विवरण देखें |
+| common.continueLearning | सीखना जारी रखें |
+| common.accessProgram | कार्यक्रम खोलें |
+| common.payComingSoon | भुगतान जल्द आ रहा है |
+| common.viewMembership | सदस्यता देखें |
+| common.totalFee | कुल शुल्क |
+| common.notPublished | प्रकाशित नहीं |
+| common.startComingSoon | शुरू करें · जल्द |
+| common.freeNeverPayScreen | निःशुल्क सामग्री पर भुगतान स्क्रीन कभी नहीं दिखती। |
+| common.buyingNeverCompulsory | खरीद कभी अनिवार्य नहीं। निःशुल्क सदस्यता अपने आप सशुल्क नहीं बनती। |
+| rules.title | पहुँच नियम |
+| rules.1 | निःशुल्क सामग्री पर भुगतान स्क्रीन कभी नहीं दिखती। |
+| rules.2 | सशुल्क वस्तुएँ भुगतान से पहले विवरण और कुल शुल्क दिखाती हैं। |
+| rules.3 | स्वामित्व वाली वस्तुएँ «सीखना जारी रखें» या «कार्यक्रम खोलें» दिखाती हैं। |
+| rules.4 | निःशुल्क सदस्यता अपने आप सशुल्क नहीं बनती। |
+| rules.5 | खरीद कभी अनिवार्य नहीं। |
+| contentLang.label | सामग्री की भाषा |
+| contentLang.en | अंग्रेज़ी |
+| contentLang.hi | हिन्दी |
+| contentLang.availableIn | उपलब्ध भाषाएँ: {langs} |
+| expertLang.label | बोली जाने वाली भाषाएँ |
+| expertLang.en | अंग्रेज़ी |
+| expertLang.hi | हिन्दी |
+| locale.sectionTitle | क्षेत्र और प्रारूप |
+| locale.sectionNote | देश, समय क्षेत्र और मुद्रा बाद में सेट किए जा सकते हैं। अभी केवल इंटरफ़ेस भाषा सहेजी जाती है। |
+| locale.country | देश |
+| locale.timezone | समय क्षेत्र |
+| locale.currency | मुद्रा |
+| locale.comingSoon | जल्द आ रहा है |
+| dashboard.title | डैशबोर्ड |
+| dashboard.heading | अपने से शुरू करें। |
+| dashboard.blurb | हर दिन थोड़ा समय अपने लिए। |
+| dashboard.todayEyebrow | आज का अभ्यास |
+| dashboard.todayTitle | योग निद्रा |
+| dashboard.todayMeta | 30 मिनट · प्रकाशन पर निःशुल्क। इस पृष्ठ पर ऑडियो डाउनलोड नहीं होता। |
+| dashboard.openPractices | अभ्यास खोलें |
+| dashboard.beginHere | यहाँ से शुरू करें |
+| dashboard.entryCheckin | लाइफ़ रीसेट चेक-इन |
+| dashboard.entryCheckinCopy | टूल जुड़ने पर निःशुल्क आत्म-चिंतन। |
+| dashboard.entryLearn | लाइफ़ लर्निंग |
+| dashboard.entryLearnCopy | प्रकाशन पर निःशुल्क अधिगम प्रविष्टियाँ। |
+| dashboard.entryExperts | योग और आयुर्वेद |
+| dashboard.entryExpertsCopy | विशेषज्ञ सत्यापन के बाद निःशुल्क प्रारंभिक मार्गदर्शन। |
+| dashboard.entryAcademy | अकादमी और पाठ्यक्रम |
+| dashboard.entryAcademyCopy | किसी भी भुगतान से पहले स्पष्ट शुल्क वाले पाठ्यक्रम। |
+| dashboard.entryMentorship | व्यक्तिगत मेंटरशिप |
+| dashboard.entryMentorshipCopy | पूछताछ आधारित मेंटरशिप। खरीद कभी अनिवार्य नहीं। |
+| dashboard.entryPrograms | कार्यक्रम |
+| dashboard.entryProgramsCopy | कार्यक्रम विवरण। स्वामित्व वाले कार्यक्रम «कार्यक्रम खोलें» दिखाते हैं। |
+| dashboard.entryMembership | CureSoulLife डेली |
+| dashboard.entryMembershipCopy | निःशुल्क सदस्यता। यह अपने आप सशुल्क नहीं बनती। |
+| dashboard.continueLearning | सीखना जारी रखें |
+| dashboard.noCourse | अभी कोई पाठ्यक्रम प्रगति में नहीं है। |
+| dashboard.browseAcademy | अकादमी देखें |
+| dashboard.expertGuidance | विशेषज्ञ मार्गदर्शन |
+| dashboard.noExpertSessions | कोई विशेषज्ञ सत्र निर्धारित नहीं है। |
+| dashboard.viewExperts | योग और आयुर्वेद देखें |
+| dashboard.weeklyProgress | साप्ताहिक प्रगति |
+| dashboard.noWeekly | अभी दिखाने के लिए कोई साप्ताहिक प्रगति नहीं। |
+| dashboard.openProgress | मेरी प्रगति खोलें |
+| install.title | इंस्टॉल |
+| install.copy | इंस्टॉल वैकल्पिक है। सदस्य शेल बिना इंस्टॉल किए ब्राउज़र में पूरा काम करता है। |
+| install.https | यह शेल केवल HTTPS पर काम करता है। इंस्टॉल के लिए यह डिवाइस पर व्यक्तिगत डेटा नहीं रखता। |
+| install.btn | इंस्टॉल |
+| install.showSteps | इंस्टॉल चरण दिखाएँ |
+| install.dismiss | अभी नहीं |
+| install.suggestCopy | तेज़ वापसी के लिए CureSoulLife इंस्टॉल कर सकते हैं। यह वैकल्पिक है — सब कुछ ब्राउज़र में चलता है। |
+| install.iabCopy | आप इन-ऐप ब्राउज़र में हैं। इंस्टॉल के लिए यह पृष्ठ Safari या Chrome में खोलें। |
+| install.iabSteps | YouTube, Instagram या Facebook में मेनू (⋯ या Open in Browser) से अपना सिस्टम ब्राउज़र चुनें। |
+| install.iosTitle | iPhone |
+| install.ios1 | यह पृष्ठ Safari में खोलें। |
+| install.ios2 | Share पर टैप करें। |
+| install.ios3 | Add to Home Screen चुनें, फिर Add करें। |
+| install.androidTitle | Android |
+| install.android1 | यह पृष्ठ Chrome में खोलें। |
+| install.android2 | ब्राउज़र मेनू खोलें। |
+| install.android3 | Install app या Add to Home screen चुनें। |
+| install.desktopTitle | डेस्कटॉप |
+| install.desktop1 | यह पृष्ठ Chrome, Edge या Chromium ब्राउज़र में खोलें। |
+| install.desktop2 | एड्रेस बार का इंस्टॉल आइकन या मेनू में Install app उपयोग करें। |
+| install.desktop3 | Install की पुष्टि करें। बिना इंस्टॉल किए सामान्य टैब में भी साइट चलती है। |
+| practices.title | अभ्यास |
+| practices.heading | अभ्यास |
+| practices.blurb | विश्राम, स्थिरता और स्पष्ट ध्यान के लिए ऑडियो-प्रथम अभ्यास। निःशुल्क सामग्री पर भुगतान स्क्रीन नहीं। इस पृष्ठ पर ऑडियो डाउनलोड नहीं होता। |
+| practices.library | अभ्यास पुस्तकालय |
+| practices.yogaNidra | योग निद्रा |
+| practices.yogaNidraCopy | विश्राम के लिए 30 मिनट ऑडियो। प्रकाशन पर निःशुल्क। |
+| practices.deepSleep | गहन निद्रा ध्यान |
+| practices.deepSleepCopy | 30 मिनट ऑडियो। प्रकाशन पर निःशुल्क। |
+| practices.overthinking | ओवरथिंकिंग रीसेट |
+| practices.overthinkingCopy | 20 मिनट ऑडियो। प्रकाशन पर निःशुल्क। |
+| practices.dailyYoga | दैनिक योग |
+| practices.dailyYogaCopy | वीडियो अभ्यास। प्रकाशन पर निःशुल्क। इस पृष्ठ पर डाउनलोड नहीं। |
+| player.layoutTitle | प्लेयर लेआउट |
+| player.layoutNote | केवल दृश्य लेआउट। नियंत्रण अक्षम हैं। कोई ऑडियो तत्व, ऑटोप्ले या संस्थापक की तस्वीर नहीं। |
+| player.collapsedChrome | संक्षिप्त क्रोम |
+| player.pillIdle | पूर्वावलोकन · निष्क्रिय |
+| player.pillResume | पूर्वावलोकन · जारी रखें |
+| player.pillComplete | पूर्वावलोकन · पूर्ण |
+| player.durationAudio | अवधि 30 मिनट · ऑडियो |
+| player.footnote | केवल पूर्वावलोकन। कोई ऑडियो फ़ाइल, ऑटोप्ले या प्लेबैक नहीं। |
+| player.collapse | प्लेयर संक्षिप्त करें |
+| player.favourite | सहेजें या पसंदीदा |
+| player.artworkAlt | अमूर्त अभ्यास कला। संस्थापक की तस्वीर नहीं। |
+| player.seekIdle | शुरुआत पर सीक पूर्वावलोकन। चल नहीं रहा। |
+| player.seekResume | मध्य सत्र सीक पूर्वावलोकन। चल नहीं रहा। |
+| player.seekComplete | अंत पर सीक पूर्वावलोकन। चल नहीं रहा। |
+| player.transport | ट्रांसपोर्ट नियंत्रण पूर्वावलोकन |
+| player.back | 15 सेकंड पीछे |
+| player.forward | 15 सेकंड आगे |
+| player.playUnavailable | प्ले उपलब्ध नहीं |
+| player.pauseUnavailable | पॉज़ उपलब्ध नहीं |
+| player.timer | टाइमर |
+| player.timerPreview | टाइमर पूर्वावलोकन |
+| player.speed | गति |
+| player.speedPreview | गति पूर्वावलोकन |
+| player.audio | ऑडियो |
+| player.audioPreview | ऑडियो मार्ग पूर्वावलोकन |
+| player.off | बंद |
+| player.speaker | स्पीकर |
+| player.headphones | हेडफ़ोन |
+| player.dockLabel | प्लेयर पूर्वावलोकन डॉक। कोई प्लेबैक नहीं। |
+| player.noAudioLoaded | 30 मिनट · कोई ऑडियो लोड नहीं |
+| player.backUnavailable | पीछे उपलब्ध नहीं |
+| player.forwardUnavailable | आगे उपलब्ध नहीं |
+| player.collapseUnavailable | संक्षिप्त उपलब्ध नहीं |
+| learn.title | अधिगम |
+| learn.heading | लाइफ़ लर्निंग |
+| learn.blurb | प्रकाशित अधिगम पढ़ने के लिए निःशुल्क रहता है। निःशुल्क सामग्री पर भुगतान स्क्रीन नहीं। |
+| learn.topics | अधिगम विषय |
+| learn.human | मानव समझ |
+| learn.humanCopy | विषय प्रकाशन पर निःशुल्क पठन। |
+| learn.living | अच्छा जीवन |
+| learn.livingCopy | निःशुल्क जीवनशैली अधिगम प्रविष्टियाँ। |
+| learn.inner | आंतरिक विकास |
+| learn.innerCopy | निःशुल्क चिंतनशील अधिगम। कोई भुगतान स्क्रीन नहीं। |
+| learn.readSoon | पढ़ें · जल्द |
+| checkin.title | लाइफ़ चेक-इन |
+| checkin.heading | लाइफ़ रीसेट चेक-इन |
+| checkin.blurb | एक निःशुल्क आत्म-चिंतन उपकरण। जल्द आ रहा है। चिकित्सा निदान नहीं। |
+| checkin.template | चेक-इन टेम्पलेट |
+| checkin.copy | जुड़ने पर 33 प्रश्न और निःशुल्क मूल अंतर्दृष्टि। निजी परिणाम आपके पास रहते हैं। |
+| checkin.factAccess | पहुँच: निःशुल्क |
+| checkin.factPay | भुगतान स्क्रीन: कभी नहीं |
+| checkin.factStatus | स्थिति: जल्द आ रहा है |
+| experts.title | विशेषज्ञ |
+| experts.heading | योग और आयुर्वेद |
+| experts.blurb | विशेषज्ञ सत्यापन के बाद निःशुल्क प्रारंभिक मार्गदर्शन। बुकिंग कभी अनिवार्य नहीं। |
+| experts.pathways | मार्गदर्शन मार्ग |
+| experts.yoga | योग और वेलनेस मार्गदर्शन |
+| experts.yogaCopy | विशेषज्ञ सत्यापन पर निःशुल्क प्रारंभिक मार्गदर्शन। |
+| experts.ayurveda | आयुर्वेद और जीवनशैली मार्गदर्शन |
+| experts.ayurvedaCopy | विशेषज्ञ सत्यापन पर निःशुल्क प्रारंभिक मार्गदर्शन। |
+| experts.requestSoon | अनुरोध · जल्द |
+| experts.emptyTitle | विशेषज्ञ मार्गदर्शन |
+| experts.empty | इस शेल में कोई विशेषज्ञ प्रोफ़ाइल या बुकिंग प्रकाशित नहीं है। |
+| academy.title | अकादमी |
+| academy.heading | अकादमी और पाठ्यक्रम |
+| academy.blurb | प्रस्तावित पाठ्यक्रम। सशुल्क वस्तुएँ भुगतान से पहले विवरण और कुल शुल्क दिखाती हैं। स्वामित्व वाले पाठ्यक्रम «सीखना जारी रखें» दिखाते हैं। |
+| academy.templates | पाठ्यक्रम टेम्पलेट |
+| academy.hos | Human Operating System™ फ़ाउंडेशन |
+| academy.hosCopy | प्रस्तावित पाठ्यक्रम। किसी भी भुगतान से पहले विवरण और कुल शुल्क। |
+| academy.factSyllabus | पाठ्यक्रम: प्रकाशित नहीं |
+| academy.factEnrolment | नामांकन: बंद |
+| academy.ownedExample | स्वामित्व पाठ्यक्रम उदाहरण |
+| academy.ownedCopy | जब पाठ्यक्रम स्वामित्व में हो, मुख्य क्रिया «सीखना जारी रखें» है — भुगतान नहीं। |
+| academy.factOwned | पहुँच: स्वामित्व में |
+| academy.factPayHidden | भुगतान स्क्रीन: छिपी |
+| academy.freeOrient | निःशुल्क ओरिएंटेशन पठन |
+| academy.freeOrientCopy | निःशुल्क अकादमी ओरिएंटेशन पर भुगतान स्क्रीन नहीं। |
+| mentorship.title | मेंटरशिप |
+| mentorship.heading | व्यक्तिगत मेंटरशिप |
+| mentorship.blurb | नामांकन खुलने पर संस्थापक-नेतृत्व मेंटरशिप। खरीद कभी अनिवार्य नहीं। |
+| mentorship.template | मेंटरशिप टेम्पलेट |
+| mentorship.cardTitle | सर्वेश मिश्रा के साथ व्यक्तिगत मेंटरशिप |
+| mentorship.cardCopy | पूछताछ आधारित। बाद में शुल्क प्रकाशित होने पर भुगतान से पहले विवरण और कुल शुल्क। |
+| mentorship.factEnrolment | नामांकन: बंद |
+| mentorship.factBuying | खरीद: कभी अनिवार्य नहीं |
+| programs.title | कार्यक्रम |
+| programs.heading | कार्यक्रम |
+| programs.blurb | विकसित कार्यक्रम। स्वामित्व वाली वस्तुएँ «कार्यक्रम खोलें» दिखाती हैं। प्रकाशन तक पंजीकरण बंद। |
+| programs.templates | कार्यक्रम टेम्पलेट |
+| programs.lifeReset7 | लाइफ़ रीसेट 7 |
+| programs.lifeReset7Copy | 7-दिन का ऑनलाइन निर्देशित अनुभव। पंजीकरण बंद। |
+| programs.factClosed | उपलब्धता: बंद |
+| programs.factBuying | खरीद: कभी अनिवार्य नहीं |
+| programs.ownedExample | स्वामित्व कार्यक्रम उदाहरण |
+| programs.ownedCopy | जब कार्यक्रम स्वामित्व में हो, मुख्य क्रिया «कार्यक्रम खोलें» है। |
+| programs.inner | Inner Balance & Transformation |
+| programs.innerCopy | 9-दिन का ऑनलाइन कार्यक्रम। किसी भी भुगतान से पहले विवरण और शुल्क। |
+| membership.title | सदस्यता |
+| membership.heading | CureSoulLife डेली |
+| membership.blurb | निःशुल्क सदस्यता अपने आप सशुल्क नहीं बनती। वैकल्पिक सशुल्क स्तर, यदि हों, पहले शुल्क स्पष्ट दिखाएँगे। |
+| membership.template | सदस्यता टेम्पलेट |
+| membership.freeTitle | CureSoulLife डेली — निःशुल्क |
+| membership.freeCopy | खाते खुलने पर ब्राउज़िंग और निःशुल्क उपकरणों के लिए निःशुल्क सदस्यता। यह अपने आप सशुल्क नहीं बनती। |
+| membership.factPrice | मूल्य: निःशुल्क |
+| membership.factAuto | स्वतः अपग्रेड: कभी नहीं |
+| membership.factBuying | खरीद: कभी अनिवार्य नहीं |
+| membership.stayFree | निःशुल्क पर रहें |
+| membership.paidTitle | वैकल्पिक सशुल्क स्तर (टेम्पलेट) |
+| membership.paidCopy | यदि सशुल्क स्तर बाद में प्रकाशित हो, भुगतान से पहले विवरण और कुल शुल्क। निःशुल्क सदस्यों को अपने आप नहीं हटाया जाता। |
+| progress.title | मेरी प्रगति |
+| progress.heading | मेरी प्रगति |
+| progress.blurb | ट्रैकिंग होने पर साप्ताहिक प्रगति यहाँ दिखेगी। इस शेल में कोई व्यक्तिगत मेट्रिक संग्रहीत नहीं। |
+| progress.weekly | साप्ताहिक प्रगति |
+| progress.empty | अभी दिखाने के लिए कोई साप्ताहिक प्रगति नहीं। |
+| progress.emptyNote | ट्रैकिंग होने पर अभ्यास मिनट, चेक-इन और पाठ्यक्रम प्रगति यहाँ दिखेगी। इस शेल में कुछ व्यक्तिगत संग्रहीत नहीं। |
+| progress.areas | क्षेत्र |
+| progress.practices | अभ्यास |
+| progress.practicesEmpty | सत्र रिकॉर्ड होने तक खाली। |
+| progress.learning | अधिगम |
+| progress.learningEmpty | पाठ्यक्रम शुरू होने तक खाली। |
+| progress.checkin | चेक-इन |
+| progress.checkinEmpty | टूल जुड़ने तक खाली। |
+| payments.title | भुगतान |
+| payments.heading | भुगतान |
+| payments.blurb | वास्तविक भुगतान प्रणाली होने पर ही भुगतान इतिहास। निःशुल्क सामग्री यहाँ नहीं आती। |
+| payments.history | भुगतान इतिहास |
+| payments.empty | अभी कोई भुगतान नहीं। |
+| payments.emptyNote | निःशुल्क सामग्री यहाँ नहीं दिखती। सशुल्क वस्तुएँ केवल विवरण और कुल शुल्क के बाद। |
+| payments.template | सशुल्क वस्तु टेम्पलेट |
+| payments.example | उदाहरण सशुल्क वस्तु |
+| payments.exampleCopy | केवल टेम्पलेट। किसी भी भुगतान से पहले विवरण और कुल शुल्क। |
+| payments.factStatus | स्थिति: जल्द आ रहा है |
+| payments.factBuying | खरीद: कभी अनिवार्य नहीं |
+| payments.actionsLabel | भुगतान क्रियाएँ |
+| payments.noCollect | इस शेल में कोई भुगतान एकत्र नहीं होता। |
+| account.title | प्रोफ़ाइल |
+| account.heading | मेरा खाता |
+| account.blurb | खाता, पाठ्यक्रम, भुगतान और सेटिंग्स। सूचना वरीयताएँ बनने तक अक्षम रहती हैं। |
+| account.hub | प्रोफ़ाइल |
+| account.hubAccount | खाता |
+| account.hubAccountCopy | प्रमाणीकरण होने पर पहचान और लॉगिन सेटिंग्स। |
+| account.hubCourses | पाठ्यक्रम |
+| account.hubCoursesCopy | अकादमी पाठ्यक्रम और स्वामित्व पर «सीखना जारी रखें»। |
+| account.hubPayments | भुगतान |
+| account.hubPaymentsCopy | वास्तविक भुगतान प्रणाली होने पर भुगतान इतिहास। |
+| account.hubSettings | सेटिंग्स |
+| account.hubSettingsCopy | भाषा और सूचना वरीयताएँ। |
+| account.accountTitle | खाता |
+| account.accountNote | प्रमाणीकरण होने पर लॉगिन, ईमेल और सुरक्षा नियंत्रण यहाँ दिखेंगे। |
+| account.signInSoon | साइन इन · जल्द |
+| account.joinSoon | निःशुल्क जुड़ें · जल्द |
+| account.settingsTitle | सेटिंग्स |
+| account.settingsNote | सूचना वरीयताएँ नीचे सूचीबद्ध हैं और बनने तक अक्षम रहती हैं। यह पृष्ठ ब्राउज़र सूचना अनुमति नहीं माँगता। |
+| account.prefsLegend | सूचना वरीयताएँ |
+| account.prefDaily | दैनिक अभ्यास |
+| account.prefAppointments | अपॉइंटमेंट |
+| account.prefCourses | पाठ्यक्रम और कार्यक्रम |
+| account.prefMembership | सदस्यता और भुगतान |
+| account.prefNewContent | नई सामग्री |
+| account.prefsFootnote | वरीयताएँ अभी सहेजी नहीं जा सकतीं। कोई ब्राउज़र अनुमति संकेत नहीं दिखाया जाता। |
+| offline.title | ऑफ़लाइन |
+| offline.heading | आप ऑफ़लाइन हैं |
+| offline.blurb | सदस्य शेल को अभी नेटवर्क कनेक्शन चाहिए। ऑफ़लाइन उपयोग के लिए कोई व्यक्तिगत डेटा कैश नहीं किया गया। |
+| offline.retry | वापस ऑनलाइन आने पर फिर कोशिश करें। |
+| offline.returnHome | होम पर लौटें |
+| auth.returnLabel | साइन इन के बाद आप यहाँ लौटेंगे |
+| auth.returnNote | रिटर्न लक्ष्य के रूप में केवल अनुमति-सूची के आंतरिक पथ स्वीकार होते हैं। असुरक्षित मान /app/ पर लौटते हैं। |
+| auth.enquiry | पूछताछ भेजें |
+| login.title | साइन इन |
+| login.heading | साइन इन |
+| login.blurb | सदस्य साइन इन जल्द आ रहा है। यह पृष्ठ /login/ के साथ एक ही प्रमाणीकरण प्रणाली साझा करेगा। यहाँ कोई नकली साइन-इन फ़ॉर्म नहीं है। |
+| login.placeholderTitle | साझा सदस्य साइन इन |
+| login.placeholderCopy | /app/login/ और /login/ एक ही प्रमाणीकरण प्रणाली उपयोग करेंगे। वास्तविक लॉगिन भाग 03 में आएगा। इस पृष्ठ पर कोई क्रेडेंशियल नहीं लिए जाते। |
+| login.toRegister | निःशुल्क जुड़ें · जल्द |
+| login.toPublic | सार्वजनिक /login/ खोलें |
+| register.title | निःशुल्क जुड़ें |
+| register.heading | निःशुल्क जुड़ें |
+| register.blurb | निःशुल्क पंजीकरण जल्द आ रहा है। यह पृष्ठ /register/ के साथ एक ही प्रमाणीकरण प्रणाली साझा करेगा। यहाँ कोई नकली पंजीकरण फ़ॉर्म नहीं है। |
+| register.placeholderTitle | साझा निःशुल्क पंजीकरण |
+| register.placeholderCopy | /app/register/ और /register/ एक ही प्रमाणीकरण प्रणाली उपयोग करेंगे। वास्तविक पंजीकरण भाग 03 में आएगा। इस पृष्ठ पर कोई क्रेडेंशियल नहीं लिए जाते। |
+| register.toLogin | साइन इन · जल्द |
+| register.toPublic | सार्वजनिक /register/ खोलें |
+
+Review checklist:
+
+1. Prefer consistent terms for Free (निःशुल्क vs मुफ़्त), Coming Soon (जल्द आ रहा है), Membership (सदस्यता).
+2. Confirm whether product names stay Latin script.
+3. Confirm tone: formal आप vs neutral instructional.
+4. Confirm Devanagari punctuation and · separators.

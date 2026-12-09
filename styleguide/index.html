@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script>document.documentElement.classList.add("js");</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Internal CureSoulLife component styleguide. Preview only — remove before production.">
+  <meta name="theme-color" content="#F7F3E8">
+  <title>Component Styleguide (Preview) | CureSoulLife</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/css/tokens.css">
+  <link rel="stylesheet" href="../css/styles.css">
+  <link rel="stylesheet" href="../css/components.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" data-header>
+    <div class="header-inner">
+      <a class="wordmark wordmark-compact" href="../index.html" aria-label="CureSoulLife home"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 19.5h16M11.5 19.5 16 13l4.5 6.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/></svg><span>CureSoulLife</span></a>
+      <p class="sg-swatch-note" style="margin-left:auto;margin-bottom:0;">Styleguide preview</p>
+    </div>
+  </header>
+
+  <main id="main" class="sg-page" tabindex="-1">
+    <div class="container">
+      <div class="sg-banner" role="status">
+        <strong>Preview only.</strong> This page is <code>noindex</code> and blocked in <code>robots.txt</code>. Remove <code>/styleguide/</code> before production. Templates only — no live booking, payment, or account actions.
+      </div>
+
+      <header class="section-head reading-block">
+        <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span>Design system</p>
+        <h1>Reusable components</h1>
+        <p class="support">Buttons, cards, forms, alerts, system states and badges aligned to CureSoulLife tokens.</p>
+      </header>
+
+      <section class="sg-section" aria-labelledby="sg-buttons">
+        <h2 id="sg-buttons">Buttons</h2>
+        <p class="support">Primary, secondary, premium brand, tertiary, and unavailable. Shown in normal, hover (use pointer), focus, loading, and disabled.</p>
+
+        <div class="sg-row"><p class="sg-label">Primary</p>
+          <button type="button" class="btn btn-primary">Continue</button>
+          <button type="button" class="btn btn-primary is-loading" aria-busy="true" aria-label="Loading">Continue</button>
+          <button type="button" class="btn btn-primary" disabled>Continue</button>
+        </div>
+        <div class="sg-row"><p class="sg-label">Secondary</p>
+          <button type="button" class="btn btn-secondary">Explore</button>
+          <button type="button" class="btn btn-secondary is-loading" aria-busy="true" aria-label="Loading">Explore</button>
+          <button type="button" class="btn btn-secondary" disabled>Explore</button>
+        </div>
+        <div class="sg-row"><p class="sg-label">Premium</p>
+          <button type="button" class="btn btn-premium">Join Membership</button>
+          <button type="button" class="btn btn-premium is-loading" aria-busy="true" aria-label="Loading">Join Membership</button>
+          <button type="button" class="btn btn-premium" disabled>Join Membership</button>
+        </div>
+        <div class="sg-row"><p class="sg-label">Tertiary</p>
+          <button type="button" class="btn btn-tertiary">Learn more</button>
+          <button type="button" class="btn btn-tertiary is-loading" aria-busy="true" aria-label="Loading">Learn more</button>
+          <button type="button" class="btn btn-tertiary" disabled>Learn more</button>
+        </div>
+        <div class="sg-row"><p class="sg-label">Unavailable</p>
+          <button type="button" class="btn btn-unavailable" aria-disabled="true">Bookings Not Open Yet</button>
+        </div>
+        <p class="sg-swatch-note">Focus: Tab to a button. Hover: move pointer over enabled controls.</p>
+      </section>
+
+      <section class="sg-section" aria-labelledby="sg-badges">
+        <h2 id="sg-badges">Badges</h2>
+        <p class="support">Status labels — never rely on colour alone; text names the state.</p>
+        <div class="sg-row">
+          <span class="badge badge-free">Free</span>
+          <span class="badge badge-limited">Free · Limited Availability</span>
+          <span class="badge badge-paid">Paid Session</span>
+          <span class="badge badge-membership">Membership</span>
+          <span class="badge badge-fee">Course Fee</span>
+          <span class="badge badge-fee">Program Fee</span>
+          <span class="badge badge-soon">Coming Soon</span>
+          <span class="badge badge-soon">Enquiry</span>
+        </div>
+      </section>
+
+      <section class="sg-section" aria-labelledby="sg-cards">
+        <h2 id="sg-cards">Cards</h2>
+        <p class="support">Fixed image ratios, consistent padding, heading size, button placement and radius.</p>
+        <div class="c-card-grid cols-3">
+          <article class="c-card c-card-practice">
+            <div class="c-card-media">
+              <img src="../assets/images/closing-horizon-960.jpg" alt="" width="960" height="540" loading="lazy">
+            </div>
+            <div class="c-card-body">
+              <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-free">Free</span></div>
+              <h3 class="c-card-title">Yoga Nidra</h3>
+              <p class="c-card-text">30 min audio practice for rest and clearer attention. Published when verified.</p>
+              <div class="c-card-actions"><a class="btn btn-secondary" href="../guided-practices/index.html">Open landing</a></div>
+            </div>
+          </article>
+
+          <article class="c-card c-card-module">
+            <div class="c-card-media">
+              <img src="../assets/images/eco-knowledge-960.jpg" alt="" width="960" height="720" loading="lazy">
+            </div>
+            <div class="c-card-body">
+              <div class="c-card-meta"><span class="badge badge-free">Free</span></div>
+              <h3 class="c-card-title">Mind–Body Connection</h3>
+              <p class="c-card-text">A learning module from the Human Transformation library.</p>
+              <div class="c-card-actions"><a class="btn btn-primary" href="../knowledge/index.html">Open module</a></div>
+            </div>
+          </article>
+
+          <article class="c-card c-card-expert">
+            <div class="c-card-media">
+              <img src="../assets/images/institutional-hills-960.jpg" alt="" width="960" height="960" loading="lazy">
+            </div>
+            <div class="c-card-body">
+              <div class="c-card-meta"><span class="badge badge-limited">Free · Limited Availability</span></div>
+              <h3 class="c-card-title">Yoga &amp; Wellness Guidance</h3>
+              <p class="c-card-text">Initial guidance pathway. Profiles publish only when experts are verified.</p>
+              <div class="c-card-actions"><a class="btn btn-secondary" href="../guidance/yoga-expert/index.html">View landing</a></div>
+            </div>
+          </article>
+
+          <article class="c-card c-card-course">
+            <div class="c-card-media">
+              <img src="../assets/images/eco-research-960.jpg" alt="" width="960" height="600" loading="lazy">
+            </div>
+            <div class="c-card-body">
+              <div class="c-card-meta"><span class="badge badge-soon">Notify Me</span><span class="badge badge-fee">Course Fee</span></div>
+              <h3 class="c-card-title">Human Operating System™ Foundation</h3>
+              <p class="c-card-text">Proposed academy category. Syllabus and fee are not published yet.</p>
+              <div class="c-card-actions"><a class="btn btn-tertiary" href="../contact/index.html?enquiry=notify_me">Notify Me</a></div>
+            </div>
+          </article>
+
+          <article class="c-card c-card-program">
+            <div class="c-card-media">
+              <img src="../assets/images/hero-landscape-960.jpg" alt="" width="960" height="540" loading="lazy">
+            </div>
+            <div class="c-card-body">
+              <div class="c-card-meta"><span class="badge badge-soon">Registration closed</span><span class="badge badge-fee">Program Fee</span></div>
+              <h3 class="c-card-title">Life Reset 7</h3>
+              <p class="c-card-text">Seven-day online guided experience across brain, body, relationships, wealth and energy.</p>
+              <ul class="c-card-facts">
+                <li><strong>Dates:</strong> Not scheduled</li>
+                <li><strong>Availability:</strong> Registration is closed</li>
+                <li><strong>Duration:</strong> 7 days</li>
+                <li><strong>Approved fee:</strong> Not published</li>
+              </ul>
+              <div class="c-card-actions">
+                <button type="button" class="btn btn-unavailable" aria-disabled="true">Bookings Not Open Yet</button>
+                <a class="btn btn-tertiary" href="../programs/life-reset-7/index.html">View program</a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="sg-section" aria-labelledby="sg-forms">
+        <h2 id="sg-forms">Forms</h2>
+        <p class="support">Validation with clear field errors and a safe retry path. Demo only — nothing is submitted.</p>
+        <form class="c-form" id="sg-demo-form" novalidate>
+          <div class="field" data-field="name">
+            <label for="sg-name">Full name <span class="req">(required)</span></label>
+            <input id="sg-name" name="name" type="text" autocomplete="name" required>
+            <p class="field-error" id="sg-name-error" role="alert">Enter your name.</p>
+          </div>
+          <div class="field" data-field="email">
+            <label for="sg-email">Email <span class="req">(required)</span></label>
+            <input id="sg-email" name="email" type="email" autocomplete="email" required>
+            <p class="field-error" id="sg-email-error" role="alert">Enter a valid email address.</p>
+            <p class="field-hint">We use this only to reply to your enquiry.</p>
+          </div>
+          <div class="field" data-field="message">
+            <label for="sg-message">Message <span class="req">(required)</span></label>
+            <textarea id="sg-message" name="message" required></textarea>
+            <p class="field-error" id="sg-message-error" role="alert">Add a short message so we can help.</p>
+          </div>
+          <div class="c-form-actions">
+            <button type="submit" class="btn btn-primary" id="sg-submit">Send enquiry</button>
+            <button type="button" class="btn btn-tertiary" id="sg-retry" hidden>Try again</button>
+          </div>
+          <div class="c-alert c-alert-success" id="sg-form-success" hidden role="status" tabindex="-1">
+            <p class="c-alert-title">Enquiry ready</p>
+            <p class="c-alert-text">This is a styleguide preview. No message was sent. You can edit the fields and try again.</p>
+          </div>
+        </form>
+      </section>
+
+      <section class="sg-section" aria-labelledby="sg-states">
+        <h2 id="sg-states">Alerts &amp; system states</h2>
+        <p class="support">Copy is fixed for product consistency. Payment pending never asks to pay again; success only after gateway confirmation.</p>
+        <div class="c-state-stack">
+          <div class="c-alert c-alert-loading" role="status">
+            <p class="c-alert-title">Loading</p>
+            <p class="c-alert-text">Preparing your content…</p>
+          </div>
+          <div class="c-alert c-alert-offline" role="status">
+            <p class="c-alert-title">Offline</p>
+            <p class="c-alert-text">You're offline. Reconnect to continue.</p>
+          </div>
+          <div class="c-alert c-alert-empty" role="status">
+            <p class="c-alert-title">Empty</p>
+            <p class="c-alert-text">Your saved practices will appear here.</p>
+          </div>
+          <div class="c-alert c-alert-noslots" role="status">
+            <p class="c-alert-title">No slots</p>
+            <p class="c-alert-text">Please check for another appointment.</p>
+          </div>
+          <div class="c-alert c-alert-success" role="status">
+            <p class="c-alert-title">Success</p>
+            <p class="c-alert-text">Your appointment is confirmed.</p>
+          </div>
+          <div class="c-alert c-alert-pending" role="status">
+            <p class="c-alert-title">Payment pending</p>
+            <p class="c-alert-text">We are verifying your payment.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-shell">
+      <div class="footer-brand">
+        <p class="footer-name">CureSoulLife</p>
+        <p class="footer-role">Styleguide preview — not linked from the public site.</p>
+      </div>
+      <div class="footer-bottom">
+        <p class="footer-copy">Remove /styleguide/ before production.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var form = document.getElementById("sg-demo-form");
+      if (!form) return;
+      var submit = document.getElementById("sg-submit");
+      var retry = document.getElementById("sg-retry");
+      var success = document.getElementById("sg-form-success");
+
+      function clearErrors() {
+        form.querySelectorAll(".field").forEach(function (field) {
+          field.classList.remove("is-invalid");
+        });
+      }
+
+      function validate() {
+        clearErrors();
+        var ok = true;
+        var name = form.elements.namedItem("name");
+        var email = form.elements.namedItem("email");
+        var message = form.elements.namedItem("message");
+        if (!name.value.trim()) {
+          name.closest(".field").classList.add("is-invalid");
+          ok = false;
+        }
+        if (!email.value.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
+          email.closest(".field").classList.add("is-invalid");
+          ok = false;
+        }
+        if (!message.value.trim()) {
+          message.closest(".field").classList.add("is-invalid");
+          ok = false;
+        }
+        return ok;
+      }
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        success.hidden = true;
+        if (!validate()) {
+          var first = form.querySelector(".field.is-invalid input, .field.is-invalid textarea");
+          if (first) first.focus();
+          return;
+        }
+        submit.classList.add("is-loading");
+        submit.setAttribute("aria-busy", "true");
+        window.setTimeout(function () {
+          submit.classList.remove("is-loading");
+          submit.removeAttribute("aria-busy");
+          success.hidden = false;
+          retry.hidden = false;
+          success.focus();
+        }, 700);
+      });
+
+      retry.addEventListener("click", function () {
+        clearErrors();
+        success.hidden = true;
+        retry.hidden = true;
+        form.reset();
+        form.elements.namedItem("name").focus();
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title data-i18n-page-title="register.title">Join Free · CureSoulLife App</title>
+  <meta name="description" content="CureSoulLife member shell. Coming Soon areas only. No personal data is stored on this page.">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#041719">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="CureSoulLife">
+  <link rel="manifest" href="../manifest.webmanifest" crossorigin="use-credentials">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../assets/app/apple-touch-icon.png">
+  <link rel="stylesheet" href="../../assets/css/tokens.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../../css/auth-forms.css">
+</head>
+<body class="app-body app-auth-page" data-app-shell data-i18n-base="../i18n/" data-auth-page>
+  
+  <div class="app-splash" data-app-splash>
+    <div class="app-splash-inner">
+      <img class="app-splash-symbol" src="../../assets/app/icon-192.png" width="72" height="72" alt="">
+      <p class="app-splash-wordmark">CureSoulLife</p>
+    </div>
+  </div>
+  <a class="app-skip" href="#app-main" data-i18n="shell.skip">Skip to content</a>
+  
+  <div class="app-frame">
+    
+    <header class="app-topbar app-auth-topbar">
+      <div class="app-topbar-inner">
+        <a class="app-brand" href="../index.html" data-i18n-aria="shell.brandHome" aria-label="CureSoulLife dashboard">
+          <img src="../../assets/app/icon-192.png" width="28" height="28" alt="">
+          <span class="app-brand-text">CureSoulLife</span>
+        </a>
+        <div class="app-topbar-actions">
+          <label class="app-lang">
+            <span class="visually-hidden" data-i18n="shell.language">Language</span>
+            <select data-app-lang data-i18n-aria="shell.language" aria-label="Language">
+              <option value="en">EN</option>
+              <option value="hi">HI</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </header>
+    <main id="app-main" class="app-main" tabindex="-1">
+      
+    <div
+      class="app-auth-mount"
+      data-auth-root
+      data-auth-mode="register"
+      data-auth-site-base="../../"
+      data-auth-login="../login/index.html"
+      data-auth-register="../register/index.html"
+      data-auth-forgot="../forgot-password/index.html"
+      data-auth-help="../../help/index.html"
+      data-auth-terms="../../terms-of-use/index.html"
+      data-auth-privacy="../../privacy-policy/index.html"
+      data-auth-btn-class="app-btn"
+      data-auth-btn-quiet-class="app-btn app-btn-quiet"
+    >
+      <p class="app-note" data-i18n="register.loading">Loading secure registration…</p>
+    </div>
+    </main>
+    
+    
+  </div>
+  
+  
+    <aside class="app-install-suggest" data-install-suggest hidden role="status">
+      <div class="app-install-suggest-inner">
+        <p data-i18n="install.suggestCopy">You can install CureSoulLife for quicker return visits. It is optional — everything works in the browser.</p>
+        <div class="app-install-suggest-actions">
+          <button type="button" class="app-btn" data-install-suggest-action data-i18n="install.btn">Install</button>
+          <button type="button" class="app-btn app-btn-quiet" data-install-suggest-dismiss data-i18n="install.dismiss">Not now</button>
+        </div>
+      </div>
+    </aside>
+  <script src="../../js/csl-analytics.js" defer></script>
+  <script src="../../js/auth-return.js" defer></script>
+  <script src="../../js/auth-api.js" defer></script>
+  <script src="../../js/auth-forms.js" defer></script>
+  <script src="../js/app.js" defer></script>
+</body>
+</html>

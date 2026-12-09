@@ -1,17 +1,25 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WL45HBQ3"></script>
-  <script>
+    <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
+    gtag('consent', 'default', {
+      analytics_storage: 'denied',
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+      wait_for_update: 500
+    });
     gtag('js', new Date());
   </script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WL45HBQ3"></script>
+  <script src="/js/csl-analytics.js" defer></script>
   <meta charset="utf-8">
   <script>document.documentElement.classList.add("js");</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="CureSoulLife is developing an audio-first guided-practice library for rest, grounding and clarity. Individual recordings are published only after the audio file is verified.">
-  <meta name="theme-color" content="#F7F4ED">
+  <meta name="theme-color" content="#F7F3E8">
   <link rel="canonical" href="https://curesoullife.org/guided-practices">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="CureSoulLife">
@@ -20,10 +28,9 @@
   <meta property="og:url" content="https://curesoullife.org/guided-practices">
   <title>Guided Practices | CureSoulLife</title>
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/tokens.css">
   <link rel="stylesheet" href="../css/styles.css">
+  <link rel="stylesheet" href="../css/components.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -157,7 +164,7 @@
           <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span>CureSoulLife · Guided Practices</p>
           <h1>Guided Practices</h1>
           <p class="lede">CureSoulLife is preparing an audio-first library for rest, grounding and a quieter kind of attention. A recording is added only after its audio file has been checked. The library is being developed.</p>
-          <p class="section-note">Access: this public library page does not require a login. Playing published audio will stay free. Saving favourites or a practice history—when those tools exist—may require free membership login. Join Free remains Coming Soon.</p>
+          <p class="section-note">Access: the first ten guided practices open without login. Playing published audio stays free. Save progress, history, buy, book or the dashboard require sign-in.</p>
         </div>
       </div>
     </header>
@@ -180,8 +187,18 @@
           <p class="support">These titles are Coming Soon. They are listed for orientation only. No audio player, download or Listen link is published until a file is verified.</p>
         </div>
         <div class="community-cards community-wide">
-          <article><p class="home-practice-status">Coming Soon</p><h3>Yoga Nidra</h3><p>30 min audio · Free when published · Rest &amp; Sleep</p></article><article><p class="home-practice-status">Coming Soon</p><h3>Deep Sleep Meditation</h3><p>30 min audio · Free when published · Rest &amp; Sleep</p></article><article><p class="home-practice-status">Coming Soon</p><h3>Overthinking Reset</h3><p>20 min audio · Free when published · Awareness &amp; Clarity</p></article><article><p class="home-practice-status">Coming Soon</p><h3>Daily Yoga</h3><p>Video · Free when published · Calm &amp; Grounding</p></article>
+          <article><p class="home-practice-status">Coming Soon</p><h3><a href="./yoga-nidra/">Yoga Nidra</a></h3><p>30 min · Open without login · /guided-practices/yoga-nidra/</p></article>
+          <article><p class="home-practice-status">Coming Soon</p><h3><a href="./deep-sleep-meditation/">Deep Sleep Meditation</a></h3><p>30 min · Open without login · /guided-practices/deep-sleep-meditation/</p></article>
+          <article><p class="home-practice-status">Coming Soon</p><h3><a href="./sleep-body-scan/">Sleep Body Scan</a></h3><p>20 min · Open without login</p></article>
+          <article><p class="home-practice-status">Coming Soon</p><h3><a href="./nervous-system-reset/">Nervous System Reset</a></h3><p>20 min · Open without login</p></article>
+          <article><p class="home-practice-status">Coming Soon</p><h3><a href="./grounding/">Grounding</a></h3><p>15 min · Open without login</p></article>
+          <article><p class="home-practice-status">Coming Soon</p><h3><a href="./progressive-muscle-relaxation/">Progressive Muscle Relaxation</a></h3><p>20 min · Open without login</p></article>
+          <article><p class="home-practice-status">Coming Soon</p><h3><a href="./emotional-release/">Emotional Release</a></h3><p>25 min · Open without login</p></article>
+          <article><p class="home-practice-status">Coming Soon</p><h3><a href="./overthinking-reset/">Overthinking Reset</a></h3><p>20 min · Open without login</p></article>
+          <article><p class="home-practice-status">Coming Soon</p><h3><a href="./inner-silence-meditation/">Inner Silence Meditation</a></h3><p>20 min · Open without login</p></article>
+          <article><p class="home-practice-status">Coming Soon</p><h3><a href="./mental-clarity/">Mental Clarity</a></h3><p>20 min · Open without login</p></article>
         </div>
+        <p class="section-note">These ten practices use one public slug pattern: <code>/guided-practices/&lt;slug&gt;/</code>. Login is only asked when you try to save progress. Older <code>/practices/&lt;slug&gt;/</code> URLs redirect here.</p>
         <div class="cta-row">
           <a class="btn btn-primary" href="#notify-form" data-ga-event="notify_me">Notify Me<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
           <a class="btn btn-secondary" href="../meditation/index.html">Meditation</a>
@@ -295,6 +312,7 @@
     </div>
   </footer>
 <!-- site-footer:end -->
+  <script src="../js/auth-return.js" defer></script>
   <script src="../js/main.js" defer></script>
 </body>
 </html>

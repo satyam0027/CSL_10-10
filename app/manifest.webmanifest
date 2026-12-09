@@ -6,7 +6,7 @@
   "scope": "/app/",
   "start_url": "/app/",
   "display": "standalone",
-  "background_color": "#041719",
+  "background_color": "#F7F3E8",
   "theme_color": "#041719",
   "lang": "en",
   "icons": [

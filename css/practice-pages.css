@@ -1,0 +1,117 @@
+/* Public practice pages — crawlable, no autoplay */
+
+.practice-page .practice-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+
+.practice-page .practice-soon {
+  margin-top: 24px;
+  padding: 20px 22px;
+  border-radius: 16px;
+  border: 1px solid var(--color-sage, #789587);
+  background: var(--color-white, #fff);
+}
+
+.practice-page .practice-soon h2 {
+  margin: 0 0 8px;
+  font-family: var(--serif, "Cormorant Garamond", Georgia, serif);
+  font-size: clamp(22px, 4vw, 28px);
+  color: var(--color-deep-green, #041719);
+}
+
+.practice-page .practice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.practice-page .practice-actions .btn[disabled],
+.practice-page .practice-actions button:disabled {
+  opacity: 1;
+}
+
+.practice-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: end center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--color-deep-green, #041719) 35%, transparent);
+}
+
+.practice-gate[hidden] {
+  display: none !important;
+}
+
+.practice-gate-card {
+  width: min(440px, 100%);
+  margin-bottom: 8vh;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--color-ivory, #F7F3E8);
+  color: var(--color-charcoal, #202923);
+  box-shadow: 0 12px 40px color-mix(in srgb, var(--color-deep-green, #041719) 20%, transparent);
+}
+
+.practice-gate-card h2 {
+  margin: 0;
+  font-family: var(--serif, "Cormorant Garamond", Georgia, serif);
+  font-size: 28px;
+  color: var(--color-deep-green, #041719);
+}
+
+.practice-gate-card p {
+  margin: 10px 0 0;
+  line-height: 1.5;
+}
+
+.practice-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.practice-gate-note {
+  margin-top: 14px;
+  font-weight: 700;
+  color: var(--color-forest, #12362D);
+  font-size: 14px;
+}
+
+.practice-action-status {
+  margin-top: 12px;
+  color: var(--color-muted, #53655B);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Check-in entry + hand-over (no analytics screens) */
+.checkin-entry .checkin-consent {
+  margin-top: 20px;
+}
+
+.checkin-handover {
+  margin-top: 28px;
+  padding: 22px;
+  border-radius: 16px;
+  border: 1px solid var(--color-sage, #789587);
+  background: var(--color-white, #fff);
+}
+
+.checkin-handover h2 {
+  margin: 0 0 8px;
+  font-family: var(--serif, "Cormorant Garamond", Georgia, serif);
+  color: var(--color-deep-green, #041719);
+}
+
+.checkin-report-note {
+  margin-top: 12px;
+  color: var(--color-muted, #53655B);
+  font-size: 14px;
+}

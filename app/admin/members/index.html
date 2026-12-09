@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Admin · Members · CureSoulLife</title>
+  <meta name="description" content="Protected admin members console. Staff only.">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#041719">
+  <link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../../assets/css/tokens.css">
+  <link rel="stylesheet" href="../../css/app.css">
+  <link rel="stylesheet" href="../../../css/admin-members.css">
+</head>
+<body class="app-body admin-body" data-admin-members>
+  <a class="app-skip" href="#admin-main">Skip to content</a>
+  <header class="admin-top">
+    <div class="admin-top-inner">
+      <a class="app-brand" href="../../index.html" aria-label="CureSoulLife dashboard">
+        <img src="../../../assets/app/icon-192.png" width="28" height="28" alt="">
+        <span class="app-brand-text">CureSoulLife Admin</span>
+      </a>
+      <p class="admin-top-note">Protected · MFA required for staff</p>
+    </div>
+  </header>
+
+  <main id="admin-main" class="admin-main" tabindex="-1">
+    <p class="app-eyebrow">Admin console</p>
+    <h1>Members</h1>
+    <p class="app-lede">Totals and search use live member data. Export requires privacy permission and is audit-logged.</p>
+
+    <div class="admin-gate" data-admin-gate>
+      <p class="app-note" data-admin-gate-msg>Sign in with a staff account that has support or privacy access.</p>
+      <div class="app-access-actions">
+        <a class="app-btn" href="../../login/index.html?return=%2Fapp%2Fadmin%2Fmembers%2F">Sign in</a>
+      </div>
+    </div>
+
+    <div class="admin-mfa" data-admin-mfa hidden>
+      <p class="app-note">TOTP multi-factor authentication is required before using this console.</p>
+      <div class="admin-mfa-actions">
+        <button type="button" class="app-btn" data-admin-mfa-enroll>Enroll authenticator</button>
+        <form class="admin-mfa-form" data-admin-mfa-verify-form>
+          <label for="admin-totp">Authenticator code</label>
+          <input id="admin-totp" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+          <button type="submit" class="app-btn">Verify</button>
+        </form>
+        <p class="app-note" data-admin-mfa-status role="status"></p>
+        <pre class="admin-otpauth" data-admin-otpauth hidden></pre>
+      </div>
+    </div>
+
+    <div data-admin-console hidden>
+      <section class="admin-totals" aria-labelledby="admin-totals-title">
+        <h2 id="admin-totals-title">Totals</h2>
+        <ul class="admin-total-grid">
+          <li><span class="admin-total-label">Members</span><strong data-total-members>—</strong></li>
+          <li><span class="admin-total-label">Verified</span><strong data-total-verified>—</strong></li>
+          <li><span class="admin-total-label">Active</span><strong data-total-active>—</strong></li>
+          <li><span class="admin-total-label">Paid</span><strong data-total-paid>—</strong></li>
+        </ul>
+      </section>
+
+      <section class="admin-search" aria-labelledby="admin-search-title">
+        <h2 id="admin-search-title">Search</h2>
+        <form class="admin-search-form" data-admin-search-form>
+          <div class="admin-fields">
+            <label>Name or keyword<input name="q" type="search" autocomplete="off"></label>
+            <label>Member ID<input name="display_id" type="text" autocomplete="off" placeholder="CSL-M-000001"></label>
+            <label>Verified contact<input name="contact" type="search" autocomplete="off"></label>
+            <label>From date<input name="created_from" type="date"></label>
+            <label>To date<input name="created_to" type="date"></label>
+            <label>Country<input name="country_code" type="text" maxlength="2" placeholder="IN"></label>
+            <label>Source
+              <select name="source">
+                <option value="">Any</option>
+                <option value="web_register">Web registration</option>
+                <option value="web_login_upgrade">Web login upgrade</option>
+                <option value="admin">Admin</option>
+                <option value="import">Import</option>
+                <option value="staging_seed">Staging seed</option>
+              </select>
+            </label>
+            <label>Status
+              <select name="status">
+                <option value="">Any</option>
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+                <option value="closed">Closed</option>
+              </select>
+            </label>
+            <label>Product SKU<input name="product" type="text" autocomplete="off"></label>
+          </div>
+          <div class="admin-search-actions">
+            <button type="submit" class="app-btn">Search</button>
+            <button type="button" class="app-btn app-btn-quiet" data-admin-export hidden>Export results</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="admin-results" aria-labelledby="admin-results-title">
+        <h2 id="admin-results-title">Results <span class="admin-count" data-admin-count></span></h2>
+        <p class="app-note" data-admin-empty hidden>No members match these filters.</p>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Member ID</th>
+                <th scope="col">Name</th>
+                <th scope="col">Status</th>
+                <th scope="col">Country</th>
+                <th scope="col">Source</th>
+                <th scope="col">Created</th>
+                <th scope="col">Paid</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody data-admin-rows></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="admin-marketing" aria-labelledby="admin-marketing-title" data-admin-marketing hidden>
+        <h2 id="admin-marketing-title">Marketing export</h2>
+        <p class="app-note">Includes only members who consented to the chosen channel. No health data.</p>
+        <form class="admin-marketing-form" data-admin-marketing-form>
+          <label>Channel
+            <select name="channel" required>
+              <option value="wellness_emails">Wellness emails</option>
+              <option value="whatsapp_updates">WhatsApp updates</option>
+              <option value="daily_practice_reminders">Daily practice reminders</option>
+              <option value="course_program_offers">Course and program offers</option>
+              <option value="marketing">Registration marketing notice</option>
+            </select>
+          </label>
+          <button type="submit" class="app-btn">Export consented list</button>
+        </form>
+      </section>
+
+      <p class="app-note" data-admin-status role="status"></p>
+      <pre class="admin-export-preview" data-admin-export-preview hidden></pre>
+    </div>
+  </main>
+
+  <script src="../../../js/auth-api.js"></script>
+  <script src="../../../js/session-guard.js"></script>
+  <script src="../../../js/admin-members.js"></script>
+</body>
+</html>

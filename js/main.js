@@ -331,16 +331,26 @@
     animated.forEach(function (el) { el.classList.add("is-animated"); });
   }
 
-  // GA4 click / submit labels only. Never send assessment answers, health data, phone, or email.
+  // Prefer CSLAnalytics (consent-aware, label-only). Fallback keeps the same allow-list.
+  // Never send assessment answers, health data, phone, email, OTP or notes.
   var ALLOWED_GA_EVENTS = {
-    join_free: true,
+    page_view: true,
+    registration_start: true,
+    verification_request: true,
+    sign_up: true,
     login: true,
+    purchase: true,
+    join_free: true,
     check_in: true,
     guidance_enquiry: true,
     notify_me: true
   };
 
   function trackGaEvent(name) {
+    if (window.CSLAnalytics && typeof window.CSLAnalytics.track === "function") {
+      window.CSLAnalytics.track(name);
+      return;
+    }
     var safe = String(name || "").replace(/[^\w.-]/g, "").slice(0, 64);
     if (!safe || !ALLOWED_GA_EVENTS[safe]) return;
     window.dataLayer = window.dataLayer || [];
@@ -350,11 +360,14 @@
     }
   }
 
-  document.addEventListener("click", function (event) {
-    var el = event.target.closest("[data-ga-event]");
-    if (!el || el.closest("form")) return;
-    trackGaEvent(el.getAttribute("data-ga-event"));
-  });
+  // Click tracking is handled by CSLAnalytics.boot when present.
+  if (!(window.CSLAnalytics && window.CSLAnalytics.boot)) {
+    document.addEventListener("click", function (event) {
+      var el = event.target.closest("[data-ga-event]");
+      if (!el || el.closest("form")) return;
+      trackGaEvent(el.getAttribute("data-ga-event"));
+    });
+  }
 
   var enquiryForm = document.getElementById("enquiry-form");
   if (enquiryForm) {

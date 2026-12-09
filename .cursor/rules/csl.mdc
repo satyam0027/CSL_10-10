@@ -18,3 +18,61 @@ Project: CureSoulLife.org. Static vanilla HTML/CSS/JS. No framework, no build st
 - No dead buttons, fake features, invented people, statistics or medical claims.
 - Unready features show Coming Soon / Enquiry / Notify Me.
 - After each task, list files changed.
+
+## DESIGN TOKENS
+
+Where this section differs from Part 01 above, this wins. CSS variables only — no hard-coded colours in pages.
+
+**Colours**
+- deep green `#041719` — brand, footer
+- forest `#12362D` — primary buttons, navigation, active
+- gold `#E8C782` — limited accent, dark backgrounds
+- ivory `#F7F3E8` — page and dashboard background
+- white `#FFFFFF` — cards, forms, reading
+- sage `#789587` — decoration
+- charcoal `#202923` — text
+- muted `#53655B` — secondary text
+
+**Fonts**
+- Cormorant Garamond — institutional headings
+- Inter — UI and body
+- Noto Sans Devanagari — Hindi
+- Little decorative serif inside `/app/`
+
+**Type (desktop / mobile, px)**
+- hero 48–56 / 32–36
+- page 36–40 / 26–30
+- section 28–32 / 22–26
+- card 18–20 / 16–18
+- body 16–18 / 16
+- button 15–16
+- secondary 14 / 13–14
+
+**Layout**
+- spacing: 4, 8, 12, 16, 24, 32, 48
+- mobile margin 16
+- card padding 16–24, radius 12–16
+- buttons at least 44px high
+- container max 1280px; article 680–760px
+- light shadows, minimal animation
+
+**Quality**
+- WCAG 2.2 AA; text contrast 4.5:1, large text 3:1
+- visible focus, keyboard support, labelled icons
+- no status by colour alone
+- respect reduced motion
+- no horizontal scroll at 320px
+
+**Scope**
+- templates only
+- no fake login, booking, payment or playback
+
+## ACCESS & APP SHELL (overrides earlier “login required” assumptions)
+
+- First **10** guided practices at `/guided-practices/<slug>/` and the **33-question** Life Reset Check-in **Basic Result** work **without login**. Login only to save progress, buy, book, or use the dashboard / private account areas.
+- Public practice URL pattern is only `/guided-practices/<slug>/`. Keep `/practices/<slug>/` as 301 redirects.
+- Exactly **five** bottom tabs: Home, Practice, Learn, Experts, Profile. Anything else lives inside Home or Profile.
+- `/app/payments/` is an empty placeholder route (Coming Soon). No fake checkout.
+- Paid level display name is exactly **Daily Member** (not “Daily Membership” / other variants).
+- One role vocabulary: visitor (unauthenticated), free member, Daily Member, expert, staff, admin. Experts see only records assigned to them.
+- TEST database holds **synthetic data only** — never production members or real contacts.

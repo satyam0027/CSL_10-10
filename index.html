@@ -1,17 +1,25 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WL45HBQ3"></script>
-  <script>
+    <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
+    gtag('consent', 'default', {
+      analytics_storage: 'denied',
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+      wait_for_update: 500
+    });
     gtag('js', new Date());
   </script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WL45HBQ3"></script>
+  <script src="/js/csl-analytics.js" defer></script>
   <meta charset="utf-8">
   <script>document.documentElement.classList.add("js");</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Explore a more conscious way of living through self-awareness, ancient wisdom, modern understanding and meaningful daily practices.">
-  <meta name="theme-color" content="#F7F4ED">
+  <meta name="theme-color" content="#F7F3E8">
   <link rel="canonical" href="https://curesoullife.org/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="CureSoulLife">
@@ -20,10 +28,9 @@
   <meta property="og:url" content="https://curesoullife.org/">
   <title>Understand Yourself. Transform Your Life. | CureSoulLife</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/tokens.css">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/components.css">
   <meta name="google-site-verification" content="PTow7dqA-rwD8YSM_1fAcxvvmANZutDRimZpK52on28" />
 </head>
 <body>
@@ -161,7 +168,7 @@
         <picture>
           <source type="image/webp" srcset="assets/images/closing-horizon-960.webp 960w, assets/images/closing-horizon.webp 1800w" sizes="(max-width: 900px) 100vw, 58vw">
           <source type="image/jpeg" srcset="assets/images/closing-horizon-960.jpg 960w, assets/images/closing-horizon.jpg 1800w" sizes="(max-width: 900px) 100vw, 58vw">
-          <img src="assets/images/closing-horizon.jpg" alt="A person on a rocky ridge above misty valleys in warm light" width="1800" height="1196" fetchpriority="high" decoding="async">
+          <img src="assets/images/closing-horizon-960.jpg" alt="A person on a rocky ridge above misty valleys in warm light" width="960" height="638" fetchpriority="high" decoding="async">
         </picture>
       </div>
     </section>
@@ -176,36 +183,42 @@
         <div class="home-begin-grid reveal">
           
           <a class="home-begin-card" href="programs/life-reset-check-in/index.html">
+            <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-free">Free</span></div>
             <h3>Understand Yourself</h3>
             <p class="home-begin-label">Life Reset Check-in</p>
             <p>A reflective starting point for noticing habits, patterns and where life may need attention.</p>
             <span class="link-arrow">Open landing<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           </a>
           <a class="home-begin-card" href="guided-practices/index.html">
+            <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-free">Free</span></div>
             <h3>Practice Daily</h3>
             <p class="home-begin-label">Free Guided Practices</p>
             <p>Audio-first practices for rest, grounding and clearer attention. Free when published.</p>
             <span class="link-arrow">Open landing<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           </a>
           <a class="home-begin-card" href="knowledge/index.html">
+            <div class="c-card-meta"><span class="badge badge-free">Free</span></div>
             <h3>Learn &amp; Grow</h3>
             <p class="home-begin-label">Human Transformation Library</p>
             <p>Explore knowledge that connects ancient wisdom, modern understanding and lived experience.</p>
             <span class="link-arrow">Open landing<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           </a>
           <a class="home-begin-card" href="yoga-ayurveda/index.html">
+            <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-limited">Free · Limited</span></div>
             <h3>Speak to an Expert</h3>
             <p class="home-begin-label">Yoga &amp; Ayurveda Guidance</p>
             <p>Public landing for Yoga and Ayurveda guidance pathways, including any login requirements.</p>
             <span class="link-arrow">Open landing<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           </a>
           <a class="home-begin-card" href="academy/index.html">
+            <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-fee">Course Fee</span></div>
             <h3>Explore Courses</h3>
             <p class="home-begin-label">Academy</p>
             <p>Structured learning when Academy courses open. Framework pages remain freely readable.</p>
             <span class="link-arrow">Open landing<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           </a>
           <a class="home-begin-card" href="mentorship/index.html">
+            <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-membership">Enquiry</span></div>
             <h3>Personal Mentorship</h3>
             <p class="home-begin-label">with Sarvesh Mishra</p>
             <p>Personal mentorship with the founder. Enrolment is not open yet; the landing explains access.</p>
@@ -278,24 +291,24 @@
         <div class="home-practice-grid reveal">
           
           <article class="home-practice-card">
-            <p class="home-practice-status">Coming Soon</p>
+            <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-free">Free</span></div>
             <h3>Yoga Nidra</h3>
             <p>30 min audio · Free</p>
           </article>
           <article class="home-practice-card">
-            <p class="home-practice-status">Coming Soon</p>
+            <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-free">Free</span></div>
             <h3>Deep Sleep Meditation</h3>
             <p>30 min audio · Free</p>
           </article>
           <article class="home-practice-card">
-            <p class="home-practice-status">Coming Soon</p>
+            <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-free">Free</span></div>
             <h3>Overthinking Reset</h3>
             <p>20 min audio · Free</p>
           </article>
           <article class="home-practice-card">
-            <p class="home-practice-status">Coming Soon</p>
+            <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-free">Free</span></div>
             <h3>Daily Yoga</h3>
-            <p>Video · Free</p>
+            <p>Video · Free when published. Not downloaded on this page.</p>
           </article>
         </div>
         <div class="cta-row"><a class="btn btn-primary" href="guided-practices/index.html">Explore Free Practice Library<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
@@ -312,7 +325,7 @@
             <li><strong>33 Questions</strong><span>A structured self-reflection sequence.</span></li><li><strong>Free Basic Insights</strong><span>Introductory reflections when the tool is connected.</span></li><li><strong>Private Results</strong><span>Results stay with you; nothing is shown as a medical report.</span></li>
           </ul>
           <div class="cta-row">
-            <a class="btn btn-primary" href="programs/life-reset-check-in/index.html" data-ga-event="check_in">Start Your Free Check-in<span class="btn-status">Coming Soon</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            <a class="btn btn-primary" href="programs/life-reset-check-in/index.html" data-ga-event="check_in">Start Your Free Check-in<span class="badge badge-soon badge-on-btn">Coming Soon</span></a>
           </div>
           <p class="section-note">A self-reflection tool, not a medical diagnostic assessment. No price is shown yet.</p>
         </div>
@@ -329,14 +342,14 @@
         <div class="home-expert-grid reveal">
           
           <article class="home-expert-card">
-            <p class="home-practice-status">Coming Soon</p>
+            <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-limited">Free · Limited Availability</span></div>
             <h3>Yoga &amp; Wellness Guidance</h3>
             <p>General yoga, physical practice and healthy routine education.</p>
             <p class="home-begin-label">Free Initial Guidance</p>
             <a class="link-arrow" href="guidance/yoga-expert/index.html">View landing<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
           </article>
           <article class="home-expert-card">
-            <p class="home-practice-status">Coming Soon</p>
+            <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-limited">Free · Limited Availability</span></div>
             <h3>Ayurveda &amp; Lifestyle Guidance</h3>
             <p>Lifestyle, routine and wellness education grounded in Ayurveda themes.</p>
             <p class="home-begin-label">Free Initial Guidance</p>
@@ -358,7 +371,7 @@
             <li>One-to-One Guidance</li><li>Customized Mentorship</li><li>Leadership &amp; Business Clarity</li><li>International Mentorship</li>
           </ul>
           <div class="cta-row">
-            <a class="btn btn-primary" href="contact/index.html?enquiry=personal_guidance" data-ga-event="guidance_enquiry">Book Personal Guidance<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            <a class="btn btn-premium" href="contact/index.html?enquiry=personal_guidance" data-ga-event="guidance_enquiry">Book Personal Guidance</a>
             <a class="btn btn-secondary" href="mentorship/index.html">Explore Mentorship</a>
           </div>
           <p class="section-note">Book Personal Guidance opens an enquiry for now. It does not confirm a booking, fee or session.</p>
@@ -381,26 +394,26 @@
         <div class="home-academy-grid reveal">
           
           <article class="home-academy-card">
+            <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-fee">Course Fee</span></div>
             <h3>Human Operating System™ Foundation Course</h3>
-            <p class="home-practice-status">Notify Me</p>
             <p>Proposed category. A syllabus, fee and enrolment are not published.</p>
             <a class="link-arrow" href="contact/index.html?enquiry=notify_me" data-ga-event="notify_me">Notify Me<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
           </article>
           <article class="home-academy-card">
+            <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-fee">Course Fee</span></div>
             <h3>Human Mind &amp; Behaviour</h3>
-            <p class="home-practice-status">Notify Me</p>
             <p>Proposed category. A syllabus, fee and enrolment are not published.</p>
             <a class="link-arrow" href="contact/index.html?enquiry=notify_me" data-ga-event="notify_me">Notify Me<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
           </article>
           <article class="home-academy-card">
+            <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-fee">Course Fee</span></div>
             <h3>Ancient Wisdom for Modern Life</h3>
-            <p class="home-practice-status">Notify Me</p>
             <p>Proposed category. A syllabus, fee and enrolment are not published.</p>
             <a class="link-arrow" href="contact/index.html?enquiry=notify_me" data-ga-event="notify_me">Notify Me<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
           </article>
           <article class="home-academy-card">
+            <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-fee">Course Fee</span></div>
             <h3>Yoga &amp; Ayurveda Foundation</h3>
-            <p class="home-practice-status">Notify Me</p>
             <p>Proposed category. A syllabus, fee and enrolment are not published.</p>
             <a class="link-arrow" href="contact/index.html?enquiry=notify_me" data-ga-event="notify_me">Notify Me<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
           </article>
@@ -419,25 +432,52 @@
         <div class="home-program-grid reveal">
           
           <article>
+            <div class="c-card-meta"><span class="badge badge-fee">Program Fee</span><span class="badge badge-soon">Coming Soon</span></div>
             <p class="home-begin-label">7-day online</p>
             <h3>Life Reset 7</h3>
             <p>A seven-day online guided experience across brain, body, relationships, wealth and energy.</p>
-            <p>Program developed. Previous delivery is not recorded here. Registration is closed.</p>
-            <a class="link-arrow" href="programs/life-reset-7/index.html">View program<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            <ul class="c-card-facts">
+              <li><strong>Dates:</strong> Not scheduled</li>
+              <li><strong>Availability:</strong> Registration is closed</li>
+              <li><strong>Duration:</strong> 7-day</li>
+              <li><strong>Approved fee:</strong> Not published</li>
+            </ul>
+            <div class="c-card-actions">
+              <button type="button" class="btn btn-unavailable" aria-disabled="true">Bookings Not Open Yet</button>
+              <a class="btn btn-tertiary" href="programs/life-reset-7/index.html">View program</a>
+            </div>
           </article>
           <article>
+            <div class="c-card-meta"><span class="badge badge-fee">Program Fee</span><span class="badge badge-soon">Coming Soon</span></div>
             <p class="home-begin-label">9-day online</p>
             <h3>Inner Balance &amp; Transformation</h3>
             <p>A nine-day online guided program for sustained reflection on inner balance and behavioural awareness.</p>
-            <p>Program developed. Previous delivery is not recorded here. Registration is closed.</p>
-            <a class="link-arrow" href="programs/inner-balance-transformation/index.html">View program<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            <ul class="c-card-facts">
+              <li><strong>Dates:</strong> Not scheduled</li>
+              <li><strong>Availability:</strong> Registration is closed</li>
+              <li><strong>Duration:</strong> 9-day</li>
+              <li><strong>Approved fee:</strong> Not published</li>
+            </ul>
+            <div class="c-card-actions">
+              <button type="button" class="btn btn-unavailable" aria-disabled="true">Bookings Not Open Yet</button>
+              <a class="btn btn-tertiary" href="programs/inner-balance-transformation/index.html">View program</a>
+            </div>
           </article>
           <article>
+            <div class="c-card-meta"><span class="badge badge-fee">Program Fee</span><span class="badge badge-soon">Coming Soon</span></div>
             <p class="home-begin-label">One-day retreat</p>
             <h3>Life Reset One Day</h3>
             <p>A guided day to pause, reconnect and restart—space for reflection and integration away from everyday routines.</p>
-            <p>Program developed. Previous delivery is not recorded here. Registration is closed.</p>
-            <a class="link-arrow" href="programs/life-reset-one-day/index.html">View program<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            <ul class="c-card-facts">
+              <li><strong>Dates:</strong> Not scheduled</li>
+              <li><strong>Availability:</strong> Registration is closed</li>
+              <li><strong>Duration:</strong> One day</li>
+              <li><strong>Approved fee:</strong> Not published</li>
+            </ul>
+            <div class="c-card-actions">
+              <button type="button" class="btn btn-unavailable" aria-disabled="true">Bookings Not Open Yet</button>
+              <a class="btn btn-tertiary" href="programs/life-reset-one-day/index.html">View program</a>
+            </div>
           </article>
         </div>
         <div class="cta-row"><a class="btn btn-primary" href="programs/index.html">Explore Our Programs<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
@@ -497,7 +537,7 @@
         <picture>
           <source type="image/webp" srcset="assets/images/question-forest-960.webp 960w, assets/images/question-forest.webp 1600w" sizes="(max-width: 900px) 100vw, 58vw">
           <source type="image/jpeg" srcset="assets/images/question-forest-960.jpg 960w, assets/images/question-forest.jpg 1600w" sizes="(max-width: 900px) 100vw, 58vw">
-          <img src="assets/images/question-forest.jpg" alt="" width="1600" height="1066" loading="lazy" decoding="async">
+          <img src="assets/images/question-forest-960.jpg" alt="" width="960" height="640" loading="lazy" decoding="async">
         </picture>
       </figure>
       <div class="finale-inner">
@@ -506,28 +546,28 @@
         <div class="home-start-grid">
           
           <a class="home-start-card" href="guided-practices/index.html">
-            <span class="home-practice-status">Coming Soon</span>
+            <span class="badge badge-soon">Coming Soon</span>
             <strong>Free Guided Practices</strong>
             <span>Audio library is public to browse; recordings publish only when verified.</span>
           </a>
           <a class="home-start-card" href="knowledge/index.html">
-            <span class="home-practice-status">Open to read</span>
+            <span class="badge badge-free">Free</span>
             <strong>Free Learning Library</strong>
             <span>Published knowledge pages do not require a login.</span>
           </a>
           <a class="home-start-card" href="programs/life-reset-check-in/index.html">
-            <span class="home-practice-status">Coming Soon</span>
+            <span class="badge badge-soon">Coming Soon</span>
             <strong>Life Reset Check-in</strong>
             <span>Interactive check-in is not connected yet.</span>
           </a>
           <a class="home-start-card" href="yoga-ayurveda/index.html">
-            <span class="home-practice-status">Coming Soon</span>
+            <span class="badge badge-soon">Coming Soon</span>
             <strong>Initial Expert Guidance</strong>
             <span>Free initial guidance opens after experts are verified.</span>
           </a>
         </div>
         <div class="cta-row">
-          <a class="btn btn-light" href="register/index.html" data-ga-event="join_free">Create Your Free Account<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          <a class="btn btn-premium" href="register/index.html" data-ga-event="join_free">Create Your Free Account</a>
         </div>
         <p class="finale-enquiry">No payment required to join.</p>
       </div>
@@ -570,6 +610,7 @@
     </div>
   </footer>
 <!-- site-footer:end -->
+  <script src="js/auth-return.js" defer></script>
   <script src="js/main.js" defer></script>
 </body>
 </html>

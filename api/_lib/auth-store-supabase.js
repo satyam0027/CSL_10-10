@@ -1,0 +1,1118 @@
+"use strict";
+
+function createSupabaseAuthStore(client) {
+  return {
+    async findVerifiedContactByEmail(email) {
+      const { data, error } = await client
+        .from("verified_contacts")
+        .select("id,user_id,channel,value_normalized,is_primary,verified_at")
+        .eq("channel", "email")
+        .eq("value_normalized", email)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async findUserById(userId) {
+      const { data, error } = await client
+        .from("users")
+        .select(
+          "id,display_id,status,created_at,updated_at,closed_at,last_login_at,registration_source"
+        )
+        .eq("id", userId)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async findUserByDisplayId(displayId) {
+      const { data, error } = await client
+        .from("users")
+        .select(
+          "id,display_id,status,created_at,updated_at,closed_at,last_login_at,registration_source"
+        )
+        .eq("display_id", displayId)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async findProfileByUserId(userId) {
+      const { data, error } = await client
+        .from("member_profiles")
+        .select(
+          "user_id,display_name,locale,country_code,timezone,city,age_group,gender,created_at,updated_at"
+        )
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async cancelOpenChallenges(destinationHash, purpose) {
+      const { error } = await client
+        .from("otp_challenges")
+        .update({ cancelled_at: new Date().toISOString() })
+        .eq("destination_hash", destinationHash)
+        .eq("purpose", purpose)
+        .is("consumed_at", null)
+        .is("cancelled_at", null);
+      if (error) throw error;
+    },
+
+    async findLatestOpenChallenge(destinationHash, purpose) {
+      const { data, error } = await client
+        .from("otp_challenges")
+        .select("*")
+        .eq("destination_hash", destinationHash)
+        .eq("purpose", purpose)
+        .is("consumed_at", null)
+        .is("cancelled_at", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async createChallenge(row) {
+      const { data, error } = await client
+        .from("otp_challenges")
+        .insert({
+          user_id: row.user_id || null,
+          channel: row.channel,
+          destination_hash: row.destination_hash,
+          purpose: row.purpose,
+          code_hash: row.code_hash,
+          expires_at: row.expires_at,
+          max_attempts: row.max_attempts || 5
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async getChallenge(challengeId) {
+      const { data, error } = await client
+        .from("otp_challenges")
+        .select("*")
+        .eq("id", challengeId)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async updateChallenge(challengeId, patch) {
+      const { data, error } = await client
+        .from("otp_challenges")
+        .update(patch)
+        .eq("id", challengeId)
+        .select("*")
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async createUserWithProfileAndContact(input) {
+      const insertRow = {
+        status: "active",
+        registration_source: input.registration_source || "web_register"
+      };
+      // Align with Supabase Auth user id when provided (auth.uid() === users.id).
+      if (input.id) insertRow.id = input.id;
+
+      const { data: user, error: userError } = await client
+        .from("users")
+        .insert(insertRow)
+        .select(
+          "id,display_id,status,created_at,updated_at,closed_at,last_login_at,registration_source"
+        )
+        .single();
+      if (userError) throw userError;
+
+      const { data: profile, error: profileError } = await client
+        .from("member_profiles")
+        .insert({
+          user_id: user.id,
+          display_name: input.display_name || null,
+          locale: input.locale || null
+        })
+        .select("*")
+        .single();
+      if (profileError) {
+        await client.from("users").delete().eq("id", user.id);
+        throw profileError;
+      }
+
+      const { data: contact, error: contactError } = await client
+        .from("verified_contacts")
+        .insert({
+          user_id: user.id,
+          channel: "email",
+          value_normalized: input.email,
+          value_display: input.email,
+          is_primary: true
+        })
+        .select("*")
+        .single();
+      if (contactError) {
+        await client.from("member_profiles").delete().eq("user_id", user.id);
+        await client.from("users").delete().eq("id", user.id);
+        if (contactError.code === "23505") {
+          const err = new Error("duplicate_contact");
+          err.code = "duplicate_contact";
+          throw err;
+        }
+        throw contactError;
+      }
+
+      return { user, profile, contact };
+    },
+
+    async createConsentRecords(userId, items) {
+      if (!items || !items.length) return [];
+      const rows = items.map(function (item) {
+        return {
+          user_id: userId,
+          purpose: item.purpose,
+          policy_version: item.policy_version || "v1",
+          source: item.source || "register"
+        };
+      });
+      const { data, error } = await client.from("consent_records").insert(rows).select("*");
+      if (error) throw error;
+      for (const item of items) {
+        await this.appendConsentEvent({
+          user_id: userId,
+          consent_type: item.purpose,
+          action: "accepted",
+          notice_version: item.policy_version || "v1",
+          source: item.source || "register"
+        });
+      }
+      return data || [];
+    },
+
+    async appendConsentEvent(row) {
+      const { data, error } = await client
+        .from("consent_events")
+        .insert({
+          user_id: row.user_id,
+          consent_type: row.consent_type,
+          action: row.action,
+          notice_version: row.notice_version || "v1",
+          source: row.source || "account_settings",
+          occurred_at: row.occurred_at || new Date().toISOString()
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async listConsentEvents(userId) {
+      const { data, error } = await client
+        .from("consent_events")
+        .select("id,user_id,consent_type,action,occurred_at,notice_version,source")
+        .eq("user_id", userId)
+        .order("occurred_at", { ascending: false });
+      if (error) throw error;
+      return data || [];
+    },
+
+    async getNotificationPreferences(userId) {
+      const { data, error } = await client
+        .from("notification_preferences")
+        .select("*")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async upsertNotificationPreferences(userId, prefs) {
+      const payload = Object.assign(
+        {
+          user_id: userId,
+          wellness_emails: false,
+          whatsapp_updates: false,
+          daily_practice_reminders: false,
+          course_program_offers: false,
+          optional_analytics: false
+        },
+        prefs || {},
+        { user_id: userId, updated_at: new Date().toISOString() }
+      );
+      const { data, error } = await client
+        .from("notification_preferences")
+        .upsert(payload, { onConflict: "user_id" })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async listSessionsForUser(userId) {
+      const { data, error } = await client
+        .from("sessions")
+        .select(
+          "id,created_at,expires_at,revoked_at,user_agent,device_label,last_used_at,session_kind"
+        )
+        .eq("user_id", userId)
+        .order("last_used_at", { ascending: false, nullsFirst: false });
+      if (error) throw error;
+      return data || [];
+    },
+
+    async createPrivacyRequest(userId, kind) {
+      const { data, error } = await client
+        .from("privacy_requests")
+        .insert({
+          user_id: userId,
+          request_kind: kind,
+          status: "received"
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async listPrivacyRequests(userId) {
+      const { data, error } = await client
+        .from("privacy_requests")
+        .select("id,request_kind,status,created_at,closed_at")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data || [];
+    },
+
+    async getOpenDeletionRequest(userId) {
+      const { data, error } = await client
+        .from("account_deletion_requests")
+        .select("*")
+        .eq("user_id", userId)
+        .not("status", "in", '("completed","cancelled")')
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async createDeletionRequest(userId) {
+      const { data, error } = await client
+        .from("account_deletion_requests")
+        .insert({ user_id: userId, status: "started" })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async updateDeletionRequest(idValue, patch) {
+      const allowed = Object.assign({}, patch, { updated_at: new Date().toISOString() });
+      const { data, error } = await client
+        .from("account_deletion_requests")
+        .update(allowed)
+        .eq("id", idValue)
+        .select("*")
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async getPrimaryEmail(userId) {
+      const { data, error } = await client
+        .from("verified_contacts")
+        .select("value_normalized")
+        .eq("user_id", userId)
+        .eq("channel", "email")
+        .order("is_primary", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return (data && data.value_normalized) || null;
+    },
+
+    async updateProfile(userId, patch) {
+      const allowed = {};
+      [
+        "display_name",
+        "locale",
+        "country_code",
+        "timezone",
+        "city",
+        "age_group",
+        "gender"
+      ].forEach(function (key) {
+        if (Object.prototype.hasOwnProperty.call(patch, key)) allowed[key] = patch[key];
+      });
+      allowed.updated_at = new Date().toISOString();
+      const { data, error } = await client
+        .from("member_profiles")
+        .update(allowed)
+        .eq("user_id", userId)
+        .select("*")
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async updateUser(userId, patch) {
+      const allowed = {};
+      ["last_login_at", "status", "closed_at"].forEach(function (key) {
+        if (Object.prototype.hasOwnProperty.call(patch, key)) allowed[key] = patch[key];
+      });
+      allowed.updated_at = new Date().toISOString();
+      const { data, error } = await client
+        .from("users")
+        .update(allowed)
+        .eq("id", userId)
+        .select(
+          "id,display_id,status,created_at,updated_at,closed_at,last_login_at,registration_source"
+        )
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async getPreference(userId, key) {
+      const { data, error } = await client
+        .from("preferences")
+        .select("*")
+        .eq("user_id", userId)
+        .eq("preference_key", key)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async upsertPreference(userId, key, value) {
+      const { data, error } = await client
+        .from("preferences")
+        .upsert(
+          {
+            user_id: userId,
+            preference_key: key,
+            preference_value: value,
+            updated_at: new Date().toISOString()
+          },
+          { onConflict: "user_id,preference_key" }
+        )
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async createSession(row) {
+      const { data, error } = await client
+        .from("sessions")
+        .insert({
+          user_id: row.user_id,
+          token_hash: row.token_hash,
+          expires_at: row.expires_at,
+          user_agent: row.user_agent || null,
+          ip_hash: row.ip_hash || null,
+          device_key: row.device_key || null,
+          device_label: row.device_label || null,
+          last_used_at: row.last_used_at || new Date().toISOString(),
+          session_kind: row.session_kind || "member",
+          reauth_at: row.reauth_at || null,
+          mfa_verified_at: row.mfa_verified_at || null
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async findSessionByTokenHash(tokenHash) {
+      const { data, error } = await client
+        .from("sessions")
+        .select("*")
+        .eq("token_hash", tokenHash)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async touchSession(sessionId, patch) {
+      const allowed = {};
+      [
+        "last_used_at",
+        "expires_at",
+        "reauth_at",
+        "mfa_verified_at",
+        "device_key",
+        "device_label"
+      ].forEach(function (key) {
+        if (Object.prototype.hasOwnProperty.call(patch, key)) allowed[key] = patch[key];
+      });
+      const { data, error } = await client
+        .from("sessions")
+        .update(allowed)
+        .eq("id", sessionId)
+        .select("*")
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async userHasStaffRole(userId) {
+      const { data, error } = await client
+        .from("roles_permissions")
+        .select("role")
+        .eq("user_id", userId)
+        .is("revoked_at", null)
+        .in("role", ["admin", "expert", "staff", "instructor"])
+        .limit(1);
+      if (error) throw error;
+      return !!(data && data.length);
+    },
+
+    async listRoleGrants(userId) {
+      const { data, error } = await client
+        .from("roles_permissions")
+        .select("id,user_id,role,permission,admin_sub_role,granted_at,revoked_at")
+        .eq("user_id", userId)
+        .is("revoked_at", null);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async grantRole(userId, role, adminSubRole) {
+      const { data, error } = await client
+        .from("roles_permissions")
+        .insert({
+          user_id: userId,
+          role: role,
+          permission: "access",
+          admin_sub_role: adminSubRole || null
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async getMfaSecret(userId) {
+      const { data, error } = await client
+        .from("mfa_totp_secrets")
+        .select("*")
+        .eq("user_id", userId)
+        .is("disabled_at", null)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async upsertMfaSecret(userId, secretEncrypted) {
+      const { data, error } = await client
+        .from("mfa_totp_secrets")
+        .upsert(
+          {
+            user_id: userId,
+            secret_encrypted: secretEncrypted,
+            enrolled_at: new Date().toISOString(),
+            disabled_at: null
+          },
+          { onConflict: "user_id" }
+        )
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async touchMfaVerified(userId) {
+      const { data, error } = await client
+        .from("mfa_totp_secrets")
+        .update({ last_verified_at: new Date().toISOString() })
+        .eq("user_id", userId)
+        .select("*")
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async listEntitlementsForUser(userId) {
+      const { data, error } = await client
+        .from("product_entitlements")
+        .select("*")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data || [];
+    },
+
+    async getProductById(productId) {
+      const { data, error } = await client
+        .from("products")
+        .select("*")
+        .eq("id", productId)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async getProductBySku(sku) {
+      const { data, error } = await client
+        .from("products")
+        .select("*")
+        .eq("sku", sku)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async upsertProduct(row) {
+      if (row.is_published && !row.legal_entity_id) {
+        const err = new Error("product_inactive_until_legal_entity");
+        err.code = "product_inactive_until_legal_entity";
+        throw err;
+      }
+      const { data, error } = await client
+        .from("products")
+        .upsert(row, { onConflict: "sku" })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async createLegalEntity(row) {
+      const { data, error } = await client
+        .from("legal_entities")
+        .insert({
+          code: row.code,
+          legal_name: row.legal_name,
+          country_code: row.country_code || null,
+          is_active: row.is_active !== false
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async findLegalEntityByCode(code) {
+      const { data, error } = await client
+        .from("legal_entities")
+        .select("*")
+        .eq("code", code)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async upsertServiceEntityMapping(row) {
+      const { data: existing, error: findErr } = await client
+        .from("service_entity_mapping")
+        .select("*")
+        .eq("service_code", row.service_code)
+        .eq("legal_entity_id", row.legal_entity_id)
+        .maybeSingle();
+      if (findErr) throw findErr;
+      if (existing) return existing;
+      const { data, error } = await client
+        .from("service_entity_mapping")
+        .insert({
+          service_code: row.service_code,
+          legal_entity_id: row.legal_entity_id,
+          effective_from: row.effective_from || new Date().toISOString().slice(0, 10),
+          effective_to: row.effective_to || null
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async grantEntitlement(row) {
+      if (
+        (row.source === "order" || row.source === "subscription") &&
+        !row.purchase_reference
+      ) {
+        const err = new Error("purchase_not_verified");
+        err.code = "purchase_not_verified";
+        throw err;
+      }
+      const { data, error } = await client
+        .from("product_entitlements")
+        .insert({
+          user_id: row.user_id,
+          product_id: row.product_id,
+          source: row.source || "manual",
+          starts_at: row.starts_at || new Date().toISOString(),
+          ends_at: row.ends_at || null,
+          status: row.status || "active",
+          purchase_reference: row.purchase_reference || null,
+          usage_limit: row.usage_limit == null ? null : row.usage_limit,
+          usage_count: row.usage_count || 0
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async adminMemberTotals() {
+      const { count: members, error: mErr } = await client
+        .from("users")
+        .select("id", { count: "exact", head: true });
+      if (mErr) throw mErr;
+
+      const { count: active, error: aErr } = await client
+        .from("users")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "active");
+      if (aErr) throw aErr;
+
+      const { data: contactRows, error: cErr } = await client
+        .from("verified_contacts")
+        .select("user_id");
+      if (cErr) throw cErr;
+      const verified = new Set((contactRows || []).map(function (r) {
+        return r.user_id;
+      })).size;
+
+      const { data: paidEnts, error: pErr } = await client
+        .from("product_entitlements")
+        .select("user_id,source,purchase_reference,status,starts_at,ends_at")
+        .eq("status", "active");
+      if (pErr) throw pErr;
+      const now = Date.now();
+      const paidSet = new Set();
+      (paidEnts || []).forEach(function (row) {
+        if (row.ends_at && Date.parse(row.ends_at) <= now) return;
+        if (row.starts_at && Date.parse(row.starts_at) > now) return;
+        if (
+          (row.source === "order" || row.source === "subscription") &&
+          row.purchase_reference
+        ) {
+          paidSet.add(row.user_id);
+        }
+      });
+      const { data: paidOrders, error: oErr } = await client
+        .from("orders_payments")
+        .select("user_id")
+        .eq("status", "paid");
+      if (oErr) throw oErr;
+      (paidOrders || []).forEach(function (row) {
+        paidSet.add(row.user_id);
+      });
+
+      return {
+        members: members || 0,
+        verified: verified,
+        active: active || 0,
+        paid: paidSet.size
+      };
+    },
+
+    async adminSearchMembers(filters) {
+      const f = filters || {};
+      let query = client
+        .from("users")
+        .select(
+          "id,display_id,status,registration_source,created_at,last_login_at,member_profiles(display_name,country_code,locale)"
+        )
+        .order("created_at", { ascending: false });
+
+      if (f.display_id) query = query.eq("display_id", f.display_id);
+      if (f.status) query = query.eq("status", f.status);
+      if (f.source) query = query.eq("registration_source", f.source);
+      if (f.created_from) query = query.gte("created_at", f.created_from);
+      if (f.created_to) query = query.lte("created_at", f.created_to);
+
+      const { data: usersData, error } = await query.limit(500);
+      if (error) throw error;
+
+      const userIds = (usersData || []).map(function (u) {
+        return u.id;
+      });
+      if (!userIds.length) return { total: 0, rows: [] };
+
+      const { data: contactRows, error: cErr } = await client
+        .from("verified_contacts")
+        .select("user_id,channel,value_normalized,is_primary")
+        .in("user_id", userIds);
+      if (cErr) throw cErr;
+
+      const { data: entRows, error: eErr } = await client
+        .from("product_entitlements")
+        .select("user_id,product_id,status,starts_at,ends_at,source,purchase_reference,products(sku)")
+        .in("user_id", userIds)
+        .eq("status", "active");
+      if (eErr) throw eErr;
+
+      const now = Date.now();
+      const contactsByUser = {};
+      (contactRows || []).forEach(function (c) {
+        if (!contactsByUser[c.user_id]) contactsByUser[c.user_id] = [];
+        contactsByUser[c.user_id].push(c);
+      });
+      const skusByUser = {};
+      const paidSet = new Set();
+      (entRows || []).forEach(function (row) {
+        if (row.ends_at && Date.parse(row.ends_at) <= now) return;
+        if (row.starts_at && Date.parse(row.starts_at) > now) return;
+        const sku = row.products && row.products.sku ? row.products.sku : null;
+        if (sku) {
+          if (!skusByUser[row.user_id]) skusByUser[row.user_id] = [];
+          skusByUser[row.user_id].push(sku);
+        }
+        if (
+          (row.source === "order" || row.source === "subscription") &&
+          row.purchase_reference
+        ) {
+          paidSet.add(row.user_id);
+        }
+      });
+
+      let rows = (usersData || []).map(function (u) {
+        const profile = Array.isArray(u.member_profiles)
+          ? u.member_profiles[0]
+          : u.member_profiles;
+        const list = contactsByUser[u.id] || [];
+        const primary =
+          list.find(function (c) {
+            return c.is_primary;
+          }) || list[0] || null;
+        return {
+          id: u.id,
+          display_id: u.display_id,
+          display_name: (profile && profile.display_name) || null,
+          status: u.status,
+          registration_source: u.registration_source || null,
+          created_at: u.created_at,
+          last_login_at: u.last_login_at || null,
+          country_code: (profile && profile.country_code) || null,
+          locale: (profile && profile.locale) || null,
+          primary_contact_channel: primary ? primary.channel : null,
+          primary_contact: primary ? primary.value_normalized : null,
+          verified: list.length > 0,
+          paid: paidSet.has(u.id),
+          product_skus: skusByUser[u.id] || []
+        };
+      });
+
+      if (f.country_code) {
+        rows = rows.filter(function (r) {
+          return r.country_code === f.country_code;
+        });
+      }
+      if (f.q) {
+        const q = f.q.toLowerCase();
+        rows = rows.filter(function (r) {
+          return (
+            String(r.display_name || "").toLowerCase().indexOf(q) !== -1 ||
+            String(r.display_id || "").toLowerCase().indexOf(q) !== -1
+          );
+        });
+      }
+      if (f.contact) {
+        rows = rows.filter(function (r) {
+          const list = contactsByUser[r.id] || [];
+          return list.some(function (c) {
+            return String(c.value_normalized || "").indexOf(f.contact) !== -1;
+          });
+        });
+      }
+      if (f.product) {
+        const needle = f.product.toLowerCase();
+        rows = rows.filter(function (r) {
+          return (r.product_skus || []).some(function (sku) {
+            return String(sku).toLowerCase().indexOf(needle) !== -1;
+          });
+        });
+      }
+
+      const total = rows.length;
+      const slice = rows.slice(f.offset || 0, (f.offset || 0) + (f.limit || 25));
+      return { total: total, rows: slice };
+    },
+
+    async adminMarketingExportRows(channel) {
+      const { data: usersData, error } = await client
+        .from("users")
+        .select("id,display_id,status,member_profiles(locale,country_code)")
+        .eq("status", "active");
+      if (error) throw error;
+      const userIds = (usersData || []).map(function (u) {
+        return u.id;
+      });
+      if (!userIds.length) return [];
+
+      const { data: prefs, error: pErr } = await client
+        .from("notification_preferences")
+        .select("*")
+        .in("user_id", userIds);
+      if (pErr) throw pErr;
+      const prefsByUser = {};
+      (prefs || []).forEach(function (p) {
+        prefsByUser[p.user_id] = p;
+      });
+
+      const { data: events, error: eErr } = await client
+        .from("consent_events")
+        .select("user_id,consent_type,action,occurred_at")
+        .eq("consent_type", channel)
+        .in("user_id", userIds)
+        .order("occurred_at", { ascending: false });
+      if (eErr) throw eErr;
+      const latestEvent = {};
+      (events || []).forEach(function (ev) {
+        if (!latestEvent[ev.user_id]) latestEvent[ev.user_id] = ev;
+      });
+
+      const { data: contactRows, error: cErr } = await client
+        .from("verified_contacts")
+        .select("user_id,channel,value_normalized,is_primary")
+        .in("user_id", userIds);
+      if (cErr) throw cErr;
+      const contactsByUser = {};
+      (contactRows || []).forEach(function (c) {
+        if (!contactsByUser[c.user_id]) contactsByUser[c.user_id] = [];
+        contactsByUser[c.user_id].push(c);
+      });
+
+      const out = [];
+      (usersData || []).forEach(function (u) {
+        let consented = false;
+        let consentedAt = null;
+        const ev = latestEvent[u.id];
+        if (ev) {
+          consented = ev.action === "accepted";
+          consentedAt = ev.occurred_at;
+        } else if (channel !== "marketing") {
+          const p = prefsByUser[u.id];
+          if (p && p[channel] === true) {
+            consented = true;
+            consentedAt = p.updated_at || null;
+          }
+        }
+        if (!consented) return;
+
+        const wantMobile = channel === "whatsapp_updates";
+        const list = contactsByUser[u.id] || [];
+        let contact = null;
+        list.forEach(function (c) {
+          if (wantMobile && c.channel === "mobile" && !contact) contact = c;
+          if (!wantMobile && c.channel === "email") {
+            if (c.is_primary) contact = c;
+            else if (!contact) contact = c;
+          }
+        });
+        if (!contact) return;
+        const profile = Array.isArray(u.member_profiles)
+          ? u.member_profiles[0]
+          : u.member_profiles;
+        out.push({
+          display_id: u.display_id,
+          locale: (profile && profile.locale) || null,
+          country_code: (profile && profile.country_code) || null,
+          contact_channel: contact.channel,
+          contact: contact.value_normalized,
+          consented_at: consentedAt
+        });
+      });
+      return out;
+    },
+
+    async revokeSession(sessionId) {
+      const { error } = await client
+        .from("sessions")
+        .update({ revoked_at: new Date().toISOString() })
+        .eq("id", sessionId);
+      if (error) throw error;
+      return true;
+    },
+
+    async revokeAllSessionsForUser(userId) {
+      const { data, error } = await client
+        .from("sessions")
+        .update({ revoked_at: new Date().toISOString() })
+        .eq("user_id", userId)
+        .is("revoked_at", null)
+        .select("id");
+      if (error) throw error;
+      return (data && data.length) || 0;
+    },
+
+    async writeAuditLog(row) {
+      const { data, error } = await client
+        .from("audit_logs")
+        .insert({
+          actor_user_id: row.actor_user_id || null,
+          subject_user_id: row.subject_user_id || null,
+          action: row.action,
+          resource_type: row.resource_type || null,
+          resource_id: row.resource_id || null,
+          details: row.details || {}
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async saveSignupAttribution(userId, attribution) {
+      const { data, error } = await client
+        .from("signup_attribution")
+        .upsert(
+          {
+            user_id: userId,
+            channel_key: attribution.channel_key || null,
+            channel_label: attribution.channel_label || null,
+            landing_path: attribution.landing_path || null,
+            referrer_host: attribution.referrer_host || null,
+            utm_source: attribution.utm_source || null,
+            utm_medium: attribution.utm_medium || null,
+            utm_campaign: attribution.utm_campaign || null,
+            utm_content: attribution.utm_content || null,
+            utm_term: attribution.utm_term || null,
+            captured_at: attribution.captured_at || new Date().toISOString()
+          },
+          { onConflict: "user_id" }
+        )
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async getSignupAttribution(userId) {
+      const { data, error } = await client
+        .from("signup_attribution")
+        .select("*")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async insertAnalyticsEvent(row) {
+      const { data, error } = await client
+        .from("analytics_events")
+        .insert({
+          user_id: row.user_id || null,
+          event_name: row.event_name,
+          event_group: row.event_group || "activity",
+          path: row.path || null,
+          channel_key: row.channel_key || null,
+          properties: row.properties || {}
+        })
+        .select("id")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async upsertTestPassword(userId, passwordHash) {
+      const { data, error } = await client
+        .from("test_passwords")
+        .upsert(
+          { user_id: userId, password_hash: passwordHash },
+          { onConflict: "user_id" }
+        )
+        .select("user_id")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async getTestPassword(userId) {
+      const { data, error } = await client
+        .from("test_passwords")
+        .select("user_id,password_hash,created_at")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async createEmailChangeRequest(row) {
+      const { data, error } = await client
+        .from("email_change_requests")
+        .insert({
+          user_id: row.user_id,
+          old_email_hash: row.old_email_hash,
+          new_email_normalized: row.new_email_normalized,
+          new_email_display: row.new_email_display || row.new_email_normalized,
+          expires_at: row.expires_at
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async getEmailChangeRequest(idValue) {
+      const { data, error } = await client
+        .from("email_change_requests")
+        .select("*")
+        .eq("id", idValue)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async updateEmailChangeRequest(idValue, patch) {
+      const { data, error } = await client
+        .from("email_change_requests")
+        .update(patch)
+        .eq("id", idValue)
+        .select("*")
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async replacePrimaryEmail(userId, newEmail) {
+      const { data: existing, error: existingError } = await client
+        .from("verified_contacts")
+        .select("id,user_id")
+        .eq("channel", "email")
+        .eq("value_normalized", newEmail)
+        .maybeSingle();
+      if (existingError) throw existingError;
+      if (existing && existing.user_id !== userId) {
+        const err = new Error("duplicate_contact");
+        err.code = "duplicate_contact";
+        throw err;
+      }
+
+      const { data: primary, error: primaryError } = await client
+        .from("verified_contacts")
+        .select("*")
+        .eq("user_id", userId)
+        .eq("channel", "email")
+        .order("is_primary", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (primaryError) throw primaryError;
+      if (!primary) return null;
+
+      const { data, error } = await client
+        .from("verified_contacts")
+        .update({
+          value_normalized: newEmail,
+          value_display: newEmail,
+          verified_at: new Date().toISOString(),
+          is_primary: true
+        })
+        .eq("id", primary.id)
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    }
+  };
+}
+
+module.exports = { createSupabaseAuthStore };

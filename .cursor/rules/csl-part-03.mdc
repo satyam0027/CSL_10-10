@@ -1,0 +1,18 @@
+---
+description: CureSoulLife Part 03 — API, auth, Supabase, secrets, and server security
+alwaysApply: true
+---
+
+# PART 03 RULES
+
+- Pages stay vanilla. `package.json` is allowed only for `/api` and tests.
+- Browser calls only `/api`. No Supabase keys, tokens or private data in client code or `localStorage`.
+- Authorise every private request on the server; enable RLS on every table. Hiding a button is not security.
+- Never trust a member ID from the URL or request body; take identity from the session.
+- Never log OTPs, tokens, contacts or health data.
+- State-changing requests need CSRF protection. Private responses use `Cache-Control: no-store`.
+- Database changes only as migration files in `supabase/migrations`, additive where possible.
+- Secret keys only in environment variables.
+- No payments, bookings, assessment logic or LMS.
+- Roles live in one table (`roles_permissions`): `free_member`, `daily_member`, `expert`, `staff`, `admin` (+ `admin_sub_role`). Visitor is unauthenticated and not stored. Experts may access only rows assigned to them (`expert_user_id`).
+- TEST project / seed data must be synthetic only (`APP_ENV=test`). Never seed production contacts or health data.

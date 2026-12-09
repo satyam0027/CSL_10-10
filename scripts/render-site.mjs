@@ -27,39 +27,56 @@ const icons = {
 function pfx(depth) { return "../".repeat(depth); }
 function url(depth, route) { return `${pfx(depth)}${route}`; }
 
-function shell({ file, depth, current, title, description, body, head = "" }) {
+function shell({ file, depth, current, title, description, body, head = "", bodyAttrs = "", styles = "", scripts = "", noAnalytics = false }) {
   const p = pfx(depth);
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WL45HBQ3"></script>
-  <script>
+  const analytics = noAnalytics
+    ? `  <!-- Third-party analytics and session recording omitted on this screen by design. -->
+  <script src="/js/csl-analytics.js" defer></script>
+`
+    : `  <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
+    gtag('consent', 'default', {
+      analytics_storage: 'denied',
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+      wait_for_update: 500
+    });
     gtag('js', new Date());
   </script>
-  <meta charset="utf-8">
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WL45HBQ3"></script>
+  <script src="/js/csl-analytics.js" defer></script>
+`;
+
+  const htmlOpen = noAnalytics
+    ? `<html data-csl-no-third-party-analytics="1" lang="en">`
+    : `<html lang="en">`;
+
+  return `<!DOCTYPE html>
+${htmlOpen}
+<head>
+${analytics}  <meta charset="utf-8">
   <script>document.documentElement.classList.add("js");</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="${description}">
-  <meta name="theme-color" content="#F7F4ED">
+  <meta name="theme-color" content="#F7F3E8">
 ${head}
   <title>${title}</title>
   <link rel="icon" href="${p}assets/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="${p}assets/css/tokens.css">
   <link rel="stylesheet" href="${p}css/styles.css">
-${file === "index.html" ? `  <meta name="google-site-verification" content="PTow7dqA-rwD8YSM_1fAcxvvmANZutDRimZpK52on28" />\n` : ""}</head>
-<body>
+  <link rel="stylesheet" href="${p}css/components.css">
+${styles}${file === "index.html" ? `  <meta name="google-site-verification" content="PTow7dqA-rwD8YSM_1fAcxvvmANZutDRimZpK52on28" />\n` : ""}</head>
+<body${bodyAttrs}>
   <a class="skip-link" href="#main">Skip to content</a>
 ${buildHeaderHtml(depth, current)}
   <main id="main" tabindex="-1">
 ${body}
   </main>
 ${buildFooterHtml(depth)}
-  <script src="${p}js/main.js" defer></script>
+  <script src="${p}js/auth-return.js" defer></script>
+${scripts}  <script src="${p}js/main.js" defer></script>
 </body>
 </html>
 `;
@@ -225,15 +242,29 @@ function homepageReviews() {
   return ["krishna-davi", "aastha-yadav", "dharma-raj"].map((id) => publishedReviews().find((review) => review.id === id)).filter(Boolean);
 }
 
+const pictureDims960 = {
+  "closing-horizon": [960, 638],
+  "question-forest": [960, 640],
+  "eco-community": [960, 640],
+  "eco-experiences": [960, 640],
+  "eco-knowledge": [960, 1440],
+  "eco-network": [960, 1440],
+  "eco-research": [960, 640],
+  "hero-landscape": [960, 640],
+  "institutional-hills": [960, 572],
+  "page-landscape": [960, 640],
+};
+
 function picture(stem, width, height, alt, { priority = false, lazy = true, prefix = "" } = {}) {
   const load = lazy ? ` loading="lazy"` : "";
   const fetch = priority ? ` fetchpriority="high"` : "";
   const altAttr = alt ? ` alt="${alt}"` : ` alt=""`;
   const src = `${prefix}assets/images/${stem}`;
+  const [w960, h960] = pictureDims960[stem] || [960, Math.round((960 * height) / width)];
   return `<picture>
           <source type="image/webp" srcset="${src}-960.webp 960w, ${src}.webp ${width}w" sizes="(max-width: 900px) 100vw, 58vw">
           <source type="image/jpeg" srcset="${src}-960.jpg 960w, ${src}.jpg ${width}w" sizes="(max-width: 900px) 100vw, 58vw">
-          <img src="${src}.jpg"${altAttr} width="${width}" height="${height}"${fetch}${load} decoding="async">
+          <img src="${src}-960.jpg"${altAttr} width="${w960}" height="${h960}"${fetch}${load} decoding="async">
         </picture>`;
 }
 
@@ -242,12 +273,12 @@ function home() {
   const hosList = dimensions.map(([, name, label]) => `<li><h3>${name}</h3><p>${label}</p></li>`).join("");
   const hosOrbit = dimensions.map(([key, name, label], i) => `<li class="tone-${i % 5}" style="--i:${i}"><span class="home-hos-icon">${icons[key]}</span><strong>${name}</strong><small>${label}</small></li>`).join("");
   const beginCards = [
-    ["Understand Yourself", "Life Reset Check-in", "A reflective starting point for noticing habits, patterns and where life may need attention.", "programs/life-reset-check-in/index.html"],
-    ["Practice Daily", "Free Guided Practices", "Audio-first practices for rest, grounding and clearer attention. Free when published.", "guided-practices/index.html"],
-    ["Learn &amp; Grow", "Human Transformation Library", "Explore knowledge that connects ancient wisdom, modern understanding and lived experience.", "knowledge/index.html"],
-    ["Speak to an Expert", "Yoga &amp; Ayurveda Guidance", "Public landing for Yoga and Ayurveda guidance pathways, including any login requirements.", "yoga-ayurveda/index.html"],
-    ["Explore Courses", "Academy", "Structured learning when Academy courses open. Framework pages remain freely readable.", "academy/index.html"],
-    ["Personal Mentorship", "with Sarvesh Mishra", "Personal mentorship with the founder. Enrolment is not open yet; the landing explains access.", "mentorship/index.html"]
+    ["Understand Yourself", "Life Reset Check-in", "A reflective starting point for noticing habits, patterns and where life may need attention.", "programs/life-reset-check-in/index.html", `<div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-free">Free</span></div>`],
+    ["Practice Daily", "Free Guided Practices", "Audio-first practices for rest, grounding and clearer attention. Free when published.", "guided-practices/index.html", `<div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-free">Free</span></div>`],
+    ["Learn &amp; Grow", "Human Transformation Library", "Explore knowledge that connects ancient wisdom, modern understanding and lived experience.", "knowledge/index.html", `<div class="c-card-meta"><span class="badge badge-free">Free</span></div>`],
+    ["Speak to an Expert", "Yoga &amp; Ayurveda Guidance", "Public landing for Yoga and Ayurveda guidance pathways, including any login requirements.", "yoga-ayurveda/index.html", `<div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-limited">Free · Limited</span></div>`],
+    ["Explore Courses", "Academy", "Structured learning when Academy courses open. Framework pages remain freely readable.", "academy/index.html", `<div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-fee">Course Fee</span></div>`],
+    ["Personal Mentorship", "with Sarvesh Mishra", "Personal mentorship with the founder. Enrolment is not open yet; the landing explains access.", "mentorship/index.html", `<div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-membership">Enquiry</span></div>`]
   ];
   const institutionPoints = [
     ["About", "about/index.html", "CureSoulLife is a Human Transformation Institution exploring how people can understand themselves more deeply and live with greater awareness, balance, meaning and possibility."],
@@ -256,10 +287,10 @@ function home() {
     ["Philosophy", "about/index.html#philosophy", "Openness, integration and responsibility: different perspectives in conversation, applied with care."]
   ];
   const dailyPractices = [
-    ["Yoga Nidra", "30 min audio", "Coming Soon"],
-    ["Deep Sleep Meditation", "30 min audio", "Coming Soon"],
-    ["Overthinking Reset", "20 min audio", "Coming Soon"],
-    ["Daily Yoga", "Video", "Coming Soon"]
+    ["Yoga Nidra", "30 min audio · Free"],
+    ["Deep Sleep Meditation", "30 min audio · Free"],
+    ["Overthinking Reset", "20 min audio · Free"],
+    ["Daily Yoga", "Video · Free when published. Not downloaded on this page."]
   ];
   const checkinPoints = [
     ["33 Questions", "A structured self-reflection sequence."],
@@ -295,10 +326,10 @@ function home() {
   ];
   const latestArticles = blogPosts.slice(0, 3);
   const startWithYou = [
-    ["Free Guided Practices", "guided-practices/index.html", "Coming Soon", "Audio library is public to browse; recordings publish only when verified."],
-    ["Free Learning Library", "knowledge/index.html", "Open to read", "Published knowledge pages do not require a login."],
-    ["Life Reset Check-in", "programs/life-reset-check-in/index.html", "Coming Soon", "Interactive check-in is not connected yet."],
-    ["Initial Expert Guidance", "yoga-ayurveda/index.html", "Coming Soon", "Free initial guidance opens after experts are verified."]
+    ["Free Guided Practices", "guided-practices/index.html", `<span class="badge badge-soon">Coming Soon</span>`, "Audio library is public to browse; recordings publish only when verified."],
+    ["Free Learning Library", "knowledge/index.html", `<span class="badge badge-free">Free</span>`, "Published knowledge pages do not require a login."],
+    ["Life Reset Check-in", "programs/life-reset-check-in/index.html", `<span class="badge badge-soon">Coming Soon</span>`, "Interactive check-in is not connected yet."],
+    ["Initial Expert Guidance", "yoga-ayurveda/index.html", `<span class="badge badge-soon">Coming Soon</span>`, "Free initial guidance opens after experts are verified."]
   ];
   return `
     <section class="hero home-hero" aria-labelledby="hero-title">
@@ -326,8 +357,9 @@ function home() {
           <p class="support">Choose how you want to begin.</p>
         </div>
         <div class="home-begin-grid reveal">
-          ${beginCards.map(([title, label, copy, route]) => `
+          ${beginCards.map(([title, label, copy, route, badges]) => `
           <a class="home-begin-card" href="${url(d, route)}">
+            ${badges}
             <h3>${title}</h3>
             <p class="home-begin-label">${label}</p>
             <p>${copy}</p>
@@ -383,11 +415,11 @@ function home() {
           <p class="support">Audio first. Free when published. A founder photograph is not required. Practices stay Coming Soon until the file is verified.</p>
         </div>
         <div class="home-practice-grid reveal">
-          ${dailyPractices.map(([title, format, status]) => `
+          ${dailyPractices.map(([title, format]) => `
           <article class="home-practice-card">
-            <p class="home-practice-status">${status}</p>
+            <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-free">Free</span></div>
             <h3>${title}</h3>
-            <p>${format} · Free</p>
+            <p>${format}</p>
           </article>`).join("")}
         </div>
         <div class="cta-row">${cta(d, "guided-practices/index.html", "Explore Free Practice Library")}</div>
@@ -404,7 +436,7 @@ function home() {
             ${checkinPoints.map(([title, copy]) => `<li><strong>${title}</strong><span>${copy}</span></li>`).join("")}
           </ul>
           <div class="cta-row">
-            <a class="btn btn-primary" href="${url(d, "programs/life-reset-check-in/index.html")}" data-ga-event="check_in">Start Your Free Check-in<span class="btn-status">Coming Soon</span>${arrow}</a>
+            <a class="btn btn-primary" href="${url(d, "programs/life-reset-check-in/index.html")}" data-ga-event="check_in">Start Your Free Check-in<span class="badge badge-soon badge-on-btn">Coming Soon</span></a>
           </div>
           <p class="section-note">A self-reflection tool, not a medical diagnostic assessment. No price is shown yet.</p>
         </div>
@@ -421,7 +453,7 @@ function home() {
         <div class="home-expert-grid reveal">
           ${expertCards.map(([title, copy, route]) => `
           <article class="home-expert-card">
-            <p class="home-practice-status">Coming Soon</p>
+            <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-limited">Free · Limited Availability</span></div>
             <h3>${title}</h3>
             <p>${copy}</p>
             <p class="home-begin-label">Free Initial Guidance</p>
@@ -443,7 +475,7 @@ function home() {
             ${guidanceThemes.map((theme) => `<li>${theme}</li>`).join("")}
           </ul>
           <div class="cta-row">
-            ${cta(d, "contact/index.html?enquiry=personal_guidance", "Book Personal Guidance", "btn btn-primary", "guidance_enquiry")}
+            ${cta(d, "contact/index.html?enquiry=personal_guidance", "Book Personal Guidance", "btn btn-premium", "guidance_enquiry")}
             ${cta(d, "mentorship/index.html", "Explore Mentorship", "btn btn-secondary")}
           </div>
           <p class="section-note">Book Personal Guidance opens an enquiry for now. It does not confirm a booking, fee or session.</p>
@@ -466,8 +498,8 @@ function home() {
         <div class="home-academy-grid reveal">
           ${academyCourses.map((title) => `
           <article class="home-academy-card">
+            <div class="c-card-meta"><span class="badge badge-soon">Coming Soon</span><span class="badge badge-fee">Course Fee</span></div>
             <h3>${title}</h3>
-            <p class="home-practice-status">Notify Me</p>
             <p>Proposed category. A syllabus, fee and enrolment are not published.</p>
             ${textLink(d, "contact/index.html?enquiry=notify_me", "Notify Me", "notify_me")}
           </article>`).join("")}
@@ -486,11 +518,20 @@ function home() {
         <div class="home-program-grid reveal">
           ${homePrograms.map(([title, format, copy, route]) => `
           <article>
+            <div class="c-card-meta"><span class="badge badge-fee">Program Fee</span><span class="badge badge-soon">Coming Soon</span></div>
             <p class="home-begin-label">${format}</p>
             <h3>${title}</h3>
             <p>${copy}</p>
-            <p>Program developed. Previous delivery is not recorded here. Registration is closed.</p>
-            ${textLink(d, route, "View program")}
+            <ul class="c-card-facts">
+              <li><strong>Dates:</strong> Not scheduled</li>
+              <li><strong>Availability:</strong> Registration is closed</li>
+              <li><strong>Duration:</strong> ${format.replace(/ online| retreat/i, "").replace("One-day", "One day")}</li>
+              <li><strong>Approved fee:</strong> Not published</li>
+            </ul>
+            <div class="c-card-actions">
+              <button type="button" class="btn btn-unavailable" aria-disabled="true">Bookings Not Open Yet</button>
+              <a class="btn btn-tertiary" href="${url(d, route)}">View program</a>
+            </div>
           </article>`).join("")}
         </div>
         <div class="cta-row">${cta(d, "programs/index.html", "Explore Our Programs")}</div>
@@ -531,15 +572,15 @@ function home() {
         <p class="eyebrow eyebrow-on-dark"><span class="eyebrow-rule" aria-hidden="true"></span>Membership</p>
         <h2 id="start-with-you-title">Your Journey Starts With You.</h2>
         <div class="home-start-grid">
-          ${startWithYou.map(([title, route, status, copy]) => `
+          ${startWithYou.map(([title, route, badge, copy]) => `
           <a class="home-start-card" href="${url(d, route)}">
-            <span class="home-practice-status">${status}</span>
+            ${badge}
             <strong>${title}</strong>
             <span>${copy}</span>
           </a>`).join("")}
         </div>
         <div class="cta-row">
-          ${cta(d, "register/index.html", "Create Your Free Account", "btn btn-light", "join_free")}
+          ${cta(d, "register/index.html", "Create Your Free Account", "btn btn-premium", "join_free")}
         </div>
         <p class="finale-enquiry">No payment required to join.</p>
       </div>
@@ -4815,18 +4856,42 @@ function comingSoonPage(depth, page) {
     ${form}`;
 }
 
-function authComingSoonPage(depth, kind) {
+function authMemberPage(depth, kind) {
   const isLogin = kind === "login";
-  return comingSoonPage(depth, {
-    h1: isLogin ? "Login" : "Join Free",
-    lede: isLogin
-      ? "Member login is not available yet. When accounts open, this page will sign you in. There is no fake sign-in form here."
-      : "Free registration is not available yet. When membership opens, this page will create your account. There is no fake registration form here.",
-    withForm: false,
-    extraLinks: isLogin
-      ? [["register/index.html", "Join Free", "join_free"], ["help/index.html", "Help & Support"]]
-      : [["login/index.html", "Member Login", "login"], ["help/index.html", "Help & Support"]]
-  });
+  const mode = isLogin ? "login" : "register";
+  const h1 = isLogin ? "Welcome back." : "Begin with yourself.";
+  const crumb = isLogin ? "Login" : "Join Free";
+  return `
+    <header class="page-hero" id="auth-hero">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <ol>
+            <li><a href="${url(depth, "index.html")}">Home</a></li>
+            <li aria-current="page">${crumb}</li>
+          </ol>
+        </nav>
+      </div>
+    </header>
+    <section class="section section-white" aria-label="${crumb}">
+      <div class="container">
+        <div
+          data-auth-root
+          data-auth-mode="${mode}"
+          data-auth-site-base="${pfx(depth)}"
+          data-auth-login="${url(depth, "login/index.html")}"
+          data-auth-register="${url(depth, "register/index.html")}"
+          data-auth-help="${url(depth, "help/index.html")}"
+          data-auth-terms="${url(depth, "terms-of-use/index.html")}"
+          data-auth-privacy="${url(depth, "privacy-policy/index.html")}"
+        >
+          <div class="auth-shell">
+            <h1 class="auth-title">${h1}</h1>
+            <p class="auth-lede">Loading secure sign-in…</p>
+            <noscript><p class="auth-note">JavaScript is required to sign in or join free.</p></noscript>
+          </div>
+        </div>
+      </div>
+    </section>`;
 }
 
 function notifyEnquiryForm(depth, {
@@ -4952,43 +5017,197 @@ function topicPublicPage(depth, page) {
     })}`;
 }
 
+/** First 10 public practices — order matches access-rules brief. */
+const publicPracticeCatalog = [
+  { slug: "yoga-nidra", title: "Yoga Nidra", minutes: 30, category: "Rest & Sleep" },
+  { slug: "deep-sleep-meditation", title: "Deep Sleep Meditation", minutes: 30, category: "Rest & Sleep" },
+  { slug: "sleep-body-scan", title: "Sleep Body Scan", minutes: 20, category: "Rest & Sleep" },
+  { slug: "nervous-system-reset", title: "Nervous System Reset", minutes: 20, category: "Calm & Grounding" },
+  { slug: "grounding", title: "Grounding", minutes: 15, category: "Calm & Grounding" },
+  { slug: "progressive-muscle-relaxation", title: "Progressive Muscle Relaxation", minutes: 20, category: "Calm & Grounding" },
+  { slug: "emotional-release", title: "Emotional Release", minutes: 25, category: "Calm & Grounding" },
+  { slug: "overthinking-reset", title: "Overthinking Reset", minutes: 20, category: "Awareness & Clarity" },
+  { slug: "inner-silence-meditation", title: "Inner Silence Meditation", minutes: 20, category: "Awareness & Clarity" },
+  { slug: "mental-clarity", title: "Mental Clarity", minutes: 20, category: "Awareness & Clarity" }
+];
+
+function practiceIsPlayable(slug) {
+  const record = guidedPracticeRecords.find((p) => p.id === slug);
+  return !!(record && record.publish && record.verified && record.mediaUrl);
+}
+
+function practicesIndexPage(depth) {
+  const cards = publicPracticeCatalog.map((practice) => {
+    const soon = !practiceIsPlayable(practice.slug);
+    return `<article>
+      <div class="c-card-meta">${soon ? `<span class="badge badge-soon">Coming Soon</span>` : `<span class="badge badge-free">Free to listen</span>`}<span class="badge badge-free">Open</span></div>
+      <h3>${practice.title}</h3>
+      <p>${practice.minutes} min · ${practice.category}. Crawlable public page. No login required to open.</p>
+      <a class="link-arrow" href="${url(depth, `practices/${practice.slug}/index.html`)}">Open ${practice.title}${arrow}</a>
+    </article>`;
+  }).join("");
+  return `
+    <header class="page-hero">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <ol>
+            <li><a href="${url(depth, "index.html")}">Home</a></li>
+            <li aria-current="page">Practices</li>
+          </ol>
+        </nav>
+        ${eyebrow("Guided Practices")}
+        <h1>Public practices</h1>
+        <p class="lede">The first ten practices are open to read and share without an account. A practice that is not yet recorded and published shows Coming Soon — never a player.</p>
+        <div class="cta-row">
+          ${cta(depth, "guided-practices/index.html", "Guided practices overview", "btn btn-secondary")}
+        </div>
+      </div>
+    </header>
+    <section class="section section-white" aria-labelledby="practice-list-title">
+      <div class="container">
+        <div class="section-head reading-block">
+          <h2 id="practice-list-title">First ten practices</h2>
+          <p class="support">Saving favourites, practice history, resume and the rest of the library ask for free registration when you try those actions — not on a first visit.</p>
+        </div>
+        <div class="community-cards community-wide">${cards}</div>
+      </div>
+    </section>`;
+}
+
+function practicePublicPage(depth, practice) {
+  const playable = practiceIsPlayable(practice.slug);
+  const mediaBlock = playable
+    ? `<section class="section section-white" aria-labelledby="practice-player-title">
+      <div class="container reading-block">
+        <h2 id="practice-player-title">Listen</h2>
+        <p class="support">Playback arrives when this recording is published. This page never autoplays audio.</p>
+      </div>
+    </section>`
+    : `<section class="section section-white" aria-labelledby="practice-soon-title">
+      <div class="container reading-block">
+        <div class="practice-soon">
+          <h2 id="practice-soon-title">Coming Soon</h2>
+          <p class="support">This practice is not yet recorded and published. No player is shown until the audio is verified.</p>
+        </div>
+      </div>
+    </section>`;
+
+  return `
+    <header class="page-hero practice-page" data-practice-page data-practice-slug="${practice.slug}">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <ol>
+            <li><a href="${url(depth, "index.html")}">Home</a></li>
+            <li><a href="${url(depth, "practices/index.html")}">Practices</a></li>
+            <li aria-current="page">${practice.title}</li>
+          </ol>
+        </nav>
+        ${eyebrow(practice.category)}
+        <h1>${practice.title}</h1>
+        <p class="lede">${practice.minutes} minute guided practice. Open to visit without signing in. Shareable and crawlable.</p>
+        <div class="practice-meta">
+          ${playable ? `<span class="badge badge-free">Free to listen</span>` : `<span class="badge badge-soon">Coming Soon</span>`}
+          <span class="badge badge-free">No login to open</span>
+        </div>
+        <div class="practice-actions">
+          <button type="button" class="btn btn-secondary" data-practice-action="save">Save Practice</button>
+          <button type="button" class="btn btn-secondary" data-practice-action="history">Practice history</button>
+          <button type="button" class="btn btn-secondary" data-practice-action="resume">Resume</button>
+          <button type="button" class="btn btn-secondary" data-practice-action="library">Full library</button>
+        </div>
+        <p class="practice-action-status" data-practice-action-status hidden></p>
+        <p class="section-note">Registration is offered only when you try Save Practice, history, resume or the rest of the library — never as a first-visit popup.</p>
+      </div>
+    </header>
+    ${mediaBlock}
+    <section class="section" aria-labelledby="practice-about-title">
+      <div class="container reading-block">
+        <h2 id="practice-about-title">About this practice</h2>
+        <p class="support">${practice.title} is listed among the first ten public practices. Educational guidance only — not medical advice, diagnosis or a treatment plan.</p>
+        <p class="support">Audio for gated library content is delivered only after a server-side access check. Delivery details arrive in Part 06.</p>
+        <div class="cta-row">
+          ${cta(depth, "practices/index.html", "All public practices", "btn btn-secondary")}
+          ${cta(depth, "guided-practices/index.html", "Guided practices overview", "btn btn-secondary")}
+        </div>
+      </div>
+    </section>`;
+}
+
 function lifeResetCheckInPage(depth) {
-  return topicPublicPage(depth, {
-    crumbs: [["programs/index.html", "Programs"]],
-    kicker: "Life Reset Check-in · Coming Soon",
-    h1: "Life Reset Check-in",
-    lede: "A free self-reflection check-in exploring habits, emotional patterns, lifestyle and wellbeing. The interactive tool is not connected yet.",
-    statusNote: "Coming Soon. No score, report or medical diagnostic assessment is published on this page.",
-    aboutTitle: "What the check-in is intended to be",
-    about: [
-      "The Life Reset Check-in is planned as a structured self-reflection experience. Public materials describe 33 questions, free basic insights and private results.",
-      "Those features are not live until the tool is connected. This page explains the idea and how to ask for a notification.",
-      "It is separate from Life Reset 7 and the one-day Life Reset retreat. Those program pages remain available to read; registration on those pages is closed."
-    ],
-    boundary: "A self-reflection tool, not a medical diagnostic assessment. No price is shown.",
-    pointsTitle: "Planned features",
-    points: [
-      ["33 Questions", "A structured self-reflection sequence when the tool opens."],
-      ["Free Basic Insights", "Introductory reflections. Details are not published until the tool is connected."],
-      ["Private Results", "Results are intended to stay with the person using the tool."]
-    ],
-    access: [
-      "You can read this page without logging in.",
-      "When the check-in opens, a free membership account may be required to save private results. Join Free and Member Login remain Coming Soon.",
-      "Sending Notify Me does not create a check-in result or enrolment."
-    ],
-    related: [
-      ["programs/life-reset-7/index.html", "Life Reset 7", "Seven-day online guided experience. Registration is closed."],
-      ["programs/life-reset-one-day/index.html", "Life Reset One Day", "One-day retreat description. Registration is closed."],
-      ["register/index.html", "Join Free", "Free registration is Coming Soon."]
-    ],
-    secondaryRoute: "programs/index.html",
-    secondaryLabel: "View Programs",
-    formCategory: "notify_me",
-    formCategoryLabel: "Notify Me",
-    formGaEvent: "notify_me",
-    formMessage: "Please notify me when the Life Reset Check-in opens."
-  });
+  return `
+    <header class="page-hero checkin-entry" id="checkin-entry">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <ol>
+            <li><a href="${url(depth, "index.html")}">Home</a></li>
+            <li><a href="${url(depth, "programs/index.html")}">Programs</a></li>
+            <li aria-current="page">Life Reset Check-in</li>
+          </ol>
+        </nav>
+        ${eyebrow("Life Reset Check-in")}
+        <h1>Life Reset Check-in</h1>
+        <p class="lede">A free self-reflection check-in with 33 questions. Basic Result is free and does not require login. Not a medical diagnostic assessment.</p>
+        <p class="status-note">Scoring and the full interactive flow arrive in Part 05. This page is the public entry and hand-over only.</p>
+      </div>
+    </header>
+    <section class="section section-white checkin-entry" aria-labelledby="checkin-start-title" data-checkin-entry>
+      <div class="container reading-block">
+        <h2 id="checkin-start-title">Before you begin</h2>
+        <p class="support">Answers are processed to show a Basic Result and are not stored: they are never saved to a member profile, a marketing database, Google Analytics or local storage.</p>
+        <div class="field field-check checkin-consent">
+          <input id="checkin-consent" name="assessment_processing_consent" type="checkbox" value="yes" data-checkin-consent>
+          <label for="checkin-consent">I agree to assessment processing for this check-in so a Basic Result can be shown. Answers will not be stored.</label>
+        </div>
+        <div class="cta-row">
+          <button type="button" class="btn btn-primary" data-checkin-start disabled>Start free check-in<span class="badge badge-soon badge-on-btn">Part 05</span></button>
+          <a class="btn btn-secondary" href="${url(depth, "programs/index.html")}">View Programs</a>
+        </div>
+        <p class="section-note" data-checkin-start-note>Tick the consent box to enable Start. The question flow itself is not on this page yet.</p>
+      </div>
+    </section>
+    <section class="section" aria-labelledby="checkin-handover-title">
+      <div class="container reading-block">
+        <div class="checkin-handover" data-checkin-handover>
+          <h2 id="checkin-handover-title">Want to keep your result?</h2>
+          <p class="support">After your Basic Result, you can create a free account and attach that result once. Free Registration does not require payment.</p>
+          <p class="checkin-report-note">Optional detailed report: ₹299 when that product opens. Buying is never compulsory.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="${url(depth, "register/index.html")}?return=${encodeURIComponent("/programs/life-reset-check-in/")}">Free Registration${arrow}</a>
+            <button type="button" class="btn btn-secondary" disabled>₹299 report · Coming Soon</button>
+          </div>
+          <p class="section-note">No third-party analytics or session recording run on this check-in entry screen.</p>
+        </div>
+      </div>
+    </section>
+    <section class="section section-white" aria-labelledby="checkin-privacy-title">
+      <div class="container reading-block">
+        <h2 id="checkin-privacy-title">Privacy on this screen</h2>
+        <p class="support">This entry page does not collect check-in answers. When Part 05 ships the questions, processing stays ephemeral unless you later choose to attach a result after free registration.</p>
+        <p class="section-note">Educational self-reflection only. Not medical advice, diagnosis or a treatment plan.</p>
+      </div>
+    </section>
+    <script>
+      (function () {
+        var consent = document.querySelector("[data-checkin-consent]");
+        var start = document.querySelector("[data-checkin-start]");
+        var note = document.querySelector("[data-checkin-start-note]");
+        if (!consent || !start) return;
+        function sync() {
+          start.disabled = !consent.checked;
+          if (note) {
+            note.textContent = consent.checked
+              ? "Consent recorded for this session only. The 33-question flow opens in Part 05."
+              : "Tick the consent box to enable Start. The question flow itself is not on this page yet.";
+          }
+        }
+        consent.addEventListener("change", sync);
+        start.addEventListener("click", function () {
+          if (!consent.checked) return;
+          if (note) note.textContent = "The interactive check-in arrives in Part 05. Your consent preference was not written to storage.";
+        });
+        sync();
+      })();
+    </script>`;
 }
 
 function mentorshipLandingPage(depth) {
@@ -5954,15 +6173,52 @@ const pages = [
     depth: 2,
     current: "programs",
     title: "Life Reset Check-in | CureSoulLife",
-    description: "Public landing for the free Life Reset Check-in self-reflection tool. The interactive experience is Coming Soon and is not a medical diagnostic assessment.",
+    description: "Free Life Reset Check-in entry: 33 questions planned, Basic Result free, no login. Consent before start. Answers are not stored. Not a medical diagnostic assessment.",
+    noAnalytics: true,
+    styles: `  <link rel="stylesheet" href="../../css/practice-pages.css">\n`,
     head: `  <link rel="canonical" href="https://curesoullife.org/programs/life-reset-check-in">
+  <meta name="robots" content="index,follow">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="CureSoulLife">
   <meta property="og:title" content="Life Reset Check-in | CureSoulLife">
-  <meta property="og:description" content="Public landing for the free Life Reset Check-in self-reflection tool. The interactive experience is Coming Soon and is not a medical diagnostic assessment.">
+  <meta property="og:description" content="Free Life Reset Check-in entry: Basic Result free, no login. Consent before start. Answers are not stored.">
   <meta property="og:url" content="https://curesoullife.org/programs/life-reset-check-in">`,
     body: lifeResetCheckInPage(2)
   },
+  {
+    file: "practices/index.html",
+    depth: 1,
+    current: "",
+    title: "Public Practices | CureSoulLife",
+    description: "First ten CureSoulLife guided practices. Open to visit without login. Coming Soon practices never show a player.",
+    noAnalytics: false,
+    styles: `  <link rel="stylesheet" href="../css/practice-pages.css">\n`,
+    head: `  <link rel="canonical" href="https://curesoullife.org/practices">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="Public Practices | CureSoulLife">
+  <meta property="og:description" content="First ten CureSoulLife guided practices. Open to visit without login.">
+  <meta property="og:url" content="https://curesoullife.org/practices">`,
+    body: practicesIndexPage(1)
+  },
+  ...publicPracticeCatalog.map((practice) => ({
+    file: `practices/${practice.slug}/index.html`,
+    depth: 2,
+    current: "",
+    title: `${practice.title} | CureSoulLife`,
+    description: `${practice.title}: ${practice.minutes} minute guided practice. Public page, no login required to open. ${practiceIsPlayable(practice.slug) ? "Free to listen when published." : "Coming Soon — no player until published."}`,
+    noAnalytics: true,
+    styles: `  <link rel="stylesheet" href="../../css/practice-pages.css">\n`,
+    scripts: `  <script src="../../js/content-catalog.js" defer></script>\n  <script src="../../js/auth-api.js" defer></script>\n  <script src="../../js/practice-gate.js" defer></script>\n`,
+    head: `  <link rel="canonical" href="https://curesoullife.org/practices/${practice.slug}">
+  <meta name="robots" content="index,follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="${practice.title} | CureSoulLife">
+  <meta property="og:description" content="${practice.title}: ${practice.minutes} min guided practice. Open without login.">
+  <meta property="og:url" content="https://curesoullife.org/practices/${practice.slug}">`,
+    body: practicePublicPage(2, practice)
+  })),
   {
     file: "mentorship/index.html",
     depth: 1,
@@ -6164,28 +6420,34 @@ const pages = [
     depth: 1,
     current: "",
     title: "Login | CureSoulLife",
-    description: "Member login for CureSoulLife is coming soon. There is no fake sign-in form. Send an enquiry if you want to be notified.",
+    description: "Sign in to CureSoulLife with a one-time email code. Shared member login for the website and /app/.",
     head: `  <link rel="canonical" href="https://curesoullife.org/login">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="CureSoulLife">
   <meta property="og:title" content="Login | CureSoulLife">
-  <meta property="og:description" content="Member login for CureSoulLife is coming soon. There is no fake sign-in form. Send an enquiry if you want to be notified.">
+  <meta property="og:description" content="Sign in to CureSoulLife with a one-time email code. Shared member login for the website and /app/.">
   <meta property="og:url" content="https://curesoullife.org/login">`,
-    body: authComingSoonPage(1, "login")
+    bodyAttrs: ' data-auth-page',
+    styles: `  <link rel="stylesheet" href="../css/auth-forms.css">\n`,
+    scripts: `  <script src="../js/auth-api.js" defer></script>\n  <script src="../js/auth-forms.js" defer></script>\n`,
+    body: authMemberPage(1, "login")
   },
   {
     file: "register/index.html",
     depth: 1,
     current: "",
     title: "Join Free | CureSoulLife",
-    description: "Free registration for CureSoulLife is coming soon. There is no fake registration form. Send an enquiry if you want to be notified.",
+    description: "Begin with yourself. Create a free CureSoulLife member account with email verification. No payment required.",
     head: `  <link rel="canonical" href="https://curesoullife.org/register">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="CureSoulLife">
   <meta property="og:title" content="Join Free | CureSoulLife">
-  <meta property="og:description" content="Free registration for CureSoulLife is coming soon. There is no fake registration form. Send an enquiry if you want to be notified.">
+  <meta property="og:description" content="Begin with yourself. Create a free CureSoulLife member account with email verification. No payment required.">
   <meta property="og:url" content="https://curesoullife.org/register">`,
-    body: authComingSoonPage(1, "register")
+    bodyAttrs: ' data-auth-page',
+    styles: `  <link rel="stylesheet" href="../css/auth-forms.css">\n`,
+    scripts: `  <script src="../js/auth-api.js" defer></script>\n  <script src="../js/auth-forms.js" defer></script>\n`,
+    body: authMemberPage(1, "register")
   },
   ...[...COMING_SOON_PAGES, ...FOOTER_COMING_SOON_PAGES].map((page) => ({
     file: page.file,
@@ -6222,6 +6484,7 @@ ${sitemapUrls.map((loc) => `  <url><loc>${loc}</loc></url>`).join("\n")}
 fs.writeFileSync(path.join(root, "robots.txt"), `User-agent: *
 Allow: /
 Disallow: /app/
+Disallow: /styleguide/
 
 Sitemap: https://curesoullife.org/sitemap.xml
 `, "utf8");

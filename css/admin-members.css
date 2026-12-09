@@ -1,0 +1,209 @@
+/* Admin members console — light, functional, reuses app tokens. */
+
+.admin-body {
+  background: var(--color-ivory);
+}
+
+.admin-top {
+  background: var(--color-deep-green);
+  color: var(--color-ivory);
+  padding: 12px 16px;
+}
+
+.admin-top-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-top .app-brand {
+  color: var(--color-ivory);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-top-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-gold);
+}
+
+.admin-main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+.admin-main h1 {
+  font-family: var(--font-serif, "Cormorant Garamond", Georgia, serif);
+  font-size: clamp(26px, 4vw, 36px);
+  color: var(--color-deep-green);
+  margin: 0 0 8px;
+}
+
+.admin-totals,
+.admin-search,
+.admin-results,
+.admin-marketing,
+.admin-mfa,
+.admin-gate {
+  background: var(--color-white);
+  border: 1px solid color-mix(in srgb, var(--color-sage) 35%, transparent);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin: 16px 0;
+}
+
+.admin-total-grid {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 720px) {
+  .admin-total-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.admin-total-grid li {
+  background: var(--color-ivory);
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+
+.admin-total-label {
+  display: block;
+  font-size: 13px;
+  color: var(--color-muted);
+  margin-bottom: 4px;
+}
+
+.admin-total-grid strong {
+  font-size: 28px;
+  color: var(--color-forest);
+}
+
+.admin-fields {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 720px) {
+  .admin-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.admin-fields label,
+.admin-marketing-form label,
+.admin-mfa-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--color-charcoal);
+}
+
+.admin-fields input,
+.admin-fields select,
+.admin-marketing-form select,
+.admin-mfa-form input {
+  min-height: 44px;
+  border: 1px solid color-mix(in srgb, var(--color-sage) 50%, transparent);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font: inherit;
+  background: var(--color-white);
+}
+
+.admin-search-actions,
+.admin-mfa-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+  align-items: end;
+}
+
+.admin-table-wrap {
+  overflow-x: auto;
+  margin-top: 12px;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.admin-table th,
+.admin-table td {
+  text-align: left;
+  padding: 10px 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-sage) 30%, transparent);
+  vertical-align: top;
+}
+
+.admin-table th {
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.admin-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-row-actions button {
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--color-forest);
+  background: var(--color-white);
+  color: var(--color-forest);
+  font: inherit;
+  cursor: pointer;
+}
+
+.admin-row-actions button.is-danger {
+  border-color: #8a3b2d;
+  color: #8a3b2d;
+}
+
+.admin-count {
+  font-weight: 400;
+  color: var(--color-muted);
+  font-size: 0.85em;
+}
+
+.admin-export-preview,
+.admin-otpauth {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--color-ivory);
+  border-radius: 8px;
+  overflow: auto;
+  max-height: 240px;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.admin-mfa-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}

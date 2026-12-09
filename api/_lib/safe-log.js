@@ -1,0 +1,36 @@
+"use strict";
+
+/** Never log OTPs, tokens, contacts, or health data. */
+function safeLog(event, details) {
+  const safe = details && typeof details === "object" ? Object.assign({}, details) : {};
+  delete safe.otp;
+  delete safe.code;
+  delete safe.token;
+  delete safe.email;
+  delete safe.mobile;
+  delete safe.contact;
+  delete safe.destination;
+  delete safe.password;
+  delete safe.password_hash;
+  delete safe.supabaseUrl;
+  delete safe.supabase_url;
+  delete safe.supabaseAnonKey;
+  delete safe.supabaseServiceRoleKey;
+  delete safe.SUPABASE_URL;
+  delete safe.SUPABASE_ANON_KEY;
+  delete safe.SUPABASE_SERVICE_ROLE_KEY;
+  delete safe.service_role;
+  delete safe.anon_key;
+  delete safe.SESSION_SECRET;
+  delete safe.OTP_PEPPER;
+  delete safe.CSRF_SECRET;
+  Object.keys(safe).forEach(function (k) {
+    if (/secret|password|token|pepper|api_?key|service_role|anon_key/i.test(k)) {
+      delete safe[k];
+    }
+  });
+  // eslint-disable-next-line no-console
+  console.info("[csl-auth]", event, safe);
+}
+
+module.exports = { safeLog };

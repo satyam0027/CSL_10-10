@@ -1,0 +1,208 @@
+"use strict";
+
+const { getAuthEnv, assertProductionSecrets } = require("./env");
+const { createRateLimiter } = require("./rate-limit");
+const { createOtpDeliverer } = require("./otp-delivery");
+const { createAuthService } = require("./auth-service");
+const { createAuthModule } = require("./auth");
+const { createMemoryAuthStore } = require("./auth-store-memory");
+const { createSupabaseAuthStore } = require("./auth-store-supabase");
+const { verifyCsrf, CSRF_COOKIE, CSRF_HEADER } = require("./csrf");
+const {
+  json,
+  clientIp,
+  parseCookies,
+  readJsonBody,
+  bodyTooLarge,
+  methodNotAllowed
+} = require("./http");
+const {
+  SESSION_COOKIE,
+  sessionCookieHeader,
+  clearSessionCookieHeader,
+  appendSetCookie
+} = require("./session-cookie");
+const { deviceKey } = require("./device");
+
+let singleton;
+
+function createSupabaseClient(env) {
+  // Lazy require so unit tests without the package still load memory mode.
+  const { createClient } = require("@supabase/supabase-js");
+  return createClient(env.supabaseUrl, env.supabaseServiceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+}
+
+function buildRuntime(overrides) {
+  const env = (overrides && overrides.env) || getAuthEnv();
+  if (!(overrides && overrides.skipProductionAssert)) {
+    assertProductionSecrets(env);
+  }
+
+  const store =
+    (overrides && overrides.store) ||
+    (env.supabaseUrl && env.supabaseServiceRoleKey
+      ? createSupabaseAuthStore(createSupabaseClient(env))
+      : createMemoryAuthStore());
+
+  const ipLimiter =
+    (overrides && overrides.ipLimiter) ||
+    createRateLimiter({ windowMs: 15 * 60 * 1000, max: 20 });
+  const accountLimiter =
+    (overrides && overrides.accountLimiter) ||
+    createRateLimiter({ windowMs: 15 * 60 * 1000, max: 8 });
+  const apiLimiter =
+    (overrides && overrides.apiLimiter) ||
+    createRateLimiter({ windowMs: 15 * 60 * 1000, max: 120 });
+
+  const deliverOtp =
+    (overrides && overrides.deliverOtp) || createOtpDeliverer(env, { capture: overrides && overrides.captureOtp });
+
+  const auth = createAuthService({
+    store,
+    env,
+    deliverOtp,
+    ipLimiter,
+    accountLimiter,
+    now: overrides && overrides.now,
+    randomDigits: overrides && overrides.randomDigits
+  });
+
+  // Primary email/password surface (signUp / signIn / signOut / resetPassword).
+  const passwordAuth =
+    (overrides && overrides.passwordAuth) ||
+    createAuthModule({
+      store,
+      env,
+      ipLimiter,
+      accountLimiter,
+      now: overrides && overrides.now,
+      supabaseClients: overrides && overrides.supabaseClients
+    });
+
+  return { env, store, auth, passwordAuth, ipLimiter, accountLimiter, apiLimiter };
+}
+
+function getRuntime() {
+  if (!singleton) singleton = buildRuntime();
+  return singleton;
+}
+
+function resetRuntimeForTests(overrides) {
+  singleton = buildRuntime(
+    Object.assign({ skipProductionAssert: true }, overrides || {})
+  );
+  return singleton;
+}
+
+function requireCsrf(req, env) {
+  const cookies = parseCookies(req);
+  const header = req.headers && (req.headers[CSRF_HEADER] || req.headers["X-CSRF-Token"]);
+  return verifyCsrf(env.csrfSecret, cookies[CSRF_COOKIE], header);
+}
+
+function sessionTokenFromReq(req) {
+  const cookies = parseCookies(req);
+  return cookies[SESSION_COOKIE] || "";
+}
+
+function sessionOptsFromReq(req) {
+  const headers = req.headers || {};
+  return {
+    userAgent: headers["user-agent"] || headers["User-Agent"] || "",
+    clientDeviceId: headers["x-csl-device-id"] || headers["X-CSL-Device-Id"] || "",
+    renew: true,
+    checkDevice: true
+  };
+}
+
+async function resolveRequestSession(req, auth) {
+  return auth.resolveSession(sessionTokenFromReq(req), sessionOptsFromReq(req));
+}
+
+function setSessionCookie(res, env, token, expiresAt) {
+  const maxAgeSeconds = Math.max(
+    60,
+    Math.floor((Date.parse(expiresAt) - Date.now()) / 1000)
+  );
+  appendSetCookie(
+    res,
+    sessionCookieHeader(token, { secure: env.cookieSecure, maxAgeSeconds })
+  );
+}
+
+function maybeRenewSessionCookie(res, env, resolved, rawToken) {
+  if (resolved && resolved.signed_in && resolved.renewedExpiresAt && rawToken) {
+    setSessionCookie(res, env, rawToken, resolved.renewedExpiresAt);
+  }
+}
+
+function clearSessionCookie(res, env) {
+  // Expire both Secure and non-Secure variants so a COOKIE_SECURE flip
+  // cannot leave a live session cookie behind after logout.
+  appendSetCookie(res, clearSessionCookieHeader(false));
+  appendSetCookie(res, clearSessionCookieHeader(true));
+  void env;
+}
+
+function guardMutation(req, res, env, allowMethods) {
+  const allowed = allowMethods || ["POST"];
+  if (allowed.indexOf(req.method) === -1) {
+    methodNotAllowed(res, allowed.join(", "));
+    return false;
+  }
+  if (bodyTooLarge(req)) {
+    json(res, 413, { ok: false, error: "too_large" });
+    return false;
+  }
+  if (!requireCsrf(req, env)) {
+    json(res, 403, { ok: false, error: "csrf" });
+    return false;
+  }
+  return true;
+}
+
+function guardPost(req, res, env) {
+  return guardMutation(req, res, env, ["POST"]);
+}
+
+function hitApiRateLimit(req, res, runtime) {
+  const limiter = runtime && runtime.apiLimiter;
+  if (!limiter) return true;
+  const ip = clientIp(req);
+  const result = limiter.hit("api:" + ip);
+  if (result.limited) {
+    json(res, 429, {
+      ok: false,
+      error: "rate_limited",
+      scope: "ip",
+      retry_after_seconds: result.retryAfterSeconds
+    });
+    return false;
+  }
+  return true;
+}
+
+module.exports = {
+  buildRuntime,
+  getRuntime,
+  resetRuntimeForTests,
+  requireCsrf,
+  sessionTokenFromReq,
+  sessionOptsFromReq,
+  resolveRequestSession,
+  setSessionCookie,
+  maybeRenewSessionCookie,
+  clearSessionCookie,
+  guardPost,
+  guardMutation,
+  hitApiRateLimit,
+  json,
+  clientIp,
+  readJsonBody,
+  SESSION_COOKIE,
+  CSRF_COOKIE,
+  CSRF_HEADER,
+  deviceKey
+};

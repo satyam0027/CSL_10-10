@@ -1,0 +1,208 @@
+/* CureSoulLife design tokens — from .cursor/rules/csl.mdc
+   Self-hosted fonts; CSS variables only for colours used in pages. */
+
+/* —— Fonts (WOFF2, font-display: swap) —— */
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/cormorant-garamond-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/cormorant-garamond-latin-400-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/cormorant-garamond-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/cormorant-garamond-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/cormorant-garamond-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/inter-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/inter-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/inter-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/inter-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/noto-sans-devanagari-400-normal.woff2") format("woff2");
+  unicode-range: U+0900-097F, U+A8E0-A8FF;
+}
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/noto-sans-devanagari-500-normal.woff2") format("woff2");
+  unicode-range: U+0900-097F, U+A8E0-A8FF;
+}
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/noto-sans-devanagari-600-normal.woff2") format("woff2");
+  unicode-range: U+0900-097F, U+A8E0-A8FF;
+}
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/noto-sans-devanagari-700-normal.woff2") format("woff2");
+  unicode-range: U+0900-097F, U+A8E0-A8FF;
+}
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/noto-sans-devanagari-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  /* Core palette (rules) */
+  --color-deep-green: #041719;
+  --color-forest: #12362D;
+  --color-gold: #E8C782;
+  --color-ivory: #F7F3E8;
+  --color-white: #FFFFFF;
+  --color-sage: #789587;
+  --color-charcoal: #202923;
+  --color-muted: #53655B;
+
+  /* Surfaces derived for borders / soft fills (not used as hard-coded page colours) */
+  --color-sand: #E4E0D4;
+  --color-stone: #C9CFCA;
+  --color-selection: #E5D9C0;
+
+  /* Semantic aliases */
+  --color-background: var(--color-ivory);
+  --color-surface: var(--color-white);
+  --color-surface-muted: var(--color-sand);
+  --color-text-primary: var(--color-charcoal);
+  --color-text-secondary: var(--color-muted);
+  --color-heading: var(--color-charcoal);
+  --color-border: var(--color-stone);
+  --color-brand-primary: var(--color-forest);
+  --color-brand-dark: var(--color-deep-green);
+  --color-accent: var(--color-gold);
+  --color-focus: var(--color-forest);
+  --color-footer: var(--color-deep-green);
+
+  /* Legacy names used across styles.css / components */
+  --deep-green: var(--color-deep-green);
+  --forest: var(--color-forest);
+  --forest-deep: var(--color-deep-green);
+  --gold: var(--color-gold);
+  --ivory: var(--color-ivory);
+  --white: var(--color-white);
+  --sage: var(--color-sage);
+  --charcoal: var(--color-charcoal);
+  --muted: var(--color-muted);
+  --sand: var(--color-sand);
+  --stone: var(--color-stone);
+  --midnight: var(--color-charcoal);
+  --earth: var(--color-muted);
+  --copper: var(--color-gold);
+  --copper-text: var(--color-muted);
+
+  /* Fonts */
+  --font-serif: "Cormorant Garamond", "Times New Roman", Times, serif;
+  --font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-devanagari: "Noto Sans Devanagari", "Nirmala UI", "Mangal", var(--font-sans);
+  --font-app: var(--font-sans);
+  --sans: var(--font-sans);
+  --serif: var(--font-serif);
+
+  /* Type scale — desktop / mobile via clamp */
+  --type-hero: clamp(32px, 4.2vw, 56px);
+  --type-page: clamp(26px, 3.2vw, 40px);
+  --type-section: clamp(22px, 2.6vw, 32px);
+  --type-card: clamp(16px, 1.5vw, 20px);
+  --type-body: 16px;
+  --type-body-lg: 18px;
+  --type-button: 15px;
+  --type-secondary: 14px;
+  --type-display: var(--type-hero);
+  --type-h1: var(--type-page);
+  --type-h2: var(--type-section);
+  --type-h3: var(--type-card);
+  --type-small: var(--type-secondary);
+  --type-caption: 13px;
+  --type-eyebrow: 12px;
+
+  /* Layout */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space: var(--space-2);
+  --space-8: 64px;
+  --space-9: 80px;
+  --space-10: 96px;
+  --space-11: 120px;
+  --space-12: 160px;
+  --margin-mobile: 16px;
+  --content: 1280px;
+  --frame: 1280px;
+  --reading: 720px;
+  --header: 76px;
+  --radius-button: 12px;
+  --radius-card: 14px;
+  --radius-card-lg: 16px;
+  --shadow: 0 8px 24px rgba(32, 41, 35, 0.06);
+  --leading-body: 1.65;
+  --leading-heading: 1.12;
+}

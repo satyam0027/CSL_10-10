@@ -1,0 +1,230 @@
+{
+  "mobile390": [
+    {
+      "tag": "a",
+      "text": "Skip to content",
+      "aria": null,
+      "className": "app-skip",
+      "outline": "auto 1px"
+    },
+    {
+      "tag": "a",
+      "text": "CureSoulLife",
+      "aria": "CureSoulLife home",
+      "className": "app-brand app-brand-mobile",
+      "outline": "auto 1px"
+    },
+    {
+      "tag": "select",
+      "text": "EN\n            HI",
+      "aria": "Language",
+      "className": "",
+      "outline": "auto 1px"
+    },
+    {
+      "tag": "a",
+      "text": "Sign in",
+      "aria": null,
+      "className": "app-text-link",
+      "outline": "none 3px"
+    },
+    {
+      "tag": "a",
+      "text": "SM\n          Profile",
+      "aria": "Profile",
+      "className": "app-profile-chip",
+      "outline": "none 3px"
+    },
+    {
+      "tag": "a",
+      "text": "Open Practices",
+      "aria": null,
+      "className": "app-btn",
+      "outline": "auto 1px"
+    },
+    {
+      "tag": "a",
+      "text": "Life Reset Check-inFree self-reflection when the",
+      "aria": null,
+      "className": "app-dash-card",
+      "outline": "auto 1px"
+    },
+    {
+      "tag": "a",
+      "text": "Life LearningFree learning library entries when ",
+      "aria": null,
+      "className": "app-dash-card",
+      "outline": "auto 1px"
+    },
+    {
+      "tag": "a",
+      "text": "Yoga & AyurvedaFree initial guidance pathways wh",
+      "aria": null,
+      "className": "app-dash-card",
+      "outline": "auto 1px"
+    },
+    {
+      "tag": "a",
+      "text": "Academy & CoursesCourses with clear fees before ",
+      "aria": null,
+      "className": "app-dash-card",
+      "outline": "auto 1px"
+    },
+    {
+      "tag": "a",
+      "text": "Personal MentorshipEnquiry-based mentorship. Buy",
+      "aria": null,
+      "className": "app-dash-card",
+      "outline": "auto 1px"
+    },
+    {
+      "tag": "a",
+      "text": "ProgramsProgram details. Owned programs show Acc",
+      "aria": null,
+      "className": "app-dash-card",
+      "outline": "auto 1px"
+    },
+    {
+      "tag": "a",
+      "text": "CureSoulLife DailyFree membership. It never beco",
+      "aria": null,
+      "className": "app-dash-card",
+      "outline": "auto 1px"
+    },
+    {
+      "tag": "button",
+      "text": "Install",
+      "aria": null,
+      "className": "app-btn",
+      "outline": "auto 1px"
+    },
+    {
+      "tag": "button",
+      "text": "Show install steps",
+      "aria": null,
+      "className": "app-btn app-btn-quiet",
+      "outline": "auto 1px"
+    },
+    {
+      "tag": "summary",
+      "text": "iPhone",
+      "aria": null,
+      "className": "",
+      "outline": "auto 1px"
+    }
+  ],
+  "desktop1280": [
+    {
+      "tag": "a",
+      "text": "Skip to content",
+      "aria": null,
+      "className": "app-skip",
+      "outline": "auto 1px"
+    },
+    {
+      "tag": "a",
+      "text": "CureSoulLife",
+      "aria": "CureSoulLife dashboard",
+      "className": "app-brand",
+      "outline": "auto 1px"
+    },
+    {
+      "tag": "a",
+      "text": "Dashboard",
+      "aria": "Dashboard",
+      "className": "app-side-link is-active",
+      "outline": "none 3px"
+    },
+    {
+      "tag": "a",
+      "text": "Practices",
+      "aria": "Practices",
+      "className": "app-side-link",
+      "outline": "none 3px"
+    },
+    {
+      "tag": "a",
+      "text": "Learning",
+      "aria": "Learning",
+      "className": "app-side-link",
+      "outline": "none 3px"
+    },
+    {
+      "tag": "a",
+      "text": "Life Check-in",
+      "aria": "Life Check-in",
+      "className": "app-side-link",
+      "outline": "none 3px"
+    },
+    {
+      "tag": "a",
+      "text": "Experts",
+      "aria": "Experts",
+      "className": "app-side-link",
+      "outline": "none 3px"
+    },
+    {
+      "tag": "a",
+      "text": "Academy",
+      "aria": "Academy",
+      "className": "app-side-link",
+      "outline": "none 3px"
+    },
+    {
+      "tag": "a",
+      "text": "Mentorship",
+      "aria": "Mentorship",
+      "className": "app-side-link",
+      "outline": "none 3px"
+    },
+    {
+      "tag": "a",
+      "text": "Programs",
+      "aria": "Programs",
+      "className": "app-side-link",
+      "outline": "none 3px"
+    },
+    {
+      "tag": "a",
+      "text": "Membership",
+      "aria": "Membership",
+      "className": "app-side-link",
+      "outline": "none 3px"
+    },
+    {
+      "tag": "a",
+      "text": "My Progress",
+      "aria": "My Progress",
+      "className": "app-side-link",
+      "outline": "none 3px"
+    },
+    {
+      "tag": "a",
+      "text": "My Account",
+      "aria": "My Account",
+      "className": "app-side-link",
+      "outline": "none 3px"
+    },
+    {
+      "tag": "button",
+      "text": "",
+      "aria": "Open menu",
+      "className": "app-icon-btn app-sidebar-open",
+      "outline": "none 3px"
+    },
+    {
+      "tag": "select",
+      "text": "EN\n            HI",
+      "aria": "Language",
+      "className": "",
+      "outline": "auto 1px"
+    },
+    {
+      "tag": "a",
+      "text": "Sign in",
+      "aria": null,
+      "className": "app-text-link",
+      "outline": "none 3px"
+    }
+  ]
+}

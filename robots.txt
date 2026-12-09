@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /app/
+Disallow: /styleguide/
 
 Sitemap: https://curesoullife.org/sitemap.xml
