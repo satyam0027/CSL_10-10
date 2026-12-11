@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="../../assets/css/tokens.css">
   <link rel="stylesheet" href="../css/app.css">
 </head>
-<body class="app-body" data-app-shell data-i18n-base="../i18n/">
+<body class="app-body has-sticky-actions" data-app-shell data-i18n-base="../i18n/">
   
   <div class="app-splash" data-app-splash>
     <div class="app-splash-inner">
@@ -35,9 +35,9 @@
       <button type="button" class="app-icon-btn app-sidebar-close" data-sidebar-close data-i18n-aria="shell.closeMenu" aria-label="Close menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
     </div>
     <nav class="app-side-nav" data-i18n-aria="shell.appSections" aria-label="App sections">
-      <a class="app-side-link" href="../index.html" data-i18n-aria="nav.dashboard" data-i18n-title="nav.dashboard" aria-label="Home" title="Home"><span data-i18n="tab.home">Home</span></a><a class="app-side-link" href="../practices/index.html" data-i18n-aria="nav.practices" data-i18n-title="nav.practices" aria-label="Practice" title="Practice"><span data-i18n="tab.practice">Practice</span></a><a class="app-side-link" href="../learn/index.html" data-i18n-aria="nav.learning" data-i18n-title="nav.learning" aria-label="Learn" title="Learn"><span data-i18n="tab.learn">Learn</span></a><a class="app-side-link" href="../experts/index.html" data-i18n-aria="nav.experts" data-i18n-title="nav.experts" aria-label="Experts" title="Experts"><span data-i18n="tab.experts">Experts</span></a><a class="app-side-link" href="../account/index.html" data-i18n-aria="nav.account" data-i18n-title="nav.account" aria-label="Profile" title="Profile"><span data-i18n="tab.profile">Profile</span></a>
+      <a class="app-side-link" href="../index.html" data-i18n-aria="tab.home" data-i18n-title="tab.home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span data-i18n="tab.home">Home</span></a><a class="app-side-link" href="../practices/index.html" data-i18n-aria="tab.practice" data-i18n-title="tab.practice" aria-label="Practice" title="Practice"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 9.5v5l4.5-2.5L10 9.5z" fill="currentColor"/></svg><span data-i18n="tab.practice">Practice</span></a><a class="app-side-link" href="../learn/index.html" data-i18n-aria="tab.learn" data-i18n-title="tab.learn" aria-label="Learn" title="Learn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5c2.2-1.2 4.4-1.8 8-1.8s5.8.6 8 1.8v11c-2.2-1.1-4.4-1.7-8-1.7s-5.8.6-8 1.7v-11z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 4.7v11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span data-i18n="tab.learn">Learn</span></a><a class="app-side-link" href="../experts/index.html" data-i18n-aria="tab.experts" data-i18n-title="tab.experts" aria-label="Experts" title="Experts"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 19.5c.8-3.4 3.2-5 6.5-5s5.7 1.6 6.5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-i18n="tab.experts">Experts</span></a><a class="app-side-link is-active" href="../account/index.html" data-i18n-aria="tab.profile" data-i18n-title="tab.profile" aria-label="Profile" title="Profile" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.2 17.2c1.2-1.7 2.8-2.5 4.8-2.5s3.6.8 4.8 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span data-i18n="tab.profile">Profile</span></a>
     </nav>
-    <p class="app-side-note" data-i18n="shell.sideNote">Member shell · Coming Soon</p>
+    <p class="app-side-note" data-i18n="shell.sideNote">Member shell</p>
   </aside>
   <div class="app-sidebar-backdrop" data-sidebar-backdrop hidden></div>
   <div class="app-frame">
@@ -65,27 +65,88 @@
             <option value="hi">HI</option>
           </select>
         </label>
-        <a class="app-text-link" href="../login/index.html" data-shell-sign-in data-i18n="shell.signIn">Sign in</a><button type="button" class="app-text-link" data-shell-sign-out data-i18n="shell.signOut" hidden>Sign out</button>
-        <button type="button" class="app-icon-btn" data-app-notifications data-i18n-aria="shell.notifications" aria-label="Notifications" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.2 1.5H4.8L6 16.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 19a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
-        <a class="app-profile-chip" href="../account/index.html" data-i18n-aria="shell.profile" aria-label="Profile">
-          <span class="app-avatar" aria-hidden="true">SM</span>
-          <span class="app-profile-label" data-i18n="shell.profile">Profile</span>
-        </a>
+        <div class="app-notif-menu" data-app-notif-menu>
+          <button type="button" class="app-icon-btn app-notif-btn" data-app-notifications data-i18n-aria="shell.notifications" aria-label="Notifications" aria-expanded="false" aria-haspopup="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.2 1.5H4.8L6 16.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 19a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <span class="app-notif-badge" data-notif-badge hidden aria-hidden="true">0</span>
+          </button>
+          <div class="app-notif-panel" data-notif-panel hidden role="dialog" aria-label="Notification Centre">
+            <div class="app-notif-panel-head">
+              <h2 class="app-notif-panel-title" data-i18n="notifications.title">Notifications</h2>
+              <button type="button" class="app-btn app-btn-quiet app-notif-mark-all" data-notif-mark-all data-i18n="notifications.markAll">Mark all read</button>
+            </div>
+            <p class="app-note app-notif-safe" data-i18n="notifications.safeNote">Titles stay brief. They never include Member ID, health details or codes.</p>
+            <div class="app-notif-list" data-notif-list>
+              <p class="app-note" data-notif-empty data-i18n="notifications.empty">No notifications yet.</p>
+            </div>
+          </div>
+        </div>
+        <div class="app-profile-menu" data-app-profile-menu>
+          <button type="button" class="app-profile-chip" data-profile-menu-toggle aria-expanded="false" aria-haspopup="menu" data-i18n-aria="shell.profile" aria-label="Profile">
+            <span class="app-avatar" data-profile-avatar aria-hidden="true">CS</span>
+            <span class="app-profile-label" data-profile-name data-i18n="shell.profile">Profile</span>
+          </button>
+          <div class="app-profile-dropdown" data-profile-menu-panel role="menu" hidden>
+            <a class="app-profile-item" role="menuitem" href="../account/index.html" data-i18n="shell.menuAccount">My Account</a>
+            <a class="app-profile-item" role="menuitem" href="../membership/index.html" data-i18n="shell.menuMembership">Membership</a>
+            <a class="app-profile-item" role="menuitem" href="../login/index.html" data-shell-sign-in data-i18n="shell.signIn">Sign in</a>
+            <button type="button" class="app-profile-item" role="menuitem" data-shell-sign-out data-i18n="shell.signOut" hidden>Sign out</button>
+          </div>
+        </div>
       </div>
     </div>
   </header>
     <main id="app-main" class="app-main" tabindex="-1">
       <p class="app-eyebrow" data-i18n="shell.eyebrow">Member shell · Coming Soon</p>
       <h1 data-i18n="payments.heading">Payments</h1>
-      <p class="app-lede" data-i18n="payments.blurb">Empty placeholder. No payment is collected here. Free content never routes to this page.</p>
-      <section class="app-panel" aria-labelledby="payments-empty-title">
-        <h2 id="payments-empty-title" class="visually-hidden" data-i18n="payments.history">Payment history</h2>
-        <div class="app-empty" role="status">
-          <p data-i18n="payments.empty">Coming Soon</p>
-          <p class="app-note" data-i18n="payments.emptyNote">This route is reserved for a future payment system. Buying is never compulsory.</p>
-        </div>
-      </section>
+      <p class="app-lede" data-i18n="payments.blurb">Payment history only when a real payment system exists. Free content never routes here.</p>
+      
+    <aside class="app-rules" data-i18n-aria="rules.title" aria-label="Access rules">
+    <h2 class="visually-hidden" data-i18n="rules.title">Access rules</h2>
+    <ul>
+      <li data-i18n="rules.1">Free content never shows a payment screen.</li>
+      <li data-i18n="rules.2">Paid items show details and total fee before payment.</li>
+      <li data-i18n="rules.3">Owned items show Continue Learning or Access Program.</li>
+      <li data-i18n="rules.4">Free membership never becomes paid automatically.</li>
+      <li data-i18n="rules.5">Buying is never compulsory.</li>
+    </ul>
+  </aside>
+    <section class="app-panel" aria-labelledby="payments-empty-title">
+      <h2 id="payments-empty-title" data-i18n="payments.history">Payment history</h2>
+      <div class="app-empty" role="status">
+        <p data-i18n="payments.empty">No payments yet.</p>
+        <p class="app-note" data-i18n="payments.emptyNote">Free content never appears here. Paid items only after details and total fee are shown.</p>
+      </div>
+    </section>
+    <section class="app-list" aria-labelledby="payment-template-title">
+      <h2 id="payment-template-title" data-i18n="payments.template">Paid item template</h2>
+      <div class="app-access-grid">
+        <article class="app-access-card" data-access="paid">
+    <div class="app-access-meta"><span class="app-pill app-pill-soon" data-i18n="common.comingSoon">Coming Soon</span><span class="app-pill app-pill-paid" data-i18n="common.paid">Paid</span></div>
+    <h3 data-i18n="payments.example">Example paid item</h3>
+    <p data-i18n="payments.exampleCopy">Template only. Shows details and total fee before any payment action.</p>
+    
+    
+    <p class="app-fee"><span data-i18n="common.totalFee">Total fee</span><strong data-i18n="common.notPublished">Not published</strong></p>
+    <ul class="app-facts"><li data-i18n="payments.factStatus">Status: Coming Soon</li><li data-i18n="payments.factBuying">Buying: Never compulsory</li></ul>
+    <p class="app-note" data-i18n="common.buyingNeverCompulsory">Buying is never compulsory. Free membership never becomes paid automatically.</p>
+    
+    <div class="app-card-actions"><div class="app-access-actions">
+        <button type="button" class="app-btn app-btn-quiet" disabled data-i18n="common.viewDetails">View details</button>
+        <button type="button" class="app-btn" disabled data-i18n="common.payComingSoon">Pay Coming Soon</button>
+      </div></div>
+  </article>
+      </div>
+    </section>
     </main>
+    
+    
+    <div class="app-sticky-actions" data-app-actions data-i18n-aria="payments.actionsLabel" aria-label="Payment actions">
+      <div class="app-sticky-actions-inner">
+        <p class="app-note" data-i18n="payments.noCollect">No payment is collected in this shell.</p>
+        <button type="button" class="app-btn" disabled data-i18n="common.payComingSoon">Pay Coming Soon</button>
+      </div>
+    </div>
   </div>
   
   <nav class="app-tabbar" data-i18n-aria="shell.primaryNav" aria-label="Primary">
@@ -103,6 +164,8 @@
     </aside>
   <script src="../../js/auth-return.js" defer></script>
   <script src="../../js/auth-api.js" defer></script>
+  <script src="../../js/member-activity.js" defer></script>
+  <script src="../../js/session-guard.js" defer></script>
   <script src="../js/app.js" defer></script>
 </body>
 </html>

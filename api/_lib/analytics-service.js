@@ -29,12 +29,18 @@ const FORBIDDEN_KEYS = [
   "otp",
   "code",
   "token",
+  "session",
+  "session_token",
   "answers",
   "health",
   "notes",
   "name",
   "full_name",
-  "display_name"
+  "display_name",
+  "member_id",
+  "display_id",
+  "user_id",
+  "userid"
 ];
 
 function sanitizeProperties(input) {
@@ -43,7 +49,13 @@ function sanitizeProperties(input) {
   Object.keys(input).forEach(function (key) {
     const lower = String(key).toLowerCase();
     if (FORBIDDEN_KEYS.indexOf(lower) !== -1) return;
-    if (/email|phone|mobile|otp|token|health|answer|note|name/.test(lower)) return;
+    if (
+      /email|phone|mobile|otp|token|session|health|answer|note|name|member[_-]?id|display[_-]?id|user[_-]?id/.test(
+        lower
+      )
+    ) {
+      return;
+    }
     const val = input[key];
     if (val == null) return;
     if (typeof val === "string") out[key] = val.slice(0, 120);

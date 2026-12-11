@@ -360,6 +360,23 @@ function createAuthService(deps) {
           }
           await store.createConsentRecords(user.id, rows);
         }
+
+        try {
+          const { createEmailSender } = require("./email-sender");
+          const { createNotificationService } = require("./notification-service");
+          const notifications = createNotificationService({
+            store: store,
+            sendEmail: createEmailSender(env),
+            env: env
+          });
+          await notifications.sendWelcome(user.id, {
+            email: email,
+            display_name: (profile && profile.display_name) || input.display_name || null,
+            locale: input.locale || null
+          });
+        } catch (_welcomeErr) {
+          /* non-fatal — registration already succeeded */
+        }
       } catch (err) {
         if (err && err.code === "duplicate_contact") {
           return {

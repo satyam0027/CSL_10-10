@@ -25,16 +25,17 @@ const AGE_GROUPS = [
 
 const GENDERS = ["woman", "man", "non_binary", "prefer_not_to_say", "self_describe"];
 
-function memberTypeForUser(_user) {
-  // Paid / daily memberships arrive later. Registered accounts are Free Member.
+function memberTypeFromEntitlements(entitlementSkus) {
+  const { membershipTier, ROLE_LABELS } = require("../_lib/roles");
+  const tier = membershipTier([], entitlementSkus || []);
   return {
-    member_type: "free_member",
-    member_type_label: "Free Member"
+    member_type: tier,
+    member_type_label: ROLE_LABELS[tier] || (tier === "daily_member" ? "Daily Member" : "Free member")
   };
 }
 
-function serializeMember(user, profile) {
-  const type = memberTypeForUser(user);
+function serializeMember(user, profile, entitlementSkus) {
+  const type = memberTypeFromEntitlements(entitlementSkus);
   return {
     display_id: user.display_id,
     display_name: (profile && profile.display_name) || null,
@@ -52,6 +53,22 @@ function serializeMember(user, profile) {
     registration_source: user.registration_source || null,
     public_profile: false
   };
+}
+
+async function activeEntitlementSkus(store, userId) {
+  if (!store || !store.listEntitlementsForUser) return [];
+  const { isEntitlementActive, isProductActive } = require("../_lib/entitlements");
+  const rows = await store.listEntitlementsForUser(userId);
+  const now = Date.now();
+  const skus = [];
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i];
+    if (!isEntitlementActive(row, now)) continue;
+    const product = store.getProductById ? await store.getProductById(row.product_id) : null;
+    if (!product || !isProductActive(product)) continue;
+    skus.push(product.sku);
+  }
+  return skus;
 }
 
 function isValidAgeGroup(value) {
@@ -94,6 +111,15 @@ module.exports = async function handler(req, res) {
     const { normalizeGrants, requiresMfa } = require("../_lib/roles");
     const grants = normalizeGrants(roleRows);
     const mfaNeeded = requiresMfa(roleRows);
+    const entitlementSkus = await activeEntitlementSkus(store, resolved.user.id);
+    let unreadNotifications = 0;
+    if (store.countUnreadNotifications) {
+      try {
+        unreadNotifications = await store.countUnreadNotifications(resolved.user.id);
+      } catch (_err) {
+        unreadNotifications = 0;
+      }
+    }
     return json(res, 200, {
       ok: true,
       signed_in: true,
@@ -103,7 +129,9 @@ module.exports = async function handler(req, res) {
       admin_sub_roles: grants.admin_sub_roles,
       mfa_required: mfaNeeded,
       mfa_verified: !!(resolved.session && resolved.session.mfa_verified_at),
-      member: serializeMember(resolved.user, resolved.profile),
+      // Count only — never notification bodies (keeps private copy out of clients/SW).
+      unread_notifications: unreadNotifications,
+      member: serializeMember(resolved.user, resolved.profile, entitlementSkus),
       onboarding: {
         status: status.status,
         needs_onboarding: status.needs_onboarding
@@ -178,12 +206,14 @@ module.exports = async function handler(req, res) {
   }
 
   const profile = await store.updateProfile(resolved.user.id, patch);
+  const entitlementSkus = await activeEntitlementSkus(store, resolved.user.id);
   return json(res, 200, {
     ok: true,
-    member: serializeMember(resolved.user, profile)
+    member: serializeMember(resolved.user, profile, entitlementSkus)
   });
 };
 
 module.exports.AGE_GROUPS = AGE_GROUPS;
 module.exports.GENDERS = GENDERS;
 module.exports.serializeMember = serializeMember;
+module.exports.memberTypeFromEntitlements = memberTypeFromEntitlements;

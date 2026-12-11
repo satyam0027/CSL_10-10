@@ -15,12 +15,18 @@
     );
   }
 
+  function isSignedIn(me) {
+    if (!me || !me.ok) return false;
+    var data = me.data || me;
+    return !!(data && data.signed_in);
+  }
+
   async function revalidate() {
     if (!isPrivatePath(root.location.pathname)) return;
     if (!root.CSLAuthApi || !root.CSLAuthApi.getMe) return;
     try {
       var me = await root.CSLAuthApi.getMe();
-      if (!me.ok || !me.data || !me.data.signed_in) {
+      if (!isSignedIn(me)) {
         if (root.CSLAuthApi.clearMemberClientState) {
           root.CSLAuthApi.clearMemberClientState();
         }

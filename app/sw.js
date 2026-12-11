@@ -1,8 +1,9 @@
-const CACHE_VERSION = "csl-app-shell-v7";
+const CACHE_VERSION = "csl-app-shell-v14";
 const CACHE = CACHE_VERSION;
 const OFFLINE_HELP = "/app/offline.html";
 
-// Precache only the member shell, logo/icons, fonts and offline help. Never private data.
+// Precache only the public member shell chrome, logo/icons, fonts and offline help.
+// Never cache API responses, notification bodies, account data, or assessment answers.
 const SHELL = [
   "/app/",
   "/app/index.html",
@@ -14,6 +15,7 @@ const SHELL = [
   "/app/manifest.webmanifest",
   "/js/auth-return.js",
   "/js/auth-api.js",
+  "/js/member-activity.js",
   "/js/auth-forms.js",
   "/js/onboarding-suggestions.js",
   "/js/onboarding.js",
@@ -58,6 +60,9 @@ function isDeniedPath(pathname) {
   if (pathname.indexOf("/app/admin") === 0) return true;
   if (pathname.indexOf("/app/onboarding") === 0) return true;
   if (pathname.indexOf("/app/experts") === 0) return true;
+  if (pathname.indexOf("/app/progress") === 0) return true;
+  if (pathname.indexOf("/app/membership") === 0) return true;
+  if (/\/notifications?(?:\/|$)/i.test(pathname)) return true;
   return false;
 }
 

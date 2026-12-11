@@ -1,0 +1,822 @@
+"use strict";
+
+/**
+ * Member activity + practice progress.
+ * One surface for events, position saves, save/remove, history and My Progress.
+ * No health score. No public leaderboard. Completion from real playback percent.
+ */
+
+const EVENT_TYPES = [
+  "dashboard_view",
+  "practice_start",
+  "practice_resume",
+  "practice_complete",
+  "content_saved",
+  "lesson_start",
+  "lesson_complete",
+  "assessment_complete",
+  "consultation_booked",
+  "course_enrolled",
+  "member_activation",
+  "membership_renewal"
+];
+
+const DEFAULT_COMPLETION_PERCENT = 90;
+const POSITION_INTERVAL_EVENT = null; // position ticks update content_progress only
+
+function isEventType(value) {
+  return EVENT_TYPES.indexOf(String(value || "")) !== -1;
+}
+
+function clampInt(value, min, max) {
+  const n = Math.floor(Number(value));
+  if (!Number.isFinite(n)) return min;
+  return Math.max(min, Math.min(max, n));
+}
+
+function isoDateUtc(d) {
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()))
+    .toISOString()
+    .slice(0, 10);
+}
+
+function rangeStartIso(range, nowMs) {
+  const now = nowMs == null ? Date.now() : nowMs;
+  if (range === "7d") return new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
+  if (range === "30d") return new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
+  return null; // all time
+}
+
+async function safe(fn, fallback) {
+  try {
+    return await fn();
+  } catch (_err) {
+    return fallback;
+  }
+}
+
+function createActivityService(deps) {
+  const store = deps.store;
+
+  async function getCompletionPercent() {
+    if (!store.getModuleStatus) return DEFAULT_COMPLETION_PERCENT;
+    const row = await safe(function () {
+      return store.getModuleStatus("practice_completion");
+    }, null);
+    const raw =
+      row && row.metadata && row.metadata.completion_percent != null
+        ? Number(row.metadata.completion_percent)
+        : DEFAULT_COMPLETION_PERCENT;
+    if (!Number.isFinite(raw)) return DEFAULT_COMPLETION_PERCENT;
+    return clampInt(raw, 1, 100);
+  }
+
+  function buildDedupeKey(eventType, body) {
+    const provided = String((body && body.dedupe_key) || "").trim();
+    if (provided) return provided.slice(0, 220);
+    const subject = String((body && (body.subject_key || body.item_key)) || "none").slice(0, 80);
+    const day = isoDateUtc(new Date());
+    // Day-scoped fallbacks so a refresh without a client key cannot double-count.
+    if (eventType === "dashboard_view") return "dashboard_view:" + day;
+    if (eventType === "member_activation") return "member_activation:" + subject;
+    if (eventType === "membership_renewal") {
+      return "membership_renewal:" + subject + ":" + day;
+    }
+    if (eventType === "content_saved") return "content_saved:" + subject + ":" + day;
+    return eventType + ":" + subject + ":" + day;
+  }
+
+  async function resolveSubject(body) {
+    const kind = String((body && body.subject_kind) || "").trim();
+    const key = String((body && (body.subject_key || body.item_key)) || "").trim();
+    let id = body && body.subject_id ? String(body.subject_id) : null;
+    let durationSeconds =
+      body && body.duration_seconds != null ? clampInt(body.duration_seconds, 0, 86400) : null;
+
+    if (kind === "practice" && key && store.getPracticeBySlug) {
+      const practice = await safe(function () {
+        return store.getPracticeBySlug(key);
+      }, null);
+      if (practice) {
+        id = practice.id;
+        if (durationSeconds == null && practice.duration_seconds != null) {
+          durationSeconds = clampInt(practice.duration_seconds, 0, 86400);
+        }
+      }
+    }
+    if (
+      (kind === "learning_item" || kind === "lesson") &&
+      key &&
+      store.getLearningItemBySlug
+    ) {
+      const item = await safe(function () {
+        return store.getLearningItemBySlug(key);
+      }, null);
+      if (item) id = item.id;
+    }
+    return { kind: kind || null, key: key || null, id: id, durationSeconds: durationSeconds };
+  }
+
+  async function upsertProgress(userId, patch) {
+    if (!store.upsertContentProgress) {
+      return null;
+    }
+    return store.upsertContentProgress(userId, patch);
+  }
+
+  async function applyPlaybackProgress(userId, subject, opts) {
+    const contentKind =
+      subject.kind === "learning_item" || subject.kind === "lesson"
+        ? "learning_item"
+        : "practice";
+    const contentKey = subject.key;
+    if (!contentKey) return { progress: null, completedNow: false };
+
+    const existing = store.getContentProgress
+      ? await safe(function () {
+          return store.getContentProgress(userId, contentKind, contentKey);
+        }, null)
+      : null;
+
+    const completionPercent = await getCompletionPercent();
+    const positionSeconds = clampInt(
+      opts.position_seconds != null
+        ? opts.position_seconds
+        : existing && existing.position_seconds,
+      0,
+      86400
+    );
+    const delta = clampInt(opts.playback_delta_seconds || 0, 0, 3600);
+    const prevPlayback = existing ? clampInt(existing.playback_seconds || 0, 0, 10 * 86400) : 0;
+    const playbackSeconds = Math.min(10 * 86400, prevPlayback + delta);
+
+    const duration = subject.durationSeconds || 0;
+    let progressPct = existing ? Number(existing.progress_pct) || 0 : 0;
+    if (duration > 0) {
+      progressPct = Math.min(100, Math.round((playbackSeconds / duration) * 10000) / 100);
+    } else if (opts.progress_pct != null) {
+      progressPct = Math.min(100, Math.max(0, Number(opts.progress_pct) || 0));
+    }
+
+    const alreadyCompleted = !!(existing && existing.completed);
+    const meetsThreshold =
+      duration > 0
+        ? (playbackSeconds / duration) * 100 >= completionPercent
+        : progressPct >= completionPercent;
+    const completed = alreadyCompleted || meetsThreshold || !!opts.force_complete;
+    const completedNow = completed && !alreadyCompleted;
+
+    const progress = await upsertProgress(userId, {
+      content_kind: contentKind,
+      content_key: contentKey,
+      content_id: subject.id,
+      position_seconds: positionSeconds,
+      playback_seconds: playbackSeconds,
+      progress_pct: progressPct,
+      completed: completed,
+      completed_on: completed
+        ? (existing && existing.completed_on) || new Date().toISOString()
+        : null,
+      completed_at: completed
+        ? (existing && existing.completed_at) || new Date().toISOString()
+        : null,
+      last_position: String(positionSeconds),
+      metadata: Object.assign({}, (existing && existing.metadata) || {}, {
+        duration_seconds: duration || null,
+        completion_percent: completionPercent,
+        last_playback_delta: delta
+      })
+    });
+
+    return { progress: progress, completedNow: completedNow, completionPercent: completionPercent };
+  }
+
+  async function recordEvent(userId, body) {
+    const eventType = String((body && body.event_type) || "").trim();
+    if (!isEventType(eventType)) {
+      return {
+        ok: false,
+        status: 422,
+        body: {
+          ok: false,
+          error: "validation",
+          fields: ["event_type"],
+          allowed: EVENT_TYPES.slice()
+        }
+      };
+    }
+
+    const subject = await resolveSubject(body);
+    const dedupeKey = buildDedupeKey(eventType, body);
+    const metadata = Object.assign(
+      {},
+      body && body.metadata && typeof body.metadata === "object" ? body.metadata : {},
+      {
+        playback_delta_seconds:
+          body && body.playback_delta_seconds != null
+            ? clampInt(body.playback_delta_seconds, 0, 3600)
+            : 0,
+        position_seconds:
+          body && body.position_seconds != null
+            ? clampInt(body.position_seconds, 0, 86400)
+            : null
+      }
+    );
+
+    const insert = await store.insertActivityEvent({
+      user_id: userId,
+      event_type: eventType,
+      subject_kind: subject.kind,
+      subject_id: subject.id,
+      subject_key: subject.key,
+      dedupe_key: dedupeKey,
+      metadata: metadata,
+      occurred_at: body && body.occurred_at ? body.occurred_at : new Date().toISOString()
+    });
+
+    let progressResult = null;
+    if (
+      subject.key &&
+      (eventType.indexOf("practice_") === 0 ||
+        eventType.indexOf("lesson_") === 0 ||
+        eventType === "assessment_complete")
+    ) {
+      progressResult = await applyPlaybackProgress(userId, subject, {
+        position_seconds: body.position_seconds,
+        playback_delta_seconds: body.playback_delta_seconds,
+        force_complete:
+          eventType === "practice_complete" ||
+          eventType === "lesson_complete" ||
+          eventType === "assessment_complete"
+      });
+    }
+
+    // Auto-complete event if playback crossed threshold during start/resume + delta.
+    let completeDuplicate = null;
+    if (
+      progressResult &&
+      progressResult.completedNow &&
+      eventType !== "practice_complete" &&
+      eventType !== "lesson_complete" &&
+      subject.kind === "practice"
+    ) {
+      completeDuplicate = await store.insertActivityEvent({
+        user_id: userId,
+        event_type: "practice_complete",
+        subject_kind: subject.kind,
+        subject_id: subject.id,
+        subject_key: subject.key,
+        dedupe_key: "practice_complete:" + subject.key + ":" + isoDateUtc(new Date()),
+        metadata: { via: eventType, completion_percent: progressResult.completionPercent }
+      });
+    }
+
+    if (eventType === "content_saved" && subject.key) {
+      await saveItem(userId, {
+        item_kind: subject.kind === "learning_item" ? "learning_item" : "practice",
+        item_key: subject.key,
+        item_id: subject.id
+      });
+    }
+
+    if (
+      (eventType === "practice_start" ||
+        eventType === "practice_resume" ||
+        eventType === "lesson_start") &&
+      subject.key &&
+      subject.id
+    ) {
+      await touchRecentlyViewed(userId, {
+        item_kind: subject.kind === "learning_item" || subject.kind === "lesson"
+          ? "learning_item"
+          : "practice",
+        item_key: subject.key,
+        item_id: subject.id
+      });
+    }
+
+    return {
+      ok: true,
+      status: 200,
+      body: {
+        ok: true,
+        duplicate: !!(insert && insert.duplicate),
+        event: insert && insert.row ? insert.row : null,
+        progress: progressResult ? progressResult.progress : null,
+        completed_now: !!(progressResult && progressResult.completedNow),
+        auto_complete_duplicate: !!(completeDuplicate && completeDuplicate.duplicate),
+        completion_percent: progressResult
+          ? progressResult.completionPercent
+          : await getCompletionPercent()
+      }
+    };
+  }
+
+  async function savePosition(userId, body) {
+    const subject = await resolveSubject(
+      Object.assign({}, body, {
+        subject_kind: body.subject_kind || body.content_kind || "practice",
+        subject_key: body.subject_key || body.content_key || body.item_key
+      })
+    );
+    if (!subject.key) {
+      return {
+        ok: false,
+        status: 422,
+        body: { ok: false, error: "validation", fields: ["subject_key"] }
+      };
+    }
+    const delta = clampInt(body.playback_delta_seconds || 0, 0, 3600);
+    const result = await applyPlaybackProgress(userId, subject, {
+      position_seconds: body.position_seconds,
+      playback_delta_seconds: delta
+    });
+
+    // Interval / pause / exit deltas land as deduped practice_resume ticks so
+    // ranged practice minutes use real playback (refresh-safe via bucket key).
+    let tick = null;
+    if (delta > 0 && subject.kind === "practice") {
+      const session = String(body.session_id || body.dedupe_key || "session").slice(0, 64);
+      const bucket = Math.floor(Date.now() / 15000);
+      tick = await store.insertActivityEvent({
+        user_id: userId,
+        event_type: "practice_resume",
+        subject_kind: "practice",
+        subject_id: subject.id,
+        subject_key: subject.key,
+        dedupe_key: "playback:" + subject.key + ":" + session + ":" + bucket,
+        metadata: {
+          via: String(body.reason || "position"),
+          playback_delta_seconds: delta,
+          position_seconds: clampInt(body.position_seconds || 0, 0, 86400)
+        }
+      });
+    }
+
+    let completeEvent = null;
+    if (result.completedNow && subject.kind === "practice") {
+      completeEvent = await store.insertActivityEvent({
+        user_id: userId,
+        event_type: "practice_complete",
+        subject_kind: "practice",
+        subject_id: subject.id,
+        subject_key: subject.key,
+        dedupe_key: "practice_complete:" + subject.key + ":" + isoDateUtc(new Date()),
+        metadata: {
+          via: "position",
+          completion_percent: result.completionPercent
+        }
+      });
+    }
+
+    return {
+      ok: true,
+      status: 200,
+      body: {
+        ok: true,
+        progress: result.progress,
+        completed_now: !!result.completedNow,
+        tick_duplicate: !!(tick && tick.duplicate),
+        complete_event_duplicate: !!(completeEvent && completeEvent.duplicate),
+        completion_percent: result.completionPercent
+      }
+    };
+  }
+
+  async function saveItem(userId, body) {
+    const kind =
+      String(body.item_kind || body.subject_kind || "practice") === "learning_item"
+        ? "learning_item"
+        : "practice";
+    let itemId = body.item_id || body.subject_id || null;
+    let itemKey = String(body.item_key || body.subject_key || "").trim();
+    if (!itemId && itemKey) {
+      if (kind === "practice" && store.getPracticeBySlug) {
+        const p = await safe(function () {
+          return store.getPracticeBySlug(itemKey);
+        }, null);
+        if (p) itemId = p.id;
+      }
+      if (kind === "learning_item" && store.getLearningItemBySlug) {
+        const l = await safe(function () {
+          return store.getLearningItemBySlug(itemKey);
+        }, null);
+        if (l) itemId = l.id;
+      }
+    }
+    if (!itemId) {
+      return {
+        ok: false,
+        status: 422,
+        body: { ok: false, error: "validation", fields: ["item_id", "item_key"] }
+      };
+    }
+    const row = await store.upsertSavedItem({
+      user_id: userId,
+      item_kind: kind,
+      item_id: itemId,
+      item_key: itemKey || null
+    });
+    return { ok: true, status: 200, body: { ok: true, saved: row } };
+  }
+
+  async function removeSaved(userId, body) {
+    const kind =
+      String(body.item_kind || body.subject_kind || "practice") === "learning_item"
+        ? "learning_item"
+        : "practice";
+    let itemId = body.item_id || body.subject_id || null;
+    const itemKey = String(body.item_key || body.subject_key || "").trim();
+    if (!itemId && itemKey && kind === "practice" && store.getPracticeBySlug) {
+      const p = await safe(function () {
+        return store.getPracticeBySlug(itemKey);
+      }, null);
+      if (p) itemId = p.id;
+    }
+    if (!itemId) {
+      return {
+        ok: false,
+        status: 422,
+        body: { ok: false, error: "validation", fields: ["item_id"] }
+      };
+    }
+    await store.deleteSavedItem(userId, kind, itemId);
+    return { ok: true, status: 200, body: { ok: true, removed: true } };
+  }
+
+  async function touchRecentlyViewed(userId, body) {
+    const kind =
+      String(body.item_kind || body.subject_kind || "practice") === "learning_item"
+        ? "learning_item"
+        : "practice";
+    let itemId = body.item_id || body.subject_id || null;
+    let itemKey = String(body.item_key || body.subject_key || "").trim();
+    if (!itemId && itemKey) {
+      if (kind === "practice" && store.getPracticeBySlug) {
+        const p = await safe(function () {
+          return store.getPracticeBySlug(itemKey);
+        }, null);
+        if (p) itemId = p.id;
+      }
+      if (kind === "learning_item" && store.getLearningItemBySlug) {
+        const l = await safe(function () {
+          return store.getLearningItemBySlug(itemKey);
+        }, null);
+        if (l) itemId = l.id;
+      }
+    }
+    if (!itemId) {
+      return {
+        ok: false,
+        status: 422,
+        body: { ok: false, error: "validation", fields: ["item_id", "item_key"] }
+      };
+    }
+    const row = await store.upsertRecentlyViewed({
+      user_id: userId,
+      item_kind: kind,
+      item_id: itemId,
+      item_key: itemKey || null,
+      viewed_at: new Date().toISOString()
+    });
+    return { ok: true, status: 200, body: { ok: true, viewed: row } };
+  }
+
+  async function restartPractice(userId, body) {
+    const subject = await resolveSubject(
+      Object.assign({}, body, {
+        subject_kind: "practice",
+        subject_key: body.subject_key || body.content_key || body.item_key
+      })
+    );
+    if (!subject.key) {
+      return {
+        ok: false,
+        status: 422,
+        body: { ok: false, error: "validation", fields: ["subject_key"] }
+      };
+    }
+    const existing = store.getContentProgress
+      ? await safe(function () {
+          return store.getContentProgress(userId, "practice", subject.key);
+        }, null)
+      : null;
+    const progress = await upsertProgress(userId, {
+      content_kind: "practice",
+      content_key: subject.key,
+      content_id: subject.id,
+      position_seconds: 0,
+      playback_seconds: existing ? clampInt(existing.playback_seconds || 0, 0, 10 * 86400) : 0,
+      progress_pct: existing
+        ? Math.min(
+            100,
+            subject.durationSeconds
+              ? Math.round(
+                  ((existing.playback_seconds || 0) / subject.durationSeconds) * 10000
+                ) / 100
+              : Number(existing.progress_pct) || 0
+          )
+        : 0,
+      completed: !!(existing && existing.completed),
+      completed_on: existing ? existing.completed_on : null,
+      completed_at: existing ? existing.completed_at : null,
+      last_position: "0",
+      metadata: Object.assign({}, (existing && existing.metadata) || {}, {
+        restarted_at: new Date().toISOString()
+      })
+    });
+    return {
+      ok: true,
+      status: 200,
+      body: {
+        ok: true,
+        progress: progress,
+        note: "Position reset for Restart. Accumulated playback minutes are kept."
+      }
+    };
+  }
+
+  async function enrichItems(rows, kindField, keyField, idField) {
+    const out = [];
+    for (let i = 0; i < (rows || []).length; i += 1) {
+      const row = rows[i];
+      const kind = row[kindField];
+      let title = row[keyField] || row[idField];
+      let href = kind === "learning_item" ? "/app/learn/" : "/app/practices/";
+      let duration = null;
+      if (kind === "practice" && store.getPracticeById) {
+        const p = await safe(function () {
+          return store.getPracticeById(row[idField]);
+        }, null);
+        if (p) {
+          title = p.title;
+          href = "/guided-practices/" + encodeURIComponent(p.slug) + "/";
+          duration = p.duration_seconds;
+        }
+      } else if (kind === "learning_item" && store.getLearningItemById) {
+        const l = await safe(function () {
+          return store.getLearningItemById(row[idField]);
+        }, null);
+        if (l) title = l.title;
+      }
+      out.push({
+        item_kind: kind,
+        item_id: row[idField],
+        item_key: row[keyField] || null,
+        title: title,
+        href: href,
+        duration_seconds: duration,
+        saved_at: row.saved_at || null,
+        viewed_at: row.viewed_at || null
+      });
+    }
+    return out;
+  }
+
+  async function getPracticeState(userId, subjectKey) {
+    const progress = store.getContentProgress
+      ? await safe(function () {
+          return store.getContentProgress(userId, "practice", subjectKey);
+        }, null)
+      : null;
+    const practice = store.getPracticeBySlug
+      ? await safe(function () {
+          return store.getPracticeBySlug(subjectKey);
+        }, null)
+      : null;
+    let saved = false;
+    if (practice && store.listSavedItemsForUser) {
+      const savedRows = await safe(function () {
+        return store.listSavedItemsForUser(userId, { limit: 50 });
+      }, []);
+      saved = (savedRows || []).some(function (r) {
+        return r.item_kind === "practice" && r.item_id === practice.id;
+      });
+    }
+    const completionPercent = await getCompletionPercent();
+    return {
+      ok: true,
+      completion_percent: completionPercent,
+      practice: practice
+        ? {
+            id: practice.id,
+            slug: practice.slug,
+            title: practice.title,
+            duration_seconds: practice.duration_seconds
+          }
+        : null,
+      progress: progress
+        ? {
+            position_seconds: progress.position_seconds || 0,
+            playback_seconds: progress.playback_seconds || 0,
+            progress_pct: Number(progress.progress_pct) || 0,
+            completed: !!progress.completed,
+            completed_on: progress.completed_on || progress.completed_at || null,
+            can_resume: !!(progress.position_seconds > 0 && !progress.completed)
+          }
+        : null,
+      saved: saved
+    };
+  }
+
+  function emptyRangeStats() {
+    return {
+      active_days: 0,
+      practice_minutes: 0,
+      completed_practices: 0,
+      learning_modules: 0,
+      check_ins: 0
+    };
+  }
+
+  async function buildRangeStats(userId, range, nowMs) {
+    const since = rangeStartIso(range, nowMs);
+    const events = await safe(function () {
+      return store.listMemberActivitySince
+        ? store.listMemberActivitySince(
+            userId,
+            since || "1970-01-01T00:00:00.000Z",
+            { limit: 2000 }
+          )
+        : [];
+    }, []);
+
+    const daySet = {};
+    let playbackSeconds = 0;
+    const completedPractices = {};
+    const learningModules = {};
+    let checkIns = 0;
+
+    (events || []).forEach(function (ev) {
+      const when = ev.occurred_at || ev.created_at;
+      if (!when) return;
+      if (since && String(when) < String(since)) return;
+      daySet[String(when).slice(0, 10)] = true;
+      const meta = ev.metadata || {};
+      const delta = clampInt(meta.playback_delta_seconds || 0, 0, 3600);
+      if (
+        ev.event_type === "practice_start" ||
+        ev.event_type === "practice_resume" ||
+        ev.event_type === "practice_complete"
+      ) {
+        playbackSeconds += delta;
+      }
+      if (ev.event_type === "practice_complete" && ev.subject_key) {
+        completedPractices[ev.subject_key] = true;
+      }
+      if (
+        (ev.event_type === "lesson_complete" || ev.event_type === "lesson_start") &&
+        ev.subject_key
+      ) {
+        learningModules[ev.subject_key] = true;
+      }
+      if (ev.event_type === "assessment_complete") checkIns += 1;
+    });
+
+    // Lifetime progress rows only fill "all" minutes / counts when event deltas are sparse.
+    // Ranged windows use real playback deltas from events in that window only.
+    const progressRows = await safe(function () {
+      return store.listContentProgressForUser
+        ? store.listContentProgressForUser(userId, { limit: 200 })
+        : [];
+    }, []);
+    let progressPlaybackAll = 0;
+    let progressCompletedInRange = 0;
+    let progressLearningInRange = 0;
+    (progressRows || []).forEach(function (row) {
+      if (row.content_kind === "practice") {
+        progressPlaybackAll += clampInt(row.playback_seconds || 0, 0, 10 * 86400);
+        const doneAt = row.completed_on || row.completed_at;
+        if (row.completed && doneAt && (!since || String(doneAt) >= String(since))) {
+          progressCompletedInRange += 1;
+        }
+      }
+      if (
+        (row.content_kind === "learning_item" ||
+          row.content_kind === "module" ||
+          row.content_kind === "article") &&
+        row.completed
+      ) {
+        const doneAt = row.completed_on || row.completed_at || row.updated_at;
+        if (doneAt && (!since || String(doneAt) >= String(since))) {
+          progressLearningInRange += 1;
+        }
+      }
+    });
+
+    const secondsForMinutes =
+      range === "all" ? Math.max(playbackSeconds, progressPlaybackAll) : playbackSeconds;
+
+    return {
+      active_days: Object.keys(daySet).length,
+      practice_minutes: Math.round(secondsForMinutes / 60),
+      completed_practices: Math.max(
+        Object.keys(completedPractices).length,
+        progressCompletedInRange
+      ),
+      learning_modules: Math.max(
+        Object.keys(learningModules).length,
+        progressLearningInRange
+      ),
+      check_ins: checkIns
+    };
+  }
+
+  async function getProgressSummary(userId, nowMs) {
+    const completionPercent = await getCompletionPercent();
+    const ranges = {
+      "7d": await buildRangeStats(userId, "7d", nowMs),
+      "30d": await buildRangeStats(userId, "30d", nowMs),
+      all: await buildRangeStats(userId, "all", nowMs)
+    };
+    return {
+      ok: true,
+      completion_percent: completionPercent,
+      ranges: ranges,
+      note: "Private to you. No health score and no public leaderboard.",
+      metrics: [
+        "active_days",
+        "practice_minutes",
+        "completed_practices",
+        "learning_modules",
+        "check_ins"
+      ]
+    };
+  }
+
+  async function getHistory(userId, limit) {
+    const events = await safe(function () {
+      return store.listMemberActivitySince
+        ? store.listMemberActivitySince(userId, "1970-01-01T00:00:00.000Z", {
+            limit: limit || 40
+          })
+        : [];
+    }, []);
+    const practiceEvents = (events || []).filter(function (ev) {
+      return (
+        ev.event_type === "practice_start" ||
+        ev.event_type === "practice_resume" ||
+        ev.event_type === "practice_complete"
+      );
+    });
+    return {
+      ok: true,
+      history: practiceEvents.map(function (ev) {
+        return {
+          event_type: ev.event_type,
+          subject_kind: ev.subject_kind,
+          subject_key: ev.subject_key,
+          occurred_at: ev.occurred_at,
+          playback_delta_seconds: (ev.metadata && ev.metadata.playback_delta_seconds) || 0
+        };
+      })
+    };
+  }
+
+  async function getSaved(userId) {
+    const rows = await safe(function () {
+      return store.listSavedItemsForUser ? store.listSavedItemsForUser(userId, { limit: 40 }) : [];
+    }, []);
+    return {
+      ok: true,
+      saved: await enrichItems(rows, "item_kind", "item_key", "item_id")
+    };
+  }
+
+  async function getRecent(userId) {
+    const rows = await safe(function () {
+      return store.listRecentlyViewedForUser
+        ? store.listRecentlyViewedForUser(userId, { limit: 20 })
+        : [];
+    }, []);
+    return {
+      ok: true,
+      recent: await enrichItems(rows, "item_kind", "item_key", "item_id")
+    };
+  }
+
+  return {
+    EVENT_TYPES: EVENT_TYPES,
+    DEFAULT_COMPLETION_PERCENT: DEFAULT_COMPLETION_PERCENT,
+    getCompletionPercent: getCompletionPercent,
+    recordEvent: recordEvent,
+    savePosition: savePosition,
+    saveItem: saveItem,
+    removeSaved: removeSaved,
+    touchRecentlyViewed: touchRecentlyViewed,
+    restartPractice: restartPractice,
+    getPracticeState: getPracticeState,
+    getProgressSummary: getProgressSummary,
+    getHistory: getHistory,
+    getSaved: getSaved,
+    getRecent: getRecent,
+    emptyRangeStats: emptyRangeStats,
+    POSITION_INTERVAL_EVENT: POSITION_INTERVAL_EVENT
+  };
+}
+
+module.exports = {
+  createActivityService,
+  EVENT_TYPES,
+  DEFAULT_COMPLETION_PERCENT
+};

@@ -153,18 +153,25 @@ function hasRole(grants, role) {
   return normalizeGrants(grants).roles.indexOf(canonicalizeRole(role)) !== -1;
 }
 
-/** Resolve display membership tier for UI (not visitor). */
-function membershipTier(grants, entitlements) {
-  const { roles } = normalizeGrants(grants);
-  if (roles.indexOf("daily_member") !== -1) return "daily_member";
+/**
+ * Resolve display membership tier for UI (not visitor).
+ * Daily Member comes from membership / entitlement records (and skus), not from a role value.
+ * TEST stores role "member" for all personas; staff/daily_member roles arrive in later parts.
+ */
+function membershipTier(_grants, entitlements) {
   const ents = (entitlements || []).map(String);
-  if (
-    ents.indexOf("daily_member") !== -1 ||
-    ents.indexOf("membership:daily") !== -1 ||
-    ents.indexOf("membership:daily_member") !== -1 ||
-    ents.indexOf("daily-member") !== -1
-  ) {
-    return "daily_member";
+  for (let i = 0; i < ents.length; i += 1) {
+    const e = ents[i].toLowerCase();
+    if (
+      e === "daily_member" ||
+      e === "membership:daily" ||
+      e === "membership:daily_member" ||
+      e === "daily-member" ||
+      e.indexOf("daily-member") !== -1 ||
+      (e.indexOf("daily") !== -1 && e.indexOf("member") !== -1)
+    ) {
+      return "daily_member";
+    }
   }
   return "free_member";
 }

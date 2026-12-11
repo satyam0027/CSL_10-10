@@ -45,6 +45,15 @@ module.exports = async function handler(req, res) {
   const mfaEnrolled =
     mfaNeeded && store.getMfaSecret ? !!(await store.getMfaSecret(resolved.user.id)) : false;
 
+  let unreadNotifications = 0;
+  if (store.countUnreadNotifications) {
+    try {
+      unreadNotifications = await store.countUnreadNotifications(resolved.user.id);
+    } catch (_err) {
+      unreadNotifications = 0;
+    }
+  }
+
   return json(res, 200, {
     ok: true,
     signed_in: true,
@@ -55,6 +64,8 @@ module.exports = async function handler(req, res) {
     mfa_required: mfaNeeded,
     mfa_enrolled: mfaEnrolled,
     mfa_verified: !!(resolved.session && resolved.session.mfa_verified_at),
+    // Count only — never notification bodies (not for SW cache / analytics).
+    unread_notifications: unreadNotifications,
     member: {
       display_id: resolved.user.display_id,
       display_name: (resolved.profile && resolved.profile.display_name) || null,

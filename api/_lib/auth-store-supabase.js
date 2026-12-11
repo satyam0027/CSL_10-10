@@ -549,6 +549,658 @@ function createSupabaseAuthStore(client) {
       return data || [];
     },
 
+    async countUnreadNotifications(userId) {
+      const { count, error } = await client
+        .from("notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .eq("status", "unread");
+      if (error) return 0;
+      return count || 0;
+    },
+
+    async listNotificationsForUser(userId, opts) {
+      const limit = (opts && opts.limit) || 30;
+      const { data, error } = await client
+        .from("notifications")
+        .select("id,channel,title,body,status,related_kind,related_id,created_at,read_at,metadata")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async createNotification(row) {
+      const { data, error } = await client
+        .from("notifications")
+        .insert({
+          user_id: row.user_id,
+          channel: row.channel || "in_app",
+          title: row.title,
+          body: row.body || "",
+          status: row.status || "unread",
+          related_kind: row.related_kind || null,
+          related_id: row.related_id || null,
+          metadata: row.metadata || {}
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async markNotificationRead(userId, notificationId) {
+      const { data, error } = await client
+        .from("notifications")
+        .update({
+          status: "read",
+          read_at: new Date().toISOString()
+        })
+        .eq("user_id", userId)
+        .eq("id", notificationId)
+        .select("*")
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async markAllNotificationsRead(userId) {
+      const { data, error } = await client
+        .from("notifications")
+        .update({
+          status: "read",
+          read_at: new Date().toISOString()
+        })
+        .eq("user_id", userId)
+        .eq("status", "unread")
+        .select("id");
+      if (error) throw error;
+      return (data && data.length) || 0;
+    },
+
+    async getFeaturedForDate(scheduleDate) {
+      const { data, error } = await client
+        .from("featured_schedule")
+        .select("*")
+        .eq("schedule_date", scheduleDate)
+        .eq("is_published", true)
+        .order("sort_order", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async getPracticeById(practiceId) {
+      const { data, error } = await client
+        .from("practices")
+        .select("*")
+        .eq("id", practiceId)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async getPracticeBySlug(slug) {
+      const { data, error } = await client
+        .from("practices")
+        .select("*")
+        .eq("slug", slug)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async listPublishedPractices(limit) {
+      const { data, error } = await client
+        .from("practices")
+        .select("*")
+        .eq("is_published", true)
+        .order("sort_order", { ascending: true })
+        .limit(limit || 8);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async getLearningItemById(itemId) {
+      const { data, error } = await client
+        .from("learning_items")
+        .select("*")
+        .eq("id", itemId)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async getLearningItemBySlug(slug) {
+      const { data, error } = await client
+        .from("learning_items")
+        .select("*")
+        .eq("slug", slug)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async listRecommendationTargets(opts) {
+      const interests = (opts && opts.interests) || [];
+      const limit = (opts && opts.limit) || 4;
+      const rows = await this.listRecommendationMapActive({
+        limit: Math.max(limit * 3, 12)
+      });
+      const interestSet = {};
+      for (let i = 0; i < interests.length; i += 1) {
+        interestSet[String(interests[i]).toLowerCase()] = true;
+      }
+      const matched = [];
+      const fallback = [];
+      for (let i = 0; i < rows.length; i += 1) {
+        const row = rows[i];
+        const src = String(row.source_value || "").toLowerCase();
+        if (row.source_kind === "interest" && interestSet[src]) matched.push(row);
+        else fallback.push(row);
+      }
+      return matched.concat(fallback).slice(0, limit);
+    },
+
+    async listRecommendationMapActive(opts) {
+      const limit = (opts && opts.limit) || 80;
+      const { data, error } = await client
+        .from("recommendation_map")
+        .select("*")
+        .eq("is_active", true)
+        .order("weight", { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async listNewestPublishedPractices(limit) {
+      const { data, error } = await client
+        .from("practices")
+        .select("*")
+        .eq("is_published", true)
+        .order("created_at", { ascending: false })
+        .limit(limit || 4);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async listNewestPublishedLearningItems(limit) {
+      const { data, error } = await client
+        .from("learning_items")
+        .select("*")
+        .eq("is_published", true)
+        .order("created_at", { ascending: false })
+        .limit(limit || 4);
+      if (error) throw error;
+      return data || [];
+    },
+
+    /**
+     * Insights tags only — never assessment answers.
+     * Caller must gate on assessment_processing consent.
+     */
+    async getLatestAssessmentInsightsForSuggestions(userId) {
+      const { data, error } = await client
+        .from("assessment_records")
+        .select("id,assessment_key,status,insights,completed_at,updated_at")
+        .eq("user_id", userId)
+        .eq("status", "completed")
+        .order("completed_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return null;
+      return {
+        id: data.id,
+        assessment_key: data.assessment_key,
+        status: data.status,
+        insights: data.insights || {},
+        completed_at: data.completed_at || null
+      };
+    },
+
+    async listContentProgressForUser(userId, opts) {
+      const limit = (opts && opts.limit) || 5;
+      let query = client
+        .from("content_progress")
+        .select("*")
+        .eq("user_id", userId)
+        .order("updated_at", { ascending: false })
+        .limit(limit);
+      if (opts && opts.incompleteOnly) {
+        query = query.eq("completed", false);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      return data || [];
+    },
+
+    async listSavedItemsForUser(userId, opts) {
+      const limit = (opts && opts.limit) || 5;
+      const { data, error } = await client
+        .from("saved_items")
+        .select("*")
+        .eq("user_id", userId)
+        .order("saved_at", { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async listMemberActivitySince(userId, sinceIso, opts) {
+      const limit = (opts && opts.limit) || 12;
+      const { data, error } = await client
+        .from("member_activity_events")
+        .select("event_type,subject_kind,subject_key,subject_id,occurred_at,metadata,dedupe_key")
+        .eq("user_id", userId)
+        .gte("occurred_at", sinceIso)
+        .order("occurred_at", { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async insertActivityEvent(row) {
+      const { data, error } = await client
+        .from("member_activity_events")
+        .insert({
+          user_id: row.user_id,
+          event_type: row.event_type,
+          subject_kind: row.subject_kind || null,
+          subject_id: row.subject_id || null,
+          subject_key: row.subject_key || null,
+          dedupe_key: row.dedupe_key,
+          metadata: row.metadata || {},
+          occurred_at: row.occurred_at || new Date().toISOString()
+        })
+        .select("*")
+        .maybeSingle();
+      if (error) {
+        if (error.code === "23505") {
+          return { duplicate: true, row: null };
+        }
+        throw error;
+      }
+      return { duplicate: false, row: data || null };
+    },
+
+    async getContentProgress(userId, contentKind, contentKey) {
+      const { data, error } = await client
+        .from("content_progress")
+        .select("*")
+        .eq("user_id", userId)
+        .eq("content_kind", contentKind)
+        .eq("content_key", contentKey)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async upsertContentProgress(userId, patch) {
+      const row = {
+        user_id: userId,
+        content_kind: patch.content_kind,
+        content_key: patch.content_key,
+        content_id: patch.content_id || null,
+        position_seconds: patch.position_seconds != null ? patch.position_seconds : 0,
+        playback_seconds: patch.playback_seconds != null ? patch.playback_seconds : 0,
+        progress_pct: patch.progress_pct != null ? patch.progress_pct : 0,
+        completed: !!patch.completed,
+        completed_on: patch.completed_on || null,
+        completed_at: patch.completed_at || null,
+        last_position: patch.last_position != null ? String(patch.last_position) : null,
+        metadata: patch.metadata || {},
+        updated_at: new Date().toISOString()
+      };
+      const { data, error } = await client
+        .from("content_progress")
+        .upsert(row, { onConflict: "user_id,content_kind,content_key" })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async upsertSavedItem(row) {
+      const { data, error } = await client
+        .from("saved_items")
+        .upsert(
+          {
+            user_id: row.user_id,
+            item_kind: row.item_kind,
+            item_id: row.item_id,
+            item_key: row.item_key || null,
+            metadata: row.metadata || {},
+            saved_at: row.saved_at || new Date().toISOString()
+          },
+          { onConflict: "user_id,item_kind,item_id" }
+        )
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async deleteSavedItem(userId, itemKind, itemId) {
+      const { error } = await client
+        .from("saved_items")
+        .delete()
+        .eq("user_id", userId)
+        .eq("item_kind", itemKind)
+        .eq("item_id", itemId);
+      if (error) throw error;
+      return true;
+    },
+
+    async upsertRecentlyViewed(row) {
+      const { data, error } = await client
+        .from("recently_viewed")
+        .upsert(
+          {
+            user_id: row.user_id,
+            item_kind: row.item_kind,
+            item_id: row.item_id,
+            item_key: row.item_key || null,
+            metadata: row.metadata || {},
+            viewed_at: row.viewed_at || new Date().toISOString()
+          },
+          { onConflict: "user_id,item_kind,item_id" }
+        )
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async listRecentlyViewedForUser(userId, opts) {
+      const limit = (opts && opts.limit) || 20;
+      const { data, error } = await client
+        .from("recently_viewed")
+        .select("*")
+        .eq("user_id", userId)
+        .order("viewed_at", { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async getModuleStatus(moduleKey) {
+      const { data, error } = await client
+        .from("module_status")
+        .select("*")
+        .eq("module_key", moduleKey)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async listModuleStatuses() {
+      const { data, error } = await client.from("module_status").select("*").order("module_key");
+      if (error) throw error;
+      return data || [];
+    },
+
+    async upsertModuleStatus(row) {
+      const payload = {
+        module_key: row.module_key,
+        status: row.status,
+        label: row.label || null,
+        metadata: row.metadata || {},
+        updated_at: new Date().toISOString()
+      };
+      const { data, error } = await client
+        .from("module_status")
+        .upsert(payload, { onConflict: "module_key" })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async listFeaturedSchedule(opts) {
+      const from = (opts && opts.from_date) || null;
+      const limit = (opts && opts.limit) || 30;
+      let query = client
+        .from("featured_schedule")
+        .select("*")
+        .order("schedule_date", { ascending: true })
+        .limit(limit);
+      if (from) query = query.gte("schedule_date", from);
+      const { data, error } = await query;
+      if (error) throw error;
+      return data || [];
+    },
+
+    async upsertFeaturedSchedule(row) {
+      const existing = await client
+        .from("featured_schedule")
+        .select("*")
+        .eq("schedule_date", row.schedule_date)
+        .eq("practice_id", row.practice_id)
+        .maybeSingle();
+      if (existing.error) throw existing.error;
+      if (existing.data) {
+        const { data, error } = await client
+          .from("featured_schedule")
+          .update({
+            learning_item_id: row.learning_item_id || null,
+            headline: row.headline || null,
+            sort_order: row.sort_order || 0,
+            is_published: row.is_published !== false,
+            metadata: Object.assign({}, existing.data.metadata || {}, row.metadata || {}),
+            updated_at: new Date().toISOString()
+          })
+          .eq("id", existing.data.id)
+          .select("*")
+          .single();
+        if (error) throw error;
+        return data;
+      }
+      const { data, error } = await client
+        .from("featured_schedule")
+        .insert({
+          schedule_date: row.schedule_date,
+          practice_id: row.practice_id,
+          learning_item_id: row.learning_item_id || null,
+          headline: row.headline || null,
+          sort_order: row.sort_order || 0,
+          is_published: row.is_published !== false,
+          metadata: row.metadata || {}
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async listAnnouncements(opts) {
+      const limit = (opts && opts.limit) || 20;
+      const { data, error } = await client
+        .from("announcements")
+        .select("*")
+        .order("updated_at", { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async listActiveAnnouncements(opts) {
+      const now = (opts && opts.nowIso) || new Date().toISOString();
+      const audience = (opts && opts.audience) || null;
+      let query = client
+        .from("announcements")
+        .select("*")
+        .eq("is_published", true)
+        .order("updated_at", { ascending: false })
+        .limit((opts && opts.limit) || 5);
+      const { data, error } = await query;
+      if (error) throw error;
+      return (data || []).filter(function (row) {
+        if (row.starts_at && String(row.starts_at) > now) return false;
+        if (row.ends_at && String(row.ends_at) < now) return false;
+        if (audience && row.audience && row.audience !== "all_members" && row.audience !== audience) {
+          return false;
+        }
+        return true;
+      });
+    },
+
+    async upsertAnnouncement(row) {
+      const payload = {
+        slug: row.slug,
+        title: row.title,
+        body: row.body || "",
+        starts_at: row.starts_at || null,
+        ends_at: row.ends_at || null,
+        is_published: row.is_published !== false,
+        audience: row.audience || "all_members",
+        metadata: row.metadata || {},
+        updated_at: new Date().toISOString()
+      };
+      const { data, error } = await client
+        .from("announcements")
+        .upsert(payload, { onConflict: "slug" })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async listDashboardSections() {
+      const { data, error } = await client
+        .from("dashboard_sections")
+        .select("*")
+        .order("sort_order", { ascending: true });
+      if (error) throw error;
+      return data || [];
+    },
+
+    async upsertDashboardSection(row) {
+      const payload = {
+        section_key: row.section_key,
+        title: row.title || row.section_key,
+        sort_order: row.sort_order || 0,
+        is_enabled: row.is_enabled !== false,
+        metadata: row.metadata || {},
+        updated_at: new Date().toISOString()
+      };
+      const { data, error } = await client
+        .from("dashboard_sections")
+        .upsert(payload, { onConflict: "section_key" })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async listRecommendationMapAll(opts) {
+      const limit = (opts && opts.limit) || 100;
+      const { data, error } = await client
+        .from("recommendation_map")
+        .select("*")
+        .order("weight", { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async upsertRecommendationMap(row) {
+      const payload = {
+        map_key: row.map_key,
+        source_kind: row.source_kind,
+        source_value: row.source_value,
+        target_kind: row.target_kind,
+        target_ref: row.target_ref,
+        weight: row.weight || 0,
+        is_active: row.is_active !== false,
+        metadata: row.metadata || {},
+        updated_at: new Date().toISOString()
+      };
+      const { data, error } = await client
+        .from("recommendation_map")
+        .upsert(payload, {
+          onConflict: "map_key,source_kind,source_value,target_kind,target_ref"
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async deactivateRecommendationMap(match) {
+      const { data, error } = await client
+        .from("recommendation_map")
+        .update({ is_active: false, updated_at: new Date().toISOString() })
+        .eq("map_key", match.map_key)
+        .eq("source_kind", match.source_kind)
+        .eq("source_value", match.source_value)
+        .eq("target_kind", match.target_kind)
+        .eq("target_ref", match.target_ref)
+        .select("*")
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async listProgramEnrollmentsForUser(userId, opts) {
+      const limit = (opts && opts.limit) || 5;
+      let query = client
+        .from("program_enrollments")
+        .select("*")
+        .eq("user_id", userId)
+        .order("enrolled_at", { ascending: false })
+        .limit(limit);
+      if (opts && opts.status) query = query.eq("status", opts.status);
+      const { data, error } = await query;
+      if (error) throw error;
+      return data || [];
+    },
+
+    async listUpcomingAppointmentsForMember(userId, opts) {
+      const limit = (opts && opts.limit) || 1;
+      const nowIso = (opts && opts.nowIso) || new Date().toISOString();
+      const { data, error } = await client
+        .from("expert_appointments")
+        .select("id,status,scheduled_start,scheduled_end,timezone,member_user_id,expert_user_id")
+        .eq("member_user_id", userId)
+        .in("status", ["scheduled", "requested"])
+        .gte("scheduled_start", nowIso)
+        .order("scheduled_start", { ascending: true })
+        .limit(limit);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async listCourseEnrollmentsForUser(userId, opts) {
+      const limit = (opts && opts.limit) || 5;
+      let query = client
+        .from("course_enrollments")
+        .select("*")
+        .eq("user_id", userId)
+        .order("enrolled_at", { ascending: false })
+        .limit(limit);
+      if (opts && opts.status) query = query.eq("status", opts.status);
+      const { data, error } = await query;
+      if (error) throw error;
+      return data || [];
+    },
+
+    async listPublishedProductsByKind(productKind, opts) {
+      const limit = (opts && opts.limit) || 5;
+      const { data, error } = await client
+        .from("products")
+        .select("*")
+        .eq("product_kind", productKind)
+        .eq("is_published", true)
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return data || [];
+    },
+
     async getProductById(productId) {
       const { data, error } = await client
         .from("products")

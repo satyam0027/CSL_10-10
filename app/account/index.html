@@ -36,9 +36,9 @@
       <button type="button" class="app-icon-btn app-sidebar-close" data-sidebar-close data-i18n-aria="shell.closeMenu" aria-label="Close menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
     </div>
     <nav class="app-side-nav" data-i18n-aria="shell.appSections" aria-label="App sections">
-      <a class="app-side-link" href="../index.html" data-i18n-aria="nav.dashboard" data-i18n-title="nav.dashboard" aria-label="Home" title="Home"><span data-i18n="tab.home">Home</span></a><a class="app-side-link" href="../practices/index.html" data-i18n-aria="nav.practices" data-i18n-title="nav.practices" aria-label="Practice" title="Practice"><span data-i18n="tab.practice">Practice</span></a><a class="app-side-link" href="../learn/index.html" data-i18n-aria="nav.learning" data-i18n-title="nav.learning" aria-label="Learn" title="Learn"><span data-i18n="tab.learn">Learn</span></a><a class="app-side-link" href="../experts/index.html" data-i18n-aria="nav.experts" data-i18n-title="nav.experts" aria-label="Experts" title="Experts"><span data-i18n="tab.experts">Experts</span></a><a class="app-side-link" href="../account/index.html" data-i18n-aria="nav.account" data-i18n-title="nav.account" aria-label="Profile" title="Profile"><span data-i18n="tab.profile">Profile</span></a>
+      <a class="app-side-link" href="../index.html" data-i18n-aria="tab.home" data-i18n-title="tab.home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span data-i18n="tab.home">Home</span></a><a class="app-side-link" href="../practices/index.html" data-i18n-aria="tab.practice" data-i18n-title="tab.practice" aria-label="Practice" title="Practice"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 9.5v5l4.5-2.5L10 9.5z" fill="currentColor"/></svg><span data-i18n="tab.practice">Practice</span></a><a class="app-side-link" href="../learn/index.html" data-i18n-aria="tab.learn" data-i18n-title="tab.learn" aria-label="Learn" title="Learn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5c2.2-1.2 4.4-1.8 8-1.8s5.8.6 8 1.8v11c-2.2-1.1-4.4-1.7-8-1.7s-5.8.6-8 1.7v-11z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 4.7v11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span data-i18n="tab.learn">Learn</span></a><a class="app-side-link" href="../experts/index.html" data-i18n-aria="tab.experts" data-i18n-title="tab.experts" aria-label="Experts" title="Experts"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 19.5c.8-3.4 3.2-5 6.5-5s5.7 1.6 6.5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-i18n="tab.experts">Experts</span></a><a class="app-side-link is-active" href="../account/index.html" data-i18n-aria="tab.profile" data-i18n-title="tab.profile" aria-label="Profile" title="Profile" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.2 17.2c1.2-1.7 2.8-2.5 4.8-2.5s3.6.8 4.8 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span data-i18n="tab.profile">Profile</span></a>
     </nav>
-    <p class="app-side-note" data-i18n="shell.sideNote">Member shell · Coming Soon</p>
+    <p class="app-side-note" data-i18n="shell.sideNote">Member shell</p>
   </aside>
   <div class="app-sidebar-backdrop" data-sidebar-backdrop hidden></div>
   <div class="app-frame">
@@ -66,12 +66,34 @@
             <option value="hi">HI</option>
           </select>
         </label>
-        <a class="app-text-link" href="../login/index.html" data-shell-sign-in data-i18n="shell.signIn">Sign in</a><button type="button" class="app-text-link" data-shell-sign-out data-i18n="shell.signOut" hidden>Sign out</button>
-        <button type="button" class="app-icon-btn" data-app-notifications data-i18n-aria="shell.notifications" aria-label="Notifications" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.2 1.5H4.8L6 16.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 19a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
-        <a class="app-profile-chip" href="../account/index.html" data-i18n-aria="shell.profile" aria-label="Profile">
-          <span class="app-avatar" aria-hidden="true">SM</span>
-          <span class="app-profile-label" data-i18n="shell.profile">Profile</span>
-        </a>
+        <div class="app-notif-menu" data-app-notif-menu>
+          <button type="button" class="app-icon-btn app-notif-btn" data-app-notifications data-i18n-aria="shell.notifications" aria-label="Notifications" aria-expanded="false" aria-haspopup="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.2 1.5H4.8L6 16.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 19a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <span class="app-notif-badge" data-notif-badge hidden aria-hidden="true">0</span>
+          </button>
+          <div class="app-notif-panel" data-notif-panel hidden role="dialog" aria-label="Notification Centre">
+            <div class="app-notif-panel-head">
+              <h2 class="app-notif-panel-title" data-i18n="notifications.title">Notifications</h2>
+              <button type="button" class="app-btn app-btn-quiet app-notif-mark-all" data-notif-mark-all data-i18n="notifications.markAll">Mark all read</button>
+            </div>
+            <p class="app-note app-notif-safe" data-i18n="notifications.safeNote">Titles stay brief. They never include Member ID, health details or codes.</p>
+            <div class="app-notif-list" data-notif-list>
+              <p class="app-note" data-notif-empty data-i18n="notifications.empty">No notifications yet.</p>
+            </div>
+          </div>
+        </div>
+        <div class="app-profile-menu" data-app-profile-menu>
+          <button type="button" class="app-profile-chip" data-profile-menu-toggle aria-expanded="false" aria-haspopup="menu" data-i18n-aria="shell.profile" aria-label="Profile">
+            <span class="app-avatar" data-profile-avatar aria-hidden="true">CS</span>
+            <span class="app-profile-label" data-profile-name data-i18n="shell.profile">Profile</span>
+          </button>
+          <div class="app-profile-dropdown" data-profile-menu-panel role="menu" hidden>
+            <a class="app-profile-item" role="menuitem" href="../account/index.html" data-i18n="shell.menuAccount">My Account</a>
+            <a class="app-profile-item" role="menuitem" href="../membership/index.html" data-i18n="shell.menuMembership">Membership</a>
+            <a class="app-profile-item" role="menuitem" href="../login/index.html" data-shell-sign-in data-i18n="shell.signIn">Sign in</a>
+            <button type="button" class="app-profile-item" role="menuitem" data-shell-sign-out data-i18n="shell.signOut" hidden>Sign out</button>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -223,7 +245,7 @@
               <fieldset class="app-prefs">
                 <legend class="visually-hidden" data-i18n="account.prefsLegend">Preferences</legend>
                 <label class="app-pref"><input type="checkbox" name="wellness_emails" data-pref-key="wellness_emails"> <span data-i18n="account.prefWellness">Wellness emails</span></label>
-                <label class="app-pref"><input type="checkbox" name="whatsapp_updates" data-pref-key="whatsapp_updates"> <span data-i18n="account.prefWhatsapp">WhatsApp updates</span></label>
+                <label class="app-pref"><input type="checkbox" name="whatsapp_updates" data-pref-key="whatsapp_updates" disabled> <span data-i18n="account.prefWhatsappSoon">WhatsApp updates (Coming Soon)</span></label>
                 <label class="app-pref"><input type="checkbox" name="daily_practice_reminders" data-pref-key="daily_practice_reminders"> <span data-i18n="account.prefDailyReminders">Daily practice reminders</span></label>
                 <label class="app-pref"><input type="checkbox" name="course_program_offers" data-pref-key="course_program_offers"> <span data-i18n="account.prefOffers">Course and program offers</span></label>
                 <label class="app-pref"><input type="checkbox" name="optional_analytics" data-pref-key="optional_analytics"> <span data-i18n="account.prefAnalytics">Optional analytics</span></label>
@@ -232,6 +254,37 @@
                 <button type="submit" class="app-btn" data-i18n="account.savePrefs">Save preferences</button>
               </div>
               <p class="app-note" data-account-prefs-status hidden></p>
+            </form>
+            <form class="app-account-form" data-account-reminders-form>
+              <h4 data-i18n="account.remindersTitle">Reminder preferences</h4>
+              <p class="app-note" data-i18n="account.remindersNote">Choose channel, time and language. Consent is required. WhatsApp is not available yet. Reminder text never includes Member ID, health details or codes.</p>
+              <label class="app-field">
+                <span data-i18n="account.reminderChannel">Channel</span>
+                <select name="channel" data-reminder-channel>
+                  <option value="none" data-i18n="account.reminderNone">None</option>
+                  <option value="email" data-i18n="account.reminderEmail">Email</option>
+                  <option value="push" data-i18n="account.reminderPush">Lock-screen / push</option>
+                </select>
+              </label>
+              <label class="app-field">
+                <span data-i18n="account.reminderTime">Time</span>
+                <input type="time" name="reminder_time" data-reminder-time>
+              </label>
+              <label class="app-field">
+                <span data-i18n="account.reminderLanguage">Language</span>
+                <select name="language" data-reminder-language>
+                  <option value="en">EN</option>
+                  <option value="hi">HI</option>
+                </select>
+              </label>
+              <label class="app-pref">
+                <input type="checkbox" name="reminder_consent" data-reminder-consent>
+                <span data-i18n="account.reminderConsent">I consent to practice reminders on the channel above</span>
+              </label>
+              <div class="app-access-actions">
+                <button type="submit" class="app-btn" data-i18n="account.saveReminders">Save reminders</button>
+              </div>
+              <p class="app-note" data-account-reminders-status hidden></p>
             </form>
             <div class="app-account-reserved" data-account-reserved>
               <h4 data-i18n="account.reservedTitle">Separate consents (reserved)</h4>
@@ -373,9 +426,9 @@
         </div>
       </div>
     </aside>
-  <script src="../../js/csl-analytics.js" defer></script>
   <script src="../../js/auth-return.js" defer></script>
   <script src="../../js/auth-api.js" defer></script>
+  <script src="../../js/member-activity.js" defer></script>
   <script src="../../js/session-guard.js" defer></script>
   <script src="../../js/account.js" defer></script>
   <script src="../js/app.js" defer></script>

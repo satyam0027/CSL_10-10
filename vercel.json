@@ -60,7 +60,7 @@
       ]
     },
     {
-      "source": "/app/(account|admin|assessment|payments|onboarding)(.*)",
+      "source": "/app/(account|admin|assessment|payments|onboarding|progress|membership)(.*)",
       "headers": [
         {
           "key": "Cache-Control",

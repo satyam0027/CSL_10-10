@@ -6,22 +6,22 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const appRoot = path.join(root, "app");
 
 const routes = [
-  { file: "index.html", page: "dashboard", title: "Dashboard", nav: "home", side: "dashboard", heading: "Begin with yourself.", blurb: "A little time for yourself, every day." },
-  { file: "practices/index.html", page: "practices", title: "Practices", nav: "practice", side: "practices", heading: "Practices", blurb: "Audio-first practices for rest, grounding and clearer attention. Free content never shows a payment screen. Audio is not downloaded on this page." },
-  { file: "learn/index.html", page: "learn", title: "Learning", nav: "learn", side: "learning", heading: "Life Learning", blurb: "Published learning stays free to read. No payment screen appears for free content." },
-  { file: "assessment/index.html", page: "checkin", title: "Life Check-in", nav: "home", side: "checkin", heading: "Life Reset Check-in", blurb: "A free self-reflection tool. Coming Soon. Not a medical diagnostic assessment." },
-  { file: "experts/index.html", page: "experts", title: "Experts", nav: "experts", side: "experts", heading: "Yoga & Ayurveda", blurb: "Free initial guidance pathways when experts are verified. Booking is never compulsory." },
-  { file: "academy/index.html", page: "academy", title: "Academy", nav: "learn", side: "academy", heading: "Academy & Courses", blurb: "Proposed courses. Paid items show details and total fee before any payment. Owned courses show Continue Learning." },
-  { file: "mentorship/index.html", page: "mentorship", title: "Mentorship", nav: "home", side: "mentorship", heading: "Personal Mentorship", blurb: "Founder-led mentorship when enrolment opens. Buying is never compulsory." },
-  { file: "programs/index.html", page: "programs", title: "Programs", nav: "home", side: "programs", heading: "Programs", blurb: "Developed programs. Owned items show Access Program. Registration is closed until published." },
-  { file: "membership/index.html", page: "membership", title: "Membership", nav: "profile", side: "membership", heading: "CureSoulLife Daily", blurb: "Free membership never becomes paid automatically. Optional paid tiers, if any, will show fees clearly first." },
-  { file: "progress/index.html", page: "progress", title: "My Progress", nav: "home", side: "progress", heading: "My Progress", blurb: "Weekly progress appears here when tracking exists. No personal metrics are stored in this shell." },
-  { file: "payments/index.html", page: "payments", title: "Payments", nav: "profile", side: "account", heading: "Payments", blurb: "Payment history only when a real payment system exists. Free content never routes here." },
-  { file: "account/index.html", page: "account", title: "My Account", nav: "profile", side: "account", heading: "My Account", blurb: "Private account overview — not a public profile. Name, member type and Member ID stay with you.", account: true },
-  { file: "login/index.html", page: "login", title: "Sign in", nav: "profile", side: "account", heading: "Welcome back.", blurb: "Continue with a one-time email code. Shared with /login/.", auth: true },
-  { file: "register/index.html", page: "register", title: "Join Free", nav: "profile", side: "account", heading: "Begin with yourself.", blurb: "Free to join. No payment required. Shared with /register/.", auth: true },
-  { file: "onboarding/index.html", page: "onboarding", title: "Welcome", nav: "home", side: "dashboard", heading: "Welcome", blurb: "Skippable setup after your first signup. Suggestions use content tags, not AI.", onboarding: true },
-  { file: "offline.html", page: "offline", title: "Offline", nav: "home", side: "dashboard", heading: "You are offline", blurb: "The member shell needs a network connection for now. No personal data was cached for offline use." }
+  { file: "index.html", page: "dashboard", title: "Dashboard", nav: "home", heading: "Begin with yourself.", blurb: "A little time for yourself, every day.", home: true },
+  { file: "practices/index.html", page: "practices", title: "Practices", nav: "practice", heading: "Practices", blurb: "Audio-first practices for rest, grounding and clearer attention. Free content never shows a payment screen. Audio is not downloaded on this page.", practices: true },
+  { file: "learn/index.html", page: "learn", title: "Learning", nav: "learn", heading: "Life Learning", blurb: "Published learning stays free to read. No payment screen appears for free content." },
+  { file: "assessment/index.html", page: "checkin", title: "Life Check-in", nav: "home", heading: "Life Reset Check-in", blurb: "A free self-reflection tool. Coming Soon. Not a medical diagnostic assessment." },
+  { file: "experts/index.html", page: "experts", title: "Experts", nav: "experts", heading: "Yoga & Ayurveda", blurb: "Free initial guidance pathways when experts are verified. Booking is never compulsory." },
+  { file: "academy/index.html", page: "academy", title: "Academy", nav: "learn", heading: "Academy & Courses", blurb: "Proposed courses. Paid items show details and total fee before any payment. Owned courses show Continue Learning." },
+  { file: "mentorship/index.html", page: "mentorship", title: "Mentorship", nav: "home", heading: "Personal Mentorship", blurb: "Founder-led mentorship when enrolment opens. Buying is never compulsory." },
+  { file: "programs/index.html", page: "programs", title: "Programs", nav: "home", heading: "Programs", blurb: "Developed programs. Owned items show Access Program. Registration is closed until published." },
+  { file: "membership/index.html", page: "membership", title: "Membership", nav: "profile", heading: "CureSoulLife Daily", blurb: "Free membership never becomes paid automatically. Optional paid tiers, if any, will show fees clearly first." },
+  { file: "progress/index.html", page: "progress", title: "My Progress", nav: "home", heading: "My Progress", blurb: "Private progress from real playback. No health score and no public leaderboard.", progress: true },
+  { file: "payments/index.html", page: "payments", title: "Payments", nav: "profile", heading: "Payments", blurb: "Payment history only when a real payment system exists. Free content never routes here." },
+  { file: "account/index.html", page: "account", title: "My Account", nav: "profile", heading: "My Account", blurb: "Private account overview — not a public profile. Name, member type and Member ID stay with you.", account: true },
+  { file: "login/index.html", page: "login", title: "Sign in", nav: "profile", heading: "Welcome back.", blurb: "Continue with a one-time email code. Shared with /login/.", auth: true },
+  { file: "register/index.html", page: "register", title: "Join Free", nav: "profile", heading: "Begin with yourself.", blurb: "Free to join. No payment required. Shared with /register/.", auth: true },
+  { file: "onboarding/index.html", page: "onboarding", title: "Welcome", nav: "home", heading: "Welcome", blurb: "Skippable setup after your first signup. Suggestions use content tags, not AI.", onboarding: true },
+  { file: "offline.html", page: "offline", title: "Offline", nav: "home", heading: "You are offline", blurb: "The member shell needs a network connection for now. No personal data was cached for offline use." }
 ];
 
 const icons = {
@@ -44,18 +44,13 @@ function pfx(depth) {
   return depth === 0 ? "./" : "../".repeat(depth);
 }
 
-const sideKeys = [
-  ["dashboard", "nav.dashboard", "Dashboard", "index.html"],
-  ["practices", "nav.practices", "Practices", "practices/index.html"],
-  ["learning", "nav.learning", "Learning", "learn/index.html"],
-  ["checkin", "nav.checkin", "Life Check-in", "assessment/index.html"],
-  ["experts", "nav.experts", "Experts", "experts/index.html"],
-  ["academy", "nav.academy", "Academy", "academy/index.html"],
-  ["mentorship", "nav.mentorship", "Mentorship", "mentorship/index.html"],
-  ["programs", "nav.programs", "Programs", "programs/index.html"],
-  ["membership", "nav.membership", "Membership", "membership/index.html"],
-  ["progress", "nav.progress", "My Progress", "progress/index.html"],
-  ["account", "nav.account", "My Account", "account/index.html"]
+/** Exactly five primary destinations — same set as the mobile tab bar. */
+const primaryNav = [
+  ["home", "tab.home", "Home", "index.html", icons.home],
+  ["practice", "tab.practice", "Practice", "practices/index.html", icons.practice],
+  ["learn", "tab.learn", "Learn", "learn/index.html", icons.learn],
+  ["experts", "tab.experts", "Experts", "experts/index.html", icons.experts],
+  ["profile", "tab.profile", "Profile", "account/index.html", icons.profile]
 ];
 
 function sideNav(depth, active) {
@@ -70,9 +65,14 @@ function sideNav(depth, active) {
       <button type="button" class="app-icon-btn app-sidebar-close" data-sidebar-close data-i18n-aria="shell.closeMenu" aria-label="Close menu">${icons.menu}</button>
     </div>
     <nav class="app-side-nav" data-i18n-aria="shell.appSections" aria-label="App sections">
-      ${sideKeys.map(([key, i18nKey, label, href]) => `<a class="app-side-link${active === key ? " is-active" : ""}" href="${base}${href}" data-i18n-aria="${i18nKey}" data-i18n-title="${i18nKey}" aria-label="${label}" title="${label}"${active === key ? ` aria-current="page"` : ""}><span data-i18n="${i18nKey}">${label}</span></a>`).join("")}
+      ${primaryNav
+        .map(
+          ([key, i18nKey, label, href, icon]) =>
+            `<a class="app-side-link${active === key ? " is-active" : ""}" href="${base}${href}" data-i18n-aria="${i18nKey}" data-i18n-title="${i18nKey}" aria-label="${label}" title="${label}"${active === key ? ` aria-current="page"` : ""}>${icon}<span data-i18n="${i18nKey}">${label}</span></a>`
+        )
+        .join("")}
     </nav>
-    <p class="app-side-note" data-i18n="shell.sideNote">Member shell · Coming Soon</p>
+    <p class="app-side-note" data-i18n="shell.sideNote">Member shell</p>
   </aside>
   <div class="app-sidebar-backdrop" data-sidebar-backdrop hidden></div>`;
 }
@@ -103,13 +103,34 @@ function topBar(depth) {
             <option value="hi">HI</option>
           </select>
         </label>
-        <a class="app-text-link" href="${base}login/index.html" data-shell-sign-in data-i18n="shell.signIn">Sign in</a>
-        <button type="button" class="app-text-link" data-shell-sign-out data-i18n="shell.signOut" hidden>Sign out</button>
-        <button type="button" class="app-icon-btn" data-app-notifications data-i18n-aria="shell.notifications" aria-label="Notifications" disabled>${icons.bell}</button>
-        <a class="app-profile-chip" href="${base}account/index.html" data-i18n-aria="shell.profile" aria-label="Profile">
-          <span class="app-avatar" aria-hidden="true">SM</span>
-          <span class="app-profile-label" data-i18n="shell.profile">Profile</span>
-        </a>
+        <div class="app-notif-menu" data-app-notif-menu>
+          <button type="button" class="app-icon-btn app-notif-btn" data-app-notifications data-i18n-aria="shell.notifications" aria-label="Notifications" aria-expanded="false" aria-haspopup="true">
+            ${icons.bell}
+            <span class="app-notif-badge" data-notif-badge hidden aria-hidden="true">0</span>
+          </button>
+          <div class="app-notif-panel" data-notif-panel hidden role="dialog" aria-label="Notification Centre">
+            <div class="app-notif-panel-head">
+              <h2 class="app-notif-panel-title" data-i18n="notifications.title">Notifications</h2>
+              <button type="button" class="app-btn app-btn-quiet app-notif-mark-all" data-notif-mark-all data-i18n="notifications.markAll">Mark all read</button>
+            </div>
+            <p class="app-note app-notif-safe" data-i18n="notifications.safeNote">Titles stay brief. They never include Member ID, health details or codes.</p>
+            <div class="app-notif-list" data-notif-list>
+              <p class="app-note" data-notif-empty data-i18n="notifications.empty">No notifications yet.</p>
+            </div>
+          </div>
+        </div>
+        <div class="app-profile-menu" data-app-profile-menu>
+          <button type="button" class="app-profile-chip" data-profile-menu-toggle aria-expanded="false" aria-haspopup="menu" data-i18n-aria="shell.profile" aria-label="Profile">
+            <span class="app-avatar" data-profile-avatar aria-hidden="true">CS</span>
+            <span class="app-profile-label" data-profile-name data-i18n="shell.profile">Profile</span>
+          </button>
+          <div class="app-profile-dropdown" data-profile-menu-panel role="menu" hidden>
+            <a class="app-profile-item" role="menuitem" href="${base}account/index.html" data-i18n="shell.menuAccount">My Account</a>
+            <a class="app-profile-item" role="menuitem" href="${base}membership/index.html" data-i18n="shell.menuMembership">Membership</a>
+            <a class="app-profile-item" role="menuitem" href="${base}login/index.html" data-shell-sign-in data-i18n="shell.signIn">Sign in</a>
+            <button type="button" class="app-profile-item" role="menuitem" data-shell-sign-out data-i18n="shell.signOut" hidden>Sign out</button>
+          </div>
+        </div>
       </div>
     </div>
   </header>`;
@@ -117,16 +138,14 @@ function topBar(depth) {
 
 function bottomNav(depth, active) {
   const base = pfx(depth);
-  const items = [
-    ["home", "tab.home", "Home", "index.html", icons.home],
-    ["practice", "tab.practice", "Practice", "practices/index.html", icons.practice],
-    ["learn", "tab.learn", "Learn", "learn/index.html", icons.learn],
-    ["experts", "tab.experts", "Experts", "experts/index.html", icons.experts],
-    ["profile", "tab.profile", "Profile", "account/index.html", icons.profile]
-  ];
   return `
   <nav class="app-tabbar" data-i18n-aria="shell.primaryNav" aria-label="Primary">
-    ${items.map(([key, i18nKey, label, href, icon]) => `<a class="app-tab${active === key ? " is-active" : ""}" href="${base}${href}"${active === key ? ` aria-current="page"` : ""}>${icon}<span data-i18n="${i18nKey}">${label}</span></a>`).join("")}
+    ${primaryNav
+      .map(
+        ([key, i18nKey, label, href, icon]) =>
+          `<a class="app-tab${active === key ? " is-active" : ""}" href="${base}${href}"${active === key ? ` aria-current="page"` : ""}>${icon}<span data-i18n="${i18nKey}">${label}</span></a>`
+      )
+      .join("")}
   </nav>`;
 }
 
@@ -302,61 +321,124 @@ function playerPreviewLayout() {
 }
 
 function dashboardBody(base) {
-  const entries = [
-    ["dashboard.entryCheckin", "Life Reset Check-in", "assessment/index.html", "dashboard.entryCheckinCopy", "Free self-reflection when the tool is connected."],
-    ["dashboard.entryLearn", "Life Learning", "learn/index.html", "dashboard.entryLearnCopy", "Free learning library entries when published."],
-    ["dashboard.entryExperts", "Yoga & Ayurveda", "experts/index.html", "dashboard.entryExpertsCopy", "Free initial guidance pathways when experts are verified."],
-    ["dashboard.entryAcademy", "Academy & Courses", "academy/index.html", "dashboard.entryAcademyCopy", "Courses with clear fees before any payment."],
-    ["dashboard.entryMentorship", "Personal Mentorship", "mentorship/index.html", "dashboard.entryMentorshipCopy", "Enquiry-based mentorship. Buying is never compulsory."],
-    ["dashboard.entryPrograms", "Programs", "programs/index.html", "dashboard.entryProgramsCopy", "Program details. Owned programs show Access Program."],
-    ["dashboard.entryMembership", "CureSoulLife Daily", "membership/index.html", "dashboard.entryMembershipCopy", "Free membership. It never becomes paid automatically."]
-  ];
   return `
-    <section class="app-today" aria-labelledby="today-title">
-      <div class="app-today-copy">
-        <p class="app-eyebrow" data-i18n="dashboard.todayEyebrow">Today's practice</p>
-        <h2 id="today-title" data-i18n="dashboard.todayTitle">Yoga Nidra</h2>
-        <p class="app-lede" data-i18n="dashboard.todayMeta">30 min · Free when published. Audio is not downloaded on this page.</p>
-        ${contentLangLine(["en"])}
-        ${accessMeta("soon")}
-      </div>
-      <div class="app-card-actions">
-        <a class="app-btn" href="${base}practices/index.html" data-i18n="dashboard.openPractices">Open Practices</a>
-        <button type="button" class="app-btn app-btn-quiet" disabled data-i18n="common.startComingSoon">Start Coming Soon</button>
-      </div>
-    </section>
-    <section class="app-dash" aria-labelledby="dash-entries-title">
-      <h2 id="dash-entries-title" data-i18n="dashboard.beginHere">Begin here</h2>
-      <div class="app-dash-grid">
-        ${entries.map(([titleKey, title, href, copyKey, copy]) => `<a class="app-dash-card" href="${base}${href}"><h3 data-i18n="${titleKey}">${title}</h3><p data-i18n="${copyKey}">${copy}</p></a>`).join("")}
-      </div>
-    </section>
-    <div class="app-desktop-only">
-      <section class="app-dash-row" aria-labelledby="continue-title">
-        <div class="app-panel">
-          <h2 id="continue-title" data-i18n="dashboard.continueLearning">Continue Learning</h2>
-          <div class="app-empty" role="status">
-            <p data-i18n="dashboard.noCourse">No course in progress yet.</p>
-            <a class="app-btn app-btn-quiet" href="${base}academy/index.html" data-i18n="dashboard.browseAcademy">Browse Academy</a>
+    <div class="app-home" data-home-dashboard data-home-base="${base}">
+      <p class="app-home-status" data-home-status role="status" data-i18n="dashboard.loading">Loading your home…</p>
+      <div class="app-home-stack" data-home-stack>
+        <section class="app-home-section app-home-welcome" data-home-section="welcome" hidden>
+          <p class="app-eyebrow" data-i18n="shell.eyebrow">Member shell · Coming Soon</p>
+          <h1 data-home-welcome-headline data-i18n="dashboard.heading">Begin with yourself.</h1>
+          <p class="app-lede" data-home-welcome-blurb data-i18n="dashboard.blurb">A little time for yourself, every day.</p>
+        </section>
+
+        <section class="app-home-section app-today" data-home-section="today_practice" aria-labelledby="today-title" hidden>
+          <div class="app-today-copy">
+            <p class="app-eyebrow" data-i18n="dashboard.todayEyebrow">Today's Practice</p>
+            <h2 id="today-title" data-home-today-title data-i18n="dashboard.todayTitle">Yoga Nidra</h2>
+            <p class="app-lede" data-home-today-meta data-i18n="dashboard.todayMeta">Free when published. Audio is not downloaded on this page.</p>
+            ${contentLangLine(["en"])}
           </div>
-        </div>
-        <div class="app-panel">
-          <h2 id="expert-title" data-i18n="dashboard.expertGuidance">Expert Guidance</h2>
-          <div class="app-empty" role="status">
-            <p data-i18n="dashboard.noExpertSessions">No expert sessions are scheduled.</p>
-            <a class="app-btn app-btn-quiet" href="${base}experts/index.html" data-i18n="dashboard.viewExperts">View Yoga &amp; Ayurveda</a>
+          <div class="app-card-actions">
+            <a class="app-btn" data-home-today-link href="${base}practices/index.html" data-i18n="dashboard.openPractices">Open Practices</a>
           </div>
-        </div>
-      </section>
-      <section class="app-panel" aria-labelledby="weekly-title">
-        <h2 id="weekly-title" data-i18n="dashboard.weeklyProgress">Weekly progress</h2>
-        <div class="app-empty" role="status">
-          <p data-i18n="dashboard.noWeekly">No weekly progress to show yet.</p>
-          <a class="app-btn app-btn-quiet" href="${base}progress/index.html" data-i18n="dashboard.openProgress">Open My Progress</a>
-        </div>
-      </section>
-    </div>
-    ${installPanel("install-title")}`;
+        </section>
+
+        <section class="app-home-section app-panel" data-home-section="continue_journey" aria-labelledby="continue-journey-title" hidden>
+          <h2 id="continue-journey-title" data-i18n="dashboard.continueJourney">Continue Your Journey</h2>
+          <ul class="app-home-list" data-home-continue-list></ul>
+        </section>
+
+        <section class="app-home-section app-panel" data-home-section="upcoming_session" aria-labelledby="upcoming-session-title" hidden>
+          <h2 id="upcoming-session-title" data-i18n="dashboard.upcomingSession">Upcoming Session</h2>
+          <p class="app-lede" data-home-session-meta></p>
+          <div class="app-card-actions">
+            <a class="app-btn" data-home-session-link href="${base}experts/index.html" data-i18n="dashboard.viewExperts">View Yoga &amp; Ayurveda</a>
+          </div>
+        </section>
+
+        <section class="app-home-section app-dash" data-home-section="explore_journey" aria-labelledby="explore-title" hidden>
+          <h2 id="explore-title" data-i18n="dashboard.exploreJourney">Explore Your Journey</h2>
+          <div class="app-dash-grid" data-home-explore-grid></div>
+        </section>
+
+        <section class="app-home-section app-panel" data-home-section="recommended" aria-labelledby="recommended-title" hidden>
+          <h2 id="recommended-title" data-i18n="dashboard.recommended">Recommended for You</h2>
+          <ul class="app-home-list" data-home-recommended-list></ul>
+          <p class="app-note" data-home-recommended-disclaimer data-i18n="dashboard.recommendedDisclaimer">Suggestions are learning ideas from your interests and activity. They are not a diagnosis, medical advice or a treatment plan.</p>
+        </section>
+
+        <section class="app-home-section app-panel" data-home-section="announcement" aria-labelledby="home-announcement-title" hidden>
+          <h2 id="home-announcement-title" data-home-announcement-title data-i18n="dashboard.announcement">Announcement</h2>
+          <p class="app-lede" data-home-announcement-body></p>
+        </section>
+
+        <section class="app-home-section app-dash" data-home-section="entry_cards" aria-labelledby="entry-cards-title" hidden>
+          <h2 id="entry-cards-title" data-i18n="dashboard.entryCards">Your journey</h2>
+          <p class="app-note" data-i18n="dashboard.entryCardsNote">Status comes from settings. If you already have access, Continue appears instead of Open. Prices are never shown here.</p>
+          <div class="app-dash-grid app-entry-grid" data-home-entry-grid></div>
+        </section>
+
+        <section class="app-home-section app-panel" data-home-section="weekly_activity" aria-labelledby="weekly-activity-title" hidden>
+          <h2 id="weekly-activity-title" data-i18n="dashboard.weeklyActivity">My Weekly Activity</h2>
+          <ul class="app-home-list app-home-list-compact" data-home-weekly-list></ul>
+          <div class="app-card-actions">
+            <a class="app-btn app-btn-quiet" href="${base}progress/index.html" data-i18n="dashboard.openProgress">Open My Progress</a>
+          </div>
+        </section>
+
+        <section class="app-home-section app-panel" data-home-section="my_learning" aria-labelledby="my-learning-title" hidden>
+          <h2 id="my-learning-title" data-i18n="dashboard.myLearning">My Learning</h2>
+          <ul class="app-home-list" data-home-learning-list></ul>
+        </section>
+
+        <section class="app-home-section app-panel" data-home-section="upcoming_programs" aria-labelledby="upcoming-programs-title" hidden>
+          <h2 id="upcoming-programs-title" data-i18n="dashboard.upcomingPrograms">Upcoming Programs</h2>
+          <ul class="app-home-list" data-home-programs-list></ul>
+          <div class="app-card-actions">
+            <a class="app-btn app-btn-quiet" href="${base}programs/index.html" data-i18n="dashboard.browsePrograms">Browse Programs</a>
+          </div>
+        </section>
+
+        <section class="app-home-section app-install" data-home-section="install_pwa" data-install-panel hidden aria-labelledby="install-title">
+          <h2 id="install-title" data-i18n="install.title">Install</h2>
+          <p data-i18n="install.copy">Installing is optional. The member shell works fully in the browser without installing.</p>
+          <p class="app-note" data-i18n="install.https">This shell works over HTTPS only. It does not store personal data on this device for install.</p>
+          <div class="app-install-iab" data-install-iab hidden>
+            <p data-i18n="install.iabCopy">You are in an in-app browser. Open this page in Safari or Chrome to install.</p>
+            <p class="app-note" data-i18n="install.iabSteps">Use the menu (⋯ or Open in Browser) in YouTube, Instagram or Facebook, then choose your system browser.</p>
+          </div>
+          <div class="app-access-actions">
+            <button type="button" class="app-btn" data-install-app data-i18n="install.btn">Install</button>
+            <button type="button" class="app-btn app-btn-quiet" data-install-show-steps data-i18n="install.showSteps">Show install steps</button>
+          </div>
+          <div class="app-install-manual" data-install-manual hidden>
+            <details class="app-install-steps" data-install-platform="ios">
+              <summary data-i18n="install.iosTitle">iPhone</summary>
+              <ol>
+                <li data-i18n="install.ios1">Open this page in Safari.</li>
+                <li data-i18n="install.ios2">Tap Share.</li>
+                <li data-i18n="install.ios3">Choose Add to Home Screen, then Add.</li>
+              </ol>
+            </details>
+            <details class="app-install-steps" data-install-platform="android">
+              <summary data-i18n="install.androidTitle">Android</summary>
+              <ol>
+                <li data-i18n="install.android1">Open this page in Chrome.</li>
+                <li data-i18n="install.android2">Open the browser menu.</li>
+                <li data-i18n="install.android3">Choose Install app or Add to Home screen.</li>
+              </ol>
+            </details>
+            <details class="app-install-steps" data-install-platform="desktop">
+              <summary data-i18n="install.desktopTitle">Desktop</summary>
+              <ol>
+                <li data-i18n="install.desktop1">Open this page in Chrome or Edge.</li>
+                <li data-i18n="install.desktop2">Use the install icon in the address bar, or the browser menu Install option.</li>
+              </ol>
+            </details>
+          </div>
+        </section>
+      </div>
+    </div>`;
 }
 
 function installPanel(titleId = "install-title") {
@@ -432,6 +514,43 @@ function pageBody(route, base) {
     case "practices/index.html":
       return `
     ${accessRulesNote()}
+    <section class="app-panel app-practice-session" data-practice-session data-practice-key="test-yoga-nidra-short" data-duration-seconds="1200" aria-labelledby="session-title">
+      <div class="app-access-meta">
+        <span class="app-pill app-pill-free" data-i18n="common.free">Free</span>
+        <span class="app-pill" data-session-pill>Ready</span>
+      </div>
+      <h2 id="session-title" data-i18n="practices.sessionTitle">Yoga Nidra Short</h2>
+      <p class="app-lede" data-i18n="practices.sessionBlurb">Session timer counts real listening time. Audio files arrive later — no autoplay and nothing is downloaded on this page.</p>
+      <p class="app-note" data-session-status role="status"></p>
+      <div class="aplay" data-session-player>
+        <div class="aplay-seek">
+          <label class="visually-hidden" for="session-seek" data-i18n="practices.seekLabel">Session position</label>
+          <input id="session-seek" class="aplay-range" type="range" min="0" max="100" value="0" data-session-seek readonly>
+          <div class="aplay-times"><span data-session-time>0:00</span><span data-session-end>20:00</span></div>
+        </div>
+        <div class="aplay-transport" role="group" data-i18n-aria="player.transport" aria-label="Session transport">
+          <button type="button" class="aplay-play" data-session-play data-i18n-aria="practices.playPause" aria-label="Play or pause">${playerIcons.play}</button>
+        </div>
+        <div class="app-card-actions">
+          <button type="button" class="app-btn" data-session-resume hidden data-i18n="practices.resume">Resume</button>
+          <button type="button" class="app-btn app-btn-quiet" data-session-restart hidden data-i18n="practices.restart">Restart</button>
+          <button type="button" class="app-btn app-btn-quiet" data-session-save data-i18n="practices.save">Save</button>
+          <button type="button" class="app-btn app-btn-quiet" data-session-remove hidden data-i18n="practices.remove">Remove</button>
+        </div>
+      </div>
+    </section>
+    <section class="app-panel" aria-labelledby="recent-practices-title">
+      <h2 id="recent-practices-title" data-i18n="practices.recentlyViewed">Recently Viewed</h2>
+      <div data-practice-recent></div>
+    </section>
+    <section class="app-panel" aria-labelledby="saved-practices-title">
+      <h2 id="saved-practices-title" data-i18n="practices.saved">Saved</h2>
+      <div data-practice-saved></div>
+    </section>
+    <section class="app-panel" aria-labelledby="history-practices-title">
+      <h2 id="history-practices-title" data-i18n="practices.history">Practice History</h2>
+      <div data-practice-history></div>
+    </section>
     ${playerPreviewLayout()}
     <section class="app-list" aria-labelledby="practice-list-title">
       <h2 id="practice-list-title" data-i18n="practices.library">Practice library</h2>
@@ -644,21 +763,36 @@ function pageBody(route, base) {
     </section>`;
     case "progress/index.html":
       return `
-    <section class="app-panel" aria-labelledby="weekly-progress-title">
-      <h2 id="weekly-progress-title" data-i18n="progress.weekly">Weekly progress</h2>
-      <div class="app-empty" role="status">
-        <p data-i18n="progress.empty">No weekly progress to show yet.</p>
-        <p class="app-note" data-i18n="progress.emptyNote">Practice minutes, check-ins and course progress will appear here when tracking exists. Nothing personal is stored in this shell.</p>
+    <div class="app-progress" data-progress-page>
+      <p class="app-note" data-progress-status role="status" data-i18n="progress.loading">Loading your progress…</p>
+      <p class="app-note" data-progress-note data-i18n="progress.privateNote">Private to you. No health score and no public leaderboard.</p>
+      <p class="app-note"><span data-i18n="progress.completionLabel">Completion threshold</span>: <strong data-completion-percent>90%</strong> <span data-i18n="progress.completionHint">of real playback</span></p>
+      <div class="app-progress-ranges" role="group" data-i18n-aria="progress.rangesLabel" aria-label="Progress range">
+        <button type="button" class="app-btn app-btn-quiet is-active" data-progress-range="7d" aria-pressed="true" data-i18n="progress.range7d">7 days</button>
+        <button type="button" class="app-btn app-btn-quiet" data-progress-range="30d" aria-pressed="false" data-i18n="progress.range30d">30 days</button>
+        <button type="button" class="app-btn app-btn-quiet" data-progress-range="all" aria-pressed="false" data-i18n="progress.rangeAll">All time</button>
       </div>
-    </section>
-    <section class="app-list" aria-labelledby="progress-areas-title">
-      <h2 id="progress-areas-title" data-i18n="progress.areas">Areas</h2>
-      <div class="app-dash-grid">
-        <article class="app-dash-card"><h3 data-i18n="progress.practices">Practices</h3><p data-i18n="progress.practicesEmpty">Empty until sessions are recorded.</p></article>
-        <article class="app-dash-card"><h3 data-i18n="progress.learning">Learning</h3><p data-i18n="progress.learningEmpty">Empty until courses are started.</p></article>
-        <article class="app-dash-card"><h3 data-i18n="progress.checkin">Check-in</h3><p data-i18n="progress.checkinEmpty">Empty until the tool is connected.</p></article>
-      </div>
-    </section>`;
+      <section class="app-dash-grid app-progress-metrics" aria-labelledby="progress-metrics-title">
+        <h2 id="progress-metrics-title" class="visually-hidden" data-i18n="progress.metrics">Progress metrics</h2>
+        <article class="app-dash-card"><h3 data-i18n="progress.activeDays">Active days</h3><p class="app-progress-metric" data-metric-active-days>0</p></article>
+        <article class="app-dash-card"><h3 data-i18n="progress.practiceMinutes">Practice minutes</h3><p class="app-progress-metric" data-metric-practice-minutes>0</p></article>
+        <article class="app-dash-card"><h3 data-i18n="progress.completedPractices">Completed practices</h3><p class="app-progress-metric" data-metric-completed-practices>0</p></article>
+        <article class="app-dash-card"><h3 data-i18n="progress.learningModules">Learning modules</h3><p class="app-progress-metric" data-metric-learning-modules>0</p></article>
+        <article class="app-dash-card"><h3 data-i18n="progress.checkIns">Check-ins</h3><p class="app-progress-metric" data-metric-check-ins>0</p></article>
+      </section>
+      <section class="app-panel" aria-labelledby="progress-history-title">
+        <h2 id="progress-history-title" data-i18n="practices.history">Practice History</h2>
+        <div data-progress-history></div>
+      </section>
+      <section class="app-panel" aria-labelledby="progress-recent-title">
+        <h2 id="progress-recent-title" data-i18n="practices.recentlyViewed">Recently Viewed</h2>
+        <div data-progress-recent></div>
+      </section>
+      <section class="app-panel" aria-labelledby="progress-saved-title">
+        <h2 id="progress-saved-title" data-i18n="practices.saved">Saved</h2>
+        <div data-progress-saved></div>
+      </section>
+    </div>`;
     case "payments/index.html":
       return `
     ${accessRulesNote()}
@@ -833,7 +967,7 @@ function pageBody(route, base) {
               <fieldset class="app-prefs">
                 <legend class="visually-hidden" data-i18n="account.prefsLegend">Preferences</legend>
                 <label class="app-pref"><input type="checkbox" name="wellness_emails" data-pref-key="wellness_emails"> <span data-i18n="account.prefWellness">Wellness emails</span></label>
-                <label class="app-pref"><input type="checkbox" name="whatsapp_updates" data-pref-key="whatsapp_updates"> <span data-i18n="account.prefWhatsapp">WhatsApp updates</span></label>
+                <label class="app-pref"><input type="checkbox" name="whatsapp_updates" data-pref-key="whatsapp_updates" disabled> <span data-i18n="account.prefWhatsappSoon">WhatsApp updates (Coming Soon)</span></label>
                 <label class="app-pref"><input type="checkbox" name="daily_practice_reminders" data-pref-key="daily_practice_reminders"> <span data-i18n="account.prefDailyReminders">Daily practice reminders</span></label>
                 <label class="app-pref"><input type="checkbox" name="course_program_offers" data-pref-key="course_program_offers"> <span data-i18n="account.prefOffers">Course and program offers</span></label>
                 <label class="app-pref"><input type="checkbox" name="optional_analytics" data-pref-key="optional_analytics"> <span data-i18n="account.prefAnalytics">Optional analytics</span></label>
@@ -842,6 +976,37 @@ function pageBody(route, base) {
                 <button type="submit" class="app-btn" data-i18n="account.savePrefs">Save preferences</button>
               </div>
               <p class="app-note" data-account-prefs-status hidden></p>
+            </form>
+            <form class="app-account-form" data-account-reminders-form>
+              <h4 data-i18n="account.remindersTitle">Reminder preferences</h4>
+              <p class="app-note" data-i18n="account.remindersNote">Choose channel, time and language. Consent is required. WhatsApp is not available yet. Reminder text never includes Member ID, health details or codes.</p>
+              <label class="app-field">
+                <span data-i18n="account.reminderChannel">Channel</span>
+                <select name="channel" data-reminder-channel>
+                  <option value="none" data-i18n="account.reminderNone">None</option>
+                  <option value="email" data-i18n="account.reminderEmail">Email</option>
+                  <option value="push" data-i18n="account.reminderPush">Lock-screen / push</option>
+                </select>
+              </label>
+              <label class="app-field">
+                <span data-i18n="account.reminderTime">Time</span>
+                <input type="time" name="reminder_time" data-reminder-time>
+              </label>
+              <label class="app-field">
+                <span data-i18n="account.reminderLanguage">Language</span>
+                <select name="language" data-reminder-language>
+                  <option value="en">EN</option>
+                  <option value="hi">HI</option>
+                </select>
+              </label>
+              <label class="app-pref">
+                <input type="checkbox" name="reminder_consent" data-reminder-consent>
+                <span data-i18n="account.reminderConsent">I consent to practice reminders on the channel above</span>
+              </label>
+              <div class="app-access-actions">
+                <button type="submit" class="app-btn" data-i18n="account.saveReminders">Save reminders</button>
+              </div>
+              <p class="app-note" data-account-reminders-status hidden></p>
             </form>
             <div class="app-account-reserved" data-account-reserved>
               <h4 data-i18n="account.reservedTitle">Separate consents (reserved)</h4>
@@ -981,11 +1146,18 @@ function shellPage(route) {
   const isOnboarding = !!route.onboarding;
   const isAccount = !!route.account;
   const isPayments = route.file === "payments/index.html";
-  const isPractices = route.file === "practices/index.html";
+  const isPractices = !!route.practices || route.file === "practices/index.html";
+  const isProgress = !!route.progress || route.file === "progress/index.html";
+  const isMembership = route.file === "membership/index.html";
+  const isAssessment = route.file === "assessment/index.html" || route.page === "checkin";
+  const isHome = !!route.home;
+  const needsSessionGuard = isAccount || isOnboarding || isPayments || isProgress || isMembership;
+  const blockThirdPartyAnalytics = isAssessment;
   const hideChrome = isOffline || isAuth || isOnboarding;
   const bodyMods = [
     isPayments ? "has-sticky-actions" : "",
     isPractices ? "has-player-slot" : "",
+    isHome ? "app-home-page" : "",
     isAuth ? "app-auth-page" : "",
     isOnboarding ? "app-onboarding-page" : ""
   ].filter(Boolean).join(" ");
@@ -1042,7 +1214,7 @@ function shellPage(route) {
     : "";
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en"${blockThirdPartyAnalytics ? ' data-csl-no-third-party-analytics="1"' : ""}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1059,14 +1231,14 @@ function shellPage(route) {
   <link rel="stylesheet" href="${base}../assets/css/tokens.css">
   <link rel="stylesheet" href="${base}css/app.css">
 ${isAuth ? `  <link rel="stylesheet" href="${base}../css/auth-forms.css">\n` : ""}${isOnboarding ? `  <link rel="stylesheet" href="${base}../css/onboarding.css">\n` : ""}${isAccount ? `  <link rel="stylesheet" href="${base}../css/account.css">\n` : ""}</head>
-<body class="app-body${bodyMods ? ` ${bodyMods}` : ""}" data-app-shell data-i18n-base="${base}i18n/"${isAuth || isOnboarding ? " data-auth-page" : ""}>
+<body class="app-body${bodyMods ? ` ${bodyMods}` : ""}" data-app-shell data-i18n-base="${base}i18n/"${isAuth || isOnboarding ? " data-auth-page" : ""}${blockThirdPartyAnalytics ? ' data-csl-no-third-party-analytics="1"' : ""}>
   ${splashMarkup(base)}
   <a class="app-skip" href="#app-main" data-i18n="shell.skip">Skip to content</a>
-  ${hideChrome ? "" : sideNav(depth, route.side)}
+  ${hideChrome ? "" : sideNav(depth, route.nav)}
   <div class="app-frame">
     ${hideChrome ? authTop : topBar(depth)}
     <main id="app-main" class="app-main" tabindex="-1">
-      ${isAuth || isOnboarding
+      ${isAuth || isOnboarding || isHome
         ? pageBody(route, base)
         : `<p class="app-eyebrow" data-i18n="shell.eyebrow">Member shell · Coming Soon</p>
       <h1 data-i18n="${route.page}.heading">${route.heading}</h1>
@@ -1080,7 +1252,8 @@ ${isAuth ? `  <link rel="stylesheet" href="${base}../css/auth-forms.css">\n` : "
   ${installSuggest()}
   <script src="${base}../js/auth-return.js" defer></script>
   <script src="${base}../js/auth-api.js" defer></script>
-${isAuth ? `  <script src="${base}../js/auth-forms.js" defer></script>\n` : ""}${isOnboarding ? `  <script src="${base}../js/onboarding-suggestions.js" defer></script>\n  <script src="${base}../js/onboarding.js" defer></script>\n` : ""}${isAccount ? `  <script src="${base}../js/account.js" defer></script>\n` : ""}  <script src="${base}js/app.js" defer></script>
+  <script src="${base}../js/member-activity.js" defer></script>
+${needsSessionGuard ? `  <script src="${base}../js/session-guard.js" defer></script>\n` : ""}${isAuth ? `  <script src="${base}../js/auth-forms.js" defer></script>\n` : ""}${isOnboarding ? `  <script src="${base}../js/onboarding-suggestions.js" defer></script>\n  <script src="${base}../js/onboarding.js" defer></script>\n` : ""}${isAccount ? `  <script src="${base}../js/account.js" defer></script>\n` : ""}${isPractices ? `  <script src="${base}../js/practice-session.js" defer></script>\n` : ""}${isProgress ? `  <script src="${base}../js/progress-page.js" defer></script>\n` : ""}  <script src="${base}js/app.js" defer></script>
 </body>
 </html>
 `;
@@ -2390,8 +2563,9 @@ for (const route of routes) {
   fs.writeFileSync(dest, shellPage(route), "utf8");
   console.log("wrote app/" + route.file);
 }
-fs.writeFileSync(path.join(appRoot, "css/app.css"), css, "utf8");
-fs.writeFileSync(path.join(appRoot, "js/app.js"), js, "utf8");
-fs.writeFileSync(path.join(appRoot, "sw.js"), sw, "utf8");
+// CSS / JS / SW are maintained as source files under app/ — do not overwrite from stale templates.
+void css;
+void js;
+void sw;
 fs.writeFileSync(path.join(appRoot, "manifest.webmanifest"), JSON.stringify(manifest, null, 2), "utf8");
-console.log("wrote app assets: css, js, sw, manifest");
+console.log("wrote app HTML pages + manifest (css/js/sw left as source files)");

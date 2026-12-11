@@ -93,13 +93,19 @@
     otp: true,
     code: true,
     token: true,
+    session: true,
+    session_token: true,
     answers: true,
     answer: true,
     health: true,
     notes: true,
     note: true,
     assessment: true,
-    consultation: true
+    consultation: true,
+    member_id: true,
+    display_id: true,
+    user_id: true,
+    userid: true
   };
 
   function safePath(pathname) {
@@ -303,7 +309,7 @@
     Object.keys(props).forEach(function (key) {
       var k = String(key).toLowerCase();
       if (FORBIDDEN_PROP_KEYS[k]) return;
-      if (/email|phone|mobile|otp|token|health|answer|note|name/.test(k)) return;
+      if (/email|phone|mobile|otp|token|session|health|answer|note|name|member[_-]?id|display[_-]?id|user[_-]?id/.test(k)) return;
       var val = props[key];
       if (val == null) return;
       if (typeof val === "string") out[key] = val.slice(0, 120);

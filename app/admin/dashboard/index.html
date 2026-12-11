@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Admin · Dashboard settings · CureSoulLife</title>
+  <meta name="description" content="Protected admin dashboard settings. Admin only.">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#041719">
+  <link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../../assets/css/tokens.css">
+  <link rel="stylesheet" href="../../css/app.css">
+  <link rel="stylesheet" href="../../../css/admin-members.css">
+</head>
+<body class="app-body admin-body" data-admin-dashboard>
+  <a class="app-skip" href="#admin-main">Skip to content</a>
+  <header class="admin-top">
+    <div class="admin-top-inner">
+      <a class="app-brand" href="../../index.html" aria-label="CureSoulLife dashboard">
+        <img src="../../../assets/app/icon-192.png" width="28" height="28" alt="">
+        <span class="app-brand-text">CureSoulLife Admin</span>
+      </a>
+      <nav class="admin-top-nav" aria-label="Admin">
+        <a href="../members/index.html">Members</a>
+        <a href="./index.html" aria-current="page">Dashboard settings</a>
+      </nav>
+      <p class="admin-top-note">Protected · Admin · MFA required</p>
+    </div>
+  </header>
+
+  <main id="admin-main" class="admin-main" tabindex="-1">
+    <p class="app-eyebrow">Admin console</p>
+    <h1>Dashboard settings</h1>
+    <p class="app-lede">Change Today’s Practice, schedule future dates, set an announcement, toggle Home sections, edit recommendation mapping, and set entry-card module status. No prices are edited here.</p>
+
+    <div class="admin-gate" data-admin-gate>
+      <p class="app-note" data-admin-gate-msg>Sign in with an admin account that has content access.</p>
+      <div class="app-access-actions">
+        <a class="app-btn" href="../../login/index.html?return=%2Fapp%2Fadmin%2Fdashboard%2F">Sign in</a>
+      </div>
+    </div>
+
+    <div class="admin-mfa" data-admin-mfa hidden>
+      <p class="app-note">TOTP multi-factor authentication is required before using this console.</p>
+      <div class="admin-mfa-actions">
+        <button type="button" class="app-btn" data-admin-mfa-enroll>Enroll authenticator</button>
+        <form class="admin-mfa-form" data-admin-mfa-verify-form>
+          <label for="admin-totp">Authenticator code</label>
+          <input id="admin-totp" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+          <button type="submit" class="app-btn">Verify</button>
+        </form>
+        <p class="app-note" data-admin-mfa-status role="status"></p>
+        <pre class="admin-otpauth" data-admin-otpauth hidden></pre>
+      </div>
+    </div>
+
+    <div data-admin-console hidden>
+      <p class="app-note" data-admin-status role="status"></p>
+
+      <section class="admin-totals" aria-labelledby="admin-featured-title">
+        <h2 id="admin-featured-title">Today’s Practice &amp; schedule</h2>
+        <p class="app-note">Set the featured practice for today or a future date. Members see the published row for that calendar day.</p>
+        <form class="admin-search-form" data-admin-featured-form>
+          <div class="admin-fields">
+            <label>Date<input name="schedule_date" type="date" required></label>
+            <label>Practice
+              <select name="practice_id" data-admin-practice-select required>
+                <option value="">Select a practice</option>
+              </select>
+            </label>
+            <label>Headline<input name="headline" type="text" maxlength="200" placeholder="Optional headline"></label>
+          </div>
+          <button type="submit" class="app-btn">Save featured day</button>
+        </form>
+        <h3>Upcoming schedule</h3>
+        <ul class="admin-plain-list" data-admin-featured-list></ul>
+      </section>
+
+      <section class="admin-search" aria-labelledby="admin-announcement-title">
+        <h2 id="admin-announcement-title">Announcement</h2>
+        <form class="admin-search-form" data-admin-announcement-form>
+          <div class="admin-fields">
+            <label>Slug<input name="slug" type="text" value="home-announcement" required></label>
+            <label>Title<input name="title" type="text" maxlength="160" required></label>
+            <label class="admin-field-wide">Body<textarea name="body" rows="4" maxlength="4000"></textarea></label>
+            <label>Published
+              <select name="is_published">
+                <option value="true">Yes</option>
+                <option value="false">No</option>
+              </select>
+            </label>
+            <label>Audience
+              <select name="audience">
+                <option value="all_members">All members</option>
+                <option value="free_member">Free member</option>
+                <option value="daily_member">Daily Member</option>
+              </select>
+            </label>
+          </div>
+          <button type="submit" class="app-btn">Save announcement</button>
+        </form>
+        <ul class="admin-plain-list" data-admin-announcement-list></ul>
+      </section>
+
+      <section class="admin-results" aria-labelledby="admin-sections-title">
+        <h2 id="admin-sections-title">Dashboard sections</h2>
+        <p class="app-note">Switch Home sections on or off. Welcome stays visible.</p>
+        <ul class="admin-plain-list" data-admin-sections-list></ul>
+      </section>
+
+      <section class="admin-marketing" aria-labelledby="admin-modules-title">
+        <h2 id="admin-modules-title">Entry card module status</h2>
+        <p class="app-note">Available, Coming soon, or Enquiry. Owned products still show Continue on Home.</p>
+        <ul class="admin-plain-list" data-admin-modules-list></ul>
+      </section>
+
+      <section class="admin-search" aria-labelledby="admin-rec-title">
+        <h2 id="admin-rec-title">Recommendation mapping</h2>
+        <form class="admin-search-form" data-admin-rec-form>
+          <div class="admin-fields">
+            <label>Map key<input name="map_key" type="text" required placeholder="today_default"></label>
+            <label>Source kind
+              <select name="source_kind">
+                <option value="segment">segment</option>
+                <option value="interest">interest</option>
+                <option value="tag">tag</option>
+                <option value="other">other</option>
+              </select>
+            </label>
+            <label>Source value<input name="source_value" type="text" required></label>
+            <label>Target kind
+              <select name="target_kind">
+                <option value="practice">practice</option>
+                <option value="learning_item">learning_item</option>
+                <option value="section">section</option>
+                <option value="other">other</option>
+              </select>
+            </label>
+            <label>Target ref<input name="target_ref" type="text" required placeholder="practice-slug"></label>
+            <label>Weight<input name="weight" type="number" value="10"></label>
+          </div>
+          <button type="submit" class="app-btn">Save mapping</button>
+        </form>
+        <ul class="admin-plain-list" data-admin-rec-list></ul>
+      </section>
+    </div>
+  </main>
+
+  <script src="../../../js/auth-api.js" defer></script>
+  <script src="../../../js/session-guard.js" defer></script>
+  <script src="../../../js/admin-dashboard.js" defer></script>
+</body>
+</html>

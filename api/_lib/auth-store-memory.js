@@ -485,6 +485,73 @@ function createMemoryAuthStore() {
         });
     },
 
+    async countUnreadNotifications(userId) {
+      const list = this._notifications || (this._notifications = []);
+      return list.filter(function (row) {
+        return row.user_id === userId && row.status === "unread";
+      }).length;
+    },
+
+    async listNotificationsForUser(userId, opts) {
+      const list = this._notifications || (this._notifications = []);
+      const limit = (opts && opts.limit) || 30;
+      return list
+        .filter(function (row) {
+          return row.user_id === userId;
+        })
+        .sort(function (a, b) {
+          return String(b.created_at || "").localeCompare(String(a.created_at || ""));
+        })
+        .slice(0, limit)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async createNotification(row) {
+      const list = this._notifications || (this._notifications = []);
+      const saved = {
+        id: id(),
+        user_id: row.user_id,
+        channel: row.channel || "in_app",
+        title: row.title,
+        body: row.body || "",
+        status: row.status || "unread",
+        related_kind: row.related_kind || null,
+        related_id: row.related_id || null,
+        metadata: row.metadata || {},
+        created_at: new Date().toISOString(),
+        read_at: null
+      };
+      list.unshift(saved);
+      return { ...saved };
+    },
+
+    async markNotificationRead(userId, notificationId) {
+      const list = this._notifications || (this._notifications = []);
+      for (let i = 0; i < list.length; i += 1) {
+        if (list[i].user_id === userId && list[i].id === notificationId) {
+          list[i].status = "read";
+          list[i].read_at = new Date().toISOString();
+          return { ...list[i] };
+        }
+      }
+      return null;
+    },
+
+    async markAllNotificationsRead(userId) {
+      const list = this._notifications || (this._notifications = []);
+      let count = 0;
+      for (let i = 0; i < list.length; i += 1) {
+        if (list[i].user_id === userId && list[i].status === "unread") {
+          list[i].status = "read";
+          list[i].read_at = new Date().toISOString();
+          count += 1;
+        }
+      }
+      return count;
+    },
+
     async getMfaSecret(userId) {
       const map = this._mfa || (this._mfa = new Map());
       const row = map.get(userId);
@@ -518,6 +585,559 @@ function createMemoryAuthStore() {
         .filter(function (row) {
           return row.user_id === userId;
         })
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async getFeaturedForDate(scheduleDate) {
+      const map = this._featured || (this._featured = new Map());
+      for (const row of map.values()) {
+        if (row.schedule_date === scheduleDate && row.is_published !== false) return { ...row };
+      }
+      return null;
+    },
+
+    async getPracticeById(practiceId) {
+      const map = this._practices || (this._practices = new Map());
+      const row = map.get(practiceId);
+      return row ? { ...row } : null;
+    },
+
+    async getPracticeBySlug(slug) {
+      const map = this._practices || (this._practices = new Map());
+      for (const row of map.values()) {
+        if (row.slug === slug) return { ...row };
+      }
+      return null;
+    },
+
+    async listPublishedPractices(limit) {
+      const map = this._practices || (this._practices = new Map());
+      return Array.from(map.values())
+        .filter(function (row) {
+          return row.is_published !== false;
+        })
+        .sort(function (a, b) {
+          return (a.sort_order || 0) - (b.sort_order || 0);
+        })
+        .slice(0, limit || 8)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async getLearningItemById(itemId) {
+      const map = this._learningItems || (this._learningItems = new Map());
+      const row = map.get(itemId);
+      return row ? { ...row } : null;
+    },
+
+    async getLearningItemBySlug(slug) {
+      const map = this._learningItems || (this._learningItems = new Map());
+      for (const row of map.values()) {
+        if (row.slug === slug) return { ...row };
+      }
+      return null;
+    },
+
+    async listRecommendationMapActive(opts) {
+      const map = this._recommendationMap || (this._recommendationMap = new Map());
+      const limit = (opts && opts.limit) || 80;
+      return Array.from(map.values())
+        .filter(function (row) {
+          return row.is_active !== false;
+        })
+        .sort(function (a, b) {
+          return (b.weight || 0) - (a.weight || 0);
+        })
+        .slice(0, limit)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async listRecommendationTargets(opts) {
+      const interests = ((opts && opts.interests) || []).map(function (v) {
+        return String(v).toLowerCase();
+      });
+      const limit = (opts && opts.limit) || 4;
+      const rows = await this.listRecommendationMapActive({
+        limit: Math.max(limit * 3, 12)
+      });
+      const matched = [];
+      const fallback = [];
+      for (let i = 0; i < rows.length; i += 1) {
+        const row = rows[i];
+        if (
+          row.source_kind === "interest" &&
+          interests.indexOf(String(row.source_value || "").toLowerCase()) !== -1
+        ) {
+          matched.push({ ...row });
+        } else fallback.push({ ...row });
+      }
+      return matched.concat(fallback).slice(0, limit);
+    },
+
+    async listNewestPublishedPractices(limit) {
+      const map = this._practices || (this._practices = new Map());
+      return Array.from(map.values())
+        .filter(function (row) {
+          return row.is_published !== false;
+        })
+        .sort(function (a, b) {
+          return String(b.created_at || "").localeCompare(String(a.created_at || ""));
+        })
+        .slice(0, limit || 4)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async listNewestPublishedLearningItems(limit) {
+      const map = this._learningItems || (this._learningItems = new Map());
+      return Array.from(map.values())
+        .filter(function (row) {
+          return row.is_published !== false;
+        })
+        .sort(function (a, b) {
+          return String(b.created_at || "").localeCompare(String(a.created_at || ""));
+        })
+        .slice(0, limit || 4)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async getLatestAssessmentInsightsForSuggestions(userId) {
+      const map = this._assessments || (this._assessments = new Map());
+      const rows = Array.from(map.values())
+        .filter(function (row) {
+          return row.user_id === userId && row.status === "completed";
+        })
+        .sort(function (a, b) {
+          return String(b.completed_at || "").localeCompare(String(a.completed_at || ""));
+        });
+      const data = rows[0];
+      if (!data) return null;
+      return {
+        id: data.id,
+        assessment_key: data.assessment_key,
+        status: data.status,
+        insights: data.insights || {},
+        completed_at: data.completed_at || null
+      };
+    },
+
+    async listContentProgressForUser(userId, opts) {
+      const map = this._contentProgress || (this._contentProgress = new Map());
+      const limit = (opts && opts.limit) || 5;
+      return Array.from(map.values())
+        .filter(function (row) {
+          if (row.user_id !== userId) return false;
+          if (opts && opts.incompleteOnly && row.completed) return false;
+          return true;
+        })
+        .sort(function (a, b) {
+          return String(b.updated_at || "").localeCompare(String(a.updated_at || ""));
+        })
+        .slice(0, limit)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async listSavedItemsForUser(userId, opts) {
+      const map = this._savedItems || (this._savedItems = new Map());
+      const limit = (opts && opts.limit) || 5;
+      return Array.from(map.values())
+        .filter(function (row) {
+          return row.user_id === userId;
+        })
+        .slice(0, limit)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async listMemberActivitySince(userId, sinceIso, opts) {
+      const map = this._activityEvents || (this._activityEvents = new Map());
+      const limit = (opts && opts.limit) || 12;
+      return Array.from(map.values())
+        .filter(function (row) {
+          return row.user_id === userId && String(row.occurred_at || "") >= String(sinceIso);
+        })
+        .sort(function (a, b) {
+          return String(b.occurred_at || "").localeCompare(String(a.occurred_at || ""));
+        })
+        .slice(0, limit)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async insertActivityEvent(row) {
+      const map = this._activityEvents || (this._activityEvents = new Map());
+      for (const existing of map.values()) {
+        if (existing.user_id === row.user_id && existing.dedupe_key === row.dedupe_key) {
+          return { duplicate: true, row: null };
+        }
+      }
+      const saved = {
+        id: id(),
+        user_id: row.user_id,
+        event_type: row.event_type,
+        subject_kind: row.subject_kind || null,
+        subject_id: row.subject_id || null,
+        subject_key: row.subject_key || null,
+        dedupe_key: row.dedupe_key,
+        metadata: row.metadata || {},
+        occurred_at: row.occurred_at || new Date().toISOString(),
+        created_at: new Date().toISOString()
+      };
+      map.set(saved.id, saved);
+      return { duplicate: false, row: { ...saved } };
+    },
+
+    async getContentProgress(userId, contentKind, contentKey) {
+      const map = this._contentProgress || (this._contentProgress = new Map());
+      const key = userId + "::" + contentKind + "::" + contentKey;
+      const row = map.get(key);
+      return row ? { ...row } : null;
+    },
+
+    async upsertContentProgress(userId, patch) {
+      const map = this._contentProgress || (this._contentProgress = new Map());
+      const key = userId + "::" + patch.content_kind + "::" + patch.content_key;
+      const prev = map.get(key) || {};
+      const saved = Object.assign({}, prev, patch, {
+        id: prev.id || id(),
+        user_id: userId,
+        updated_at: new Date().toISOString()
+      });
+      map.set(key, saved);
+      return { ...saved };
+    },
+
+    async upsertSavedItem(row) {
+      const map = this._savedItems || (this._savedItems = new Map());
+      const key = row.user_id + "::" + row.item_kind + "::" + row.item_id;
+      const saved = Object.assign({}, map.get(key) || {}, row, {
+        id: (map.get(key) && map.get(key).id) || id(),
+        saved_at: row.saved_at || new Date().toISOString()
+      });
+      map.set(key, saved);
+      return { ...saved };
+    },
+
+    async deleteSavedItem(userId, itemKind, itemId) {
+      const map = this._savedItems || (this._savedItems = new Map());
+      map.delete(userId + "::" + itemKind + "::" + itemId);
+      return true;
+    },
+
+    async upsertRecentlyViewed(row) {
+      const map = this._recentlyViewed || (this._recentlyViewed = new Map());
+      const key = row.user_id + "::" + row.item_kind + "::" + row.item_id;
+      const saved = Object.assign({}, map.get(key) || {}, row, {
+        id: (map.get(key) && map.get(key).id) || id(),
+        viewed_at: row.viewed_at || new Date().toISOString()
+      });
+      map.set(key, saved);
+      return { ...saved };
+    },
+
+    async listRecentlyViewedForUser(userId, opts) {
+      const map = this._recentlyViewed || (this._recentlyViewed = new Map());
+      const limit = (opts && opts.limit) || 20;
+      return Array.from(map.values())
+        .filter(function (row) {
+          return row.user_id === userId;
+        })
+        .sort(function (a, b) {
+          return String(b.viewed_at || "").localeCompare(String(a.viewed_at || ""));
+        })
+        .slice(0, limit)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async getModuleStatus(moduleKey) {
+      const map = this._moduleStatus || (this._moduleStatus = new Map());
+      const row = map.get(moduleKey);
+      return row ? { ...row } : null;
+    },
+
+    async listModuleStatuses() {
+      const map = this._moduleStatus || (this._moduleStatus = new Map());
+      return Array.from(map.values()).map(function (row) {
+        return { ...row };
+      });
+    },
+
+    async upsertModuleStatus(row) {
+      const map = this._moduleStatus || (this._moduleStatus = new Map());
+      const key = row.module_key;
+      const existing = map.get(key) || {};
+      const next = {
+        id: existing.id || "mod-" + key,
+        module_key: key,
+        status: row.status || existing.status || "coming_soon",
+        label: row.label != null ? row.label : existing.label || null,
+        metadata: Object.assign({}, existing.metadata || {}, row.metadata || {}),
+        updated_at: new Date().toISOString()
+      };
+      map.set(key, next);
+      return { ...next };
+    },
+
+    async listFeaturedSchedule(opts) {
+      const map = this._featured || (this._featured = new Map());
+      const from = (opts && opts.from_date) || null;
+      const limit = (opts && opts.limit) || 30;
+      return Array.from(map.values())
+        .filter(function (row) {
+          if (from && String(row.schedule_date) < String(from)) return false;
+          return true;
+        })
+        .sort(function (a, b) {
+          return String(a.schedule_date).localeCompare(String(b.schedule_date));
+        })
+        .slice(0, limit)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async upsertFeaturedSchedule(row) {
+      const map = this._featured || (this._featured = new Map());
+      let existing = null;
+      for (const value of map.values()) {
+        if (
+          value.schedule_date === row.schedule_date &&
+          String(value.practice_id || "") === String(row.practice_id || "")
+        ) {
+          existing = value;
+          break;
+        }
+      }
+      const id = (existing && existing.id) || "feat-" + row.schedule_date + "-" + (row.practice_id || "x");
+      const next = {
+        id: id,
+        schedule_date: row.schedule_date,
+        practice_id: row.practice_id || null,
+        learning_item_id: row.learning_item_id || null,
+        headline: row.headline || null,
+        sort_order: row.sort_order || 0,
+        is_published: row.is_published !== false,
+        metadata: Object.assign({}, (existing && existing.metadata) || {}, row.metadata || {}),
+        created_at: (existing && existing.created_at) || new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      };
+      map.set(id, next);
+      return { ...next };
+    },
+
+    async listAnnouncements(opts) {
+      const map = this._announcements || (this._announcements = new Map());
+      const limit = (opts && opts.limit) || 20;
+      return Array.from(map.values())
+        .sort(function (a, b) {
+          return String(b.updated_at || b.created_at || "").localeCompare(
+            String(a.updated_at || a.created_at || "")
+          );
+        })
+        .slice(0, limit)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async listActiveAnnouncements(opts) {
+      const now = (opts && opts.nowIso) || new Date().toISOString();
+      const audience = (opts && opts.audience) || null;
+      const rows = await this.listAnnouncements({ limit: 40 });
+      return rows.filter(function (row) {
+        if (!row.is_published) return false;
+        if (row.starts_at && String(row.starts_at) > now) return false;
+        if (row.ends_at && String(row.ends_at) < now) return false;
+        if (audience && row.audience && row.audience !== "all_members" && row.audience !== audience) {
+          return false;
+        }
+        return true;
+      });
+    },
+
+    async upsertAnnouncement(row) {
+      const map = this._announcements || (this._announcements = new Map());
+      let existing = null;
+      for (const value of map.values()) {
+        if (value.slug === row.slug) {
+          existing = value;
+          break;
+        }
+      }
+      const id = (existing && existing.id) || "ann-" + row.slug;
+      const next = {
+        id: id,
+        slug: row.slug,
+        title: row.title,
+        body: row.body || "",
+        starts_at: row.starts_at || null,
+        ends_at: row.ends_at || null,
+        is_published: row.is_published !== false,
+        audience: row.audience || "all_members",
+        metadata: Object.assign({}, (existing && existing.metadata) || {}, row.metadata || {}),
+        created_at: (existing && existing.created_at) || new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      };
+      map.set(id, next);
+      return { ...next };
+    },
+
+    async listDashboardSections() {
+      const map = this._dashboardSections || (this._dashboardSections = new Map());
+      return Array.from(map.values())
+        .sort(function (a, b) {
+          return (a.sort_order || 0) - (b.sort_order || 0);
+        })
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async upsertDashboardSection(row) {
+      const map = this._dashboardSections || (this._dashboardSections = new Map());
+      const existing = map.get(row.section_key) || {};
+      const next = {
+        id: existing.id || "sec-" + row.section_key,
+        section_key: row.section_key,
+        title: row.title || existing.title || row.section_key,
+        sort_order:
+          row.sort_order != null ? row.sort_order : existing.sort_order != null ? existing.sort_order : 0,
+        is_enabled: row.is_enabled !== false,
+        metadata: Object.assign({}, existing.metadata || {}, row.metadata || {}),
+        updated_at: new Date().toISOString()
+      };
+      map.set(row.section_key, next);
+      return { ...next };
+    },
+
+    async listRecommendationMapAll(opts) {
+      const map = this._recommendationMap || (this._recommendationMap = new Map());
+      const limit = (opts && opts.limit) || 100;
+      return Array.from(map.values())
+        .sort(function (a, b) {
+          return (b.weight || 0) - (a.weight || 0);
+        })
+        .slice(0, limit)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async upsertRecommendationMap(row) {
+      const map = this._recommendationMap || (this._recommendationMap = new Map());
+      const key = [row.map_key, row.source_kind, row.source_value, row.target_kind, row.target_ref].join(
+        "|"
+      );
+      const existing = map.get(key) || {};
+      const next = {
+        id: existing.id || "rec-" + key,
+        map_key: row.map_key,
+        source_kind: row.source_kind,
+        source_value: row.source_value,
+        target_kind: row.target_kind,
+        target_ref: row.target_ref,
+        weight: row.weight != null ? row.weight : existing.weight || 0,
+        is_active: row.is_active !== false,
+        metadata: Object.assign({}, existing.metadata || {}, row.metadata || {}),
+        updated_at: new Date().toISOString(),
+        created_at: existing.created_at || new Date().toISOString()
+      };
+      map.set(key, next);
+      return { ...next };
+    },
+
+    async deactivateRecommendationMap(match) {
+      const map = this._recommendationMap || (this._recommendationMap = new Map());
+      const key = [
+        match.map_key,
+        match.source_kind,
+        match.source_value,
+        match.target_kind,
+        match.target_ref
+      ].join("|");
+      const existing = map.get(key);
+      if (!existing) return null;
+      const next = Object.assign({}, existing, {
+        is_active: false,
+        updated_at: new Date().toISOString()
+      });
+      map.set(key, next);
+      return { ...next };
+    },
+
+    async listProgramEnrollmentsForUser(userId, opts) {
+      const map = this._programEnrollments || (this._programEnrollments = new Map());
+      const limit = (opts && opts.limit) || 5;
+      return Array.from(map.values())
+        .filter(function (row) {
+          if (row.user_id !== userId) return false;
+          if (opts && opts.status && row.status !== opts.status) return false;
+          return true;
+        })
+        .slice(0, limit)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async listUpcomingAppointmentsForMember(userId, opts) {
+      const map = this._appointments || (this._appointments = new Map());
+      const limit = (opts && opts.limit) || 1;
+      const nowIso = (opts && opts.nowIso) || new Date().toISOString();
+      return Array.from(map.values())
+        .filter(function (row) {
+          return (
+            row.member_user_id === userId &&
+            (row.status === "scheduled" || row.status === "requested") &&
+            String(row.scheduled_start || "") >= String(nowIso)
+          );
+        })
+        .sort(function (a, b) {
+          return String(a.scheduled_start || "").localeCompare(String(b.scheduled_start || ""));
+        })
+        .slice(0, limit)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async listCourseEnrollmentsForUser(userId, opts) {
+      const map = this._courseEnrollments || (this._courseEnrollments = new Map());
+      const limit = (opts && opts.limit) || 5;
+      return Array.from(map.values())
+        .filter(function (row) {
+          if (row.user_id !== userId) return false;
+          if (opts && opts.status && row.status !== opts.status) return false;
+          return true;
+        })
+        .slice(0, limit)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async listPublishedProductsByKind(productKind, opts) {
+      const map = this._products || (this._products = new Map());
+      const limit = (opts && opts.limit) || 5;
+      return Array.from(map.values())
+        .filter(function (row) {
+          return row.product_kind === productKind && row.is_published;
+        })
+        .slice(0, limit)
         .map(function (row) {
           return { ...row };
         });

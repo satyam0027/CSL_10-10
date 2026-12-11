@@ -161,20 +161,21 @@
     var mfaStatus = $(root, "[data-admin-mfa-status]");
 
     var me = await AuthApi.getMe();
-    if (!me || !me.ok || !me.signed_in) {
+    var data = (me && me.data) || me || {};
+    if (!me || !me.ok || !data.signed_in) {
       show(gate, true);
       show(mfaBox, false);
       show(consoleEl, false);
       return;
     }
 
-    if (me.mfa_required && !me.mfa_verified) {
+    if (data.mfa_required && !data.mfa_verified) {
       show(gate, false);
       show(mfaBox, true);
       show(consoleEl, false);
       setText(
         mfaStatus,
-        me.mfa_enrolled
+        data.mfa_enrolled
           ? "Enter a 6-digit authenticator code."
           : "Enroll an authenticator app, then confirm with a code."
       );

@@ -355,11 +355,17 @@
   // Notification preferences are UI-only until built. Never prompt for browser permission.
   // Locale fields (country, time zone, currency) are reserved.
 
-  // Topbar: show exactly one of Sign in / Sign out from the live session.
-  (function bindShellAuth() {
+  // Profile menu + session-aware Sign in / Sign out + unread badge (count only).
+  var shellChrome = (function bindShellChrome() {
     var signIn = document.querySelector("[data-shell-sign-in]");
     var signOutBtn = document.querySelector("[data-shell-sign-out]");
-    if (!signIn && !signOutBtn) return;
+    var profileMenu = document.querySelector("[data-app-profile-menu]");
+    var profileToggle = document.querySelector("[data-profile-menu-toggle]");
+    var profilePanel = document.querySelector("[data-profile-menu-panel]");
+    var profileAvatar = document.querySelector("[data-profile-avatar]");
+    var profileName = document.querySelector("[data-profile-name]");
+    var notifBadge = document.querySelector("[data-notif-badge]");
+    var notifBtn = document.querySelector("[data-app-notifications]");
 
     function setSignedIn(on) {
       if (signIn) {
@@ -372,14 +378,88 @@
       }
     }
 
-    // Default: only Sign in until /api/auth/me responds.
+    function setUnreadCount(n) {
+      var count = Math.max(0, Number(n) || 0);
+      if (!notifBadge) return;
+      if (count < 1) {
+        notifBadge.hidden = true;
+        notifBadge.textContent = "0";
+        notifBadge.setAttribute("aria-hidden", "true");
+        if (notifBtn) {
+          notifBtn.setAttribute(
+            "aria-label",
+            (t("shell.notifications") || "Notifications")
+          );
+        }
+        return;
+      }
+      notifBadge.hidden = false;
+      notifBadge.textContent = count > 99 ? "99+" : String(count);
+      notifBadge.setAttribute("aria-hidden", "false");
+      if (notifBtn) {
+        notifBtn.setAttribute(
+          "aria-label",
+          (t("shell.notifications") || "Notifications") +
+            ", " +
+            count +
+            " unread"
+        );
+      }
+    }
+
+    function initialsFromName(name) {
+      var parts = String(name || "")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      if (!parts.length) return "CS";
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
+    }
+
+    function applyMemberSummary(member, unread) {
+      var name = (member && member.display_name) || "";
+      if (profileName && name) profileName.textContent = name;
+      if (profileAvatar) profileAvatar.textContent = initialsFromName(name);
+      setUnreadCount(unread);
+    }
+
+    function closeProfileMenu() {
+      if (!profilePanel || !profileToggle) return;
+      profilePanel.hidden = true;
+      profileToggle.setAttribute("aria-expanded", "false");
+    }
+
+    function openProfileMenu() {
+      if (!profilePanel || !profileToggle) return;
+      profilePanel.hidden = false;
+      profileToggle.setAttribute("aria-expanded", "true");
+    }
+
+    if (profileToggle && profilePanel) {
+      profileToggle.addEventListener("click", function (event) {
+        event.stopPropagation();
+        if (profilePanel.hidden) openProfileMenu();
+        else closeProfileMenu();
+      });
+      document.addEventListener("click", function (event) {
+        if (!profileMenu) return;
+        if (!profileMenu.contains(event.target)) closeProfileMenu();
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") closeProfileMenu();
+      });
+    }
+
     setSignedIn(false);
+    setUnreadCount(0);
 
     if (signOutBtn) {
       signOutBtn.addEventListener("click", function () {
         var AuthApi = window.CSLAuthApi;
         var loginHref = (signIn && signIn.getAttribute("href")) || "./login/index.html";
         signOutBtn.disabled = true;
+        closeProfileMenu();
         function goLogin() {
           window.location.replace(loginHref);
         }
@@ -387,25 +467,481 @@
           goLogin();
           return;
         }
-        AuthApi.signOut()
-          .then(function (result) {
-            // Always leave the shell; cookie clear is server-side.
-            // If logout failed, still go to login so the user is not stuck.
-            void result;
-            goLogin();
-          })
-          .catch(goLogin);
+        AuthApi.signOut().then(goLogin).catch(goLogin);
       });
     }
 
+    var notifMenu = document.querySelector("[data-app-notif-menu]");
+    var notifPanel = document.querySelector("[data-notif-panel]");
+    var notifList = document.querySelector("[data-notif-list]");
+    var notifEmpty = document.querySelector("[data-notif-empty]");
+    var notifMarkAll = document.querySelector("[data-notif-mark-all]");
+
+    function closeNotifPanel() {
+      if (!notifPanel || !notifBtn) return;
+      notifPanel.hidden = true;
+      notifBtn.setAttribute("aria-expanded", "false");
+    }
+
+    function openNotifPanel() {
+      if (!notifPanel || !notifBtn) return;
+      notifPanel.hidden = false;
+      notifBtn.setAttribute("aria-expanded", "true");
+      loadNotifications();
+    }
+
+    function renderNotifications(items) {
+      if (!notifList) return;
+      notifList.querySelectorAll("[data-notif-item]").forEach(function (el) {
+        el.parentNode.removeChild(el);
+      });
+      if (!items || !items.length) {
+        if (notifEmpty) notifEmpty.hidden = false;
+        return;
+      }
+      if (notifEmpty) notifEmpty.hidden = true;
+      items.forEach(function (item) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "app-notif-item" + (item.status === "unread" ? " is-unread" : "");
+        btn.setAttribute("data-notif-item", item.id);
+        var title = document.createElement("strong");
+        title.textContent = item.title || "CureSoulLife update";
+        var body = document.createElement("span");
+        body.textContent = item.body || "";
+        var when = document.createElement("span");
+        when.className = "app-notif-when";
+        when.textContent = item.created_at ? String(item.created_at).replace("T", " ").slice(0, 16) : "";
+        btn.appendChild(title);
+        btn.appendChild(body);
+        btn.appendChild(when);
+        btn.addEventListener("click", function () {
+          var AuthApi = window.CSLAuthApi;
+          if (!AuthApi || !AuthApi.postNotifications) return;
+          AuthApi.postNotifications({ action: "mark_read", id: item.id }).then(function (res) {
+            if (res && res.ok && res.data) {
+              setUnreadCount(res.data.unread_count);
+              btn.classList.remove("is-unread");
+            }
+          });
+        });
+        notifList.appendChild(btn);
+      });
+    }
+
+    function loadNotifications() {
+      var AuthApi = window.CSLAuthApi;
+      if (!AuthApi || !AuthApi.getNotifications) return;
+      AuthApi.getNotifications("list").then(function (res) {
+        if (!res || !res.ok || !res.data) {
+          renderNotifications([]);
+          return;
+        }
+        setUnreadCount(res.data.unread_count);
+        renderNotifications(res.data.notifications || []);
+      });
+    }
+
+    if (notifBtn && notifPanel) {
+      notifBtn.addEventListener("click", function (event) {
+        event.stopPropagation();
+        if (notifPanel.hidden) openNotifPanel();
+        else closeNotifPanel();
+      });
+      document.addEventListener("click", function (event) {
+        if (!notifMenu) return;
+        if (!notifMenu.contains(event.target)) closeNotifPanel();
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") closeNotifPanel();
+      });
+    }
+    if (notifMarkAll) {
+      notifMarkAll.addEventListener("click", function () {
+        var AuthApi = window.CSLAuthApi;
+        if (!AuthApi || !AuthApi.postNotifications) return;
+        AuthApi.postNotifications({ action: "mark_all_read" }).then(function (res) {
+          if (res && res.ok) {
+            setUnreadCount(0);
+            loadNotifications();
+          }
+        });
+      });
+    }
+
+    return {
+      setSignedIn: setSignedIn,
+      setUnreadCount: setUnreadCount,
+      applyMemberSummary: applyMemberSummary,
+      closeNotifPanel: closeNotifPanel,
+      loadNotifications: loadNotifications
+    };
+  })();
+
+  // Home dashboard: one first-screen fetch; hide empty sections; reorder by persona.
+  (function bindHomeDashboard() {
+    var root = document.querySelector("[data-home-dashboard]");
+    if (!root) {
+      var AuthApiOnly = window.CSLAuthApi;
+      if (!AuthApiOnly || !AuthApiOnly.getMe) return;
+      AuthApiOnly.getMe()
+        .then(function (me) {
+          var signedIn = !!(me && me.ok && me.data && me.data.signed_in);
+          shellChrome.setSignedIn(signedIn);
+          if (!signedIn) {
+            shellChrome.setUnreadCount(0);
+            return;
+          }
+          shellChrome.applyMemberSummary(me.data.member || {}, me.data.unread_notifications);
+        })
+        .catch(function () {
+          shellChrome.setSignedIn(false);
+          shellChrome.setUnreadCount(0);
+        });
+      return;
+    }
+
+    var statusEl = root.querySelector("[data-home-status]");
+    var stack = root.querySelector("[data-home-stack]");
     var AuthApi = window.CSLAuthApi;
-    if (!AuthApi || !AuthApi.getMe) return;
-    AuthApi.getMe()
-      .then(function (me) {
-        setSignedIn(!!(me && me.ok && me.data && me.data.signed_in));
+
+    function showSection(key, on) {
+      var el = root.querySelector('[data-home-section="' + key + '"]');
+      if (!el) return null;
+      el.hidden = !on;
+      return el;
+    }
+
+    function clearList(node) {
+      if (!node) return;
+      while (node.firstChild) node.removeChild(node.firstChild);
+    }
+
+    function addListLink(list, href, title, meta, progressPct) {
+      var li = document.createElement("li");
+      var a = document.createElement(href ? "a" : "div");
+      if (href) a.href = href;
+      var strong = document.createElement("strong");
+      strong.textContent = title || "";
+      a.appendChild(strong);
+      if (meta) {
+        var span = document.createElement("span");
+        span.className = "app-home-meta";
+        span.textContent = meta;
+        a.appendChild(span);
+      }
+      if (progressPct != null && progressPct >= 0) {
+        var bar = document.createElement("span");
+        bar.className = "app-home-progress";
+        bar.setAttribute("aria-hidden", "true");
+        var fill = document.createElement("i");
+        fill.style.width = Math.max(0, Math.min(100, progressPct)) + "%";
+        bar.appendChild(fill);
+        a.appendChild(bar);
+      }
+      li.appendChild(a);
+      list.appendChild(li);
+    }
+
+    function formatSessionWhen(iso, timezone) {
+      if (!iso) return "";
+      try {
+        var d = new Date(iso);
+        return d.toLocaleString(undefined, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+          timeZone: timezone || undefined
+        });
+      } catch (e) {
+        return String(iso);
+      }
+    }
+
+    function installSupported() {
+      if (isStandalone) return false;
+      if (deferredPrompt) return true;
+      if (isIos || isAndroid || isIab) return true;
+      return false;
+    }
+
+    function applyInstallVisibility() {
+      var section = root.querySelector('[data-home-section="install_pwa"]');
+      if (!section) return;
+      var show = installSupported();
+      section.hidden = !show;
+      if (show) syncIab();
+    }
+
+    function applyHome(payload) {
+      if (!payload || !payload.ok) return;
+      shellChrome.setSignedIn(!!payload.signed_in);
+      shellChrome.applyMemberSummary(payload.member || {}, payload.unread_notifications);
+      if (statusEl) statusEl.hidden = true;
+
+      var sections = payload.sections || {};
+      var order = payload.section_order || [];
+      var i;
+
+      // Welcome
+      var welcome = sections.welcome;
+      var welcomeEl = showSection("welcome", !!welcome);
+      if (welcomeEl && welcome) {
+        var h = welcomeEl.querySelector("[data-home-welcome-headline]");
+        var b = welcomeEl.querySelector("[data-home-welcome-blurb]");
+        if (h) h.textContent = welcome.headline || "";
+        if (b) b.textContent = welcome.blurb || "";
+      }
+
+      // Today's practice
+      var today = sections.today_practice;
+      var todayEl = showSection("today_practice", !!(today && today.practice));
+      if (todayEl && today && today.practice) {
+        var title = todayEl.querySelector("[data-home-today-title]");
+        var meta = todayEl.querySelector("[data-home-today-meta]");
+        var link = todayEl.querySelector("[data-home-today-link]");
+        if (title) title.textContent = today.practice.title || "";
+        var bits = [];
+        if (today.practice.duration_label) bits.push(today.practice.duration_label);
+        bits.push(today.note || "Audio is not downloaded on this page.");
+        if (meta) meta.textContent = bits.join(" · ");
+        if (link && today.practice.href) link.setAttribute("href", today.practice.href);
+      }
+
+      // Continue
+      var cont = sections.continue_journey;
+      var contEl = showSection("continue_journey", !!(cont && cont.items && cont.items.length));
+      if (contEl && cont) {
+        var contList = contEl.querySelector("[data-home-continue-list]");
+        clearList(contList);
+        cont.items.forEach(function (item) {
+          addListLink(
+            contList,
+            item.href,
+            item.title,
+            Math.round(item.progress_pct || 0) + "%",
+            item.progress_pct
+          );
+        });
+      }
+
+      // Upcoming session
+      var session = sections.upcoming_session;
+      var sessionEl = showSection("upcoming_session", !!session);
+      if (sessionEl && session) {
+        sessionEl.classList.toggle("is-pinned", !!session.is_today);
+        var sMeta = sessionEl.querySelector("[data-home-session-meta]");
+        var sLink = sessionEl.querySelector("[data-home-session-link]");
+        if (sMeta) {
+          sMeta.textContent =
+            (session.is_today ? (t("dashboard.sessionToday") || "Today") + " · " : "") +
+            formatSessionWhen(session.scheduled_start, session.timezone);
+        }
+        if (sLink && session.href) sLink.setAttribute("href", session.href);
+      }
+
+      // Explore
+      var explore = sections.explore_journey;
+      var exploreEl = showSection("explore_journey", !!(explore && explore.links && explore.links.length));
+      if (exploreEl && explore) {
+        var grid = exploreEl.querySelector("[data-home-explore-grid]");
+        clearList(grid);
+        explore.links.forEach(function (link) {
+          var a = document.createElement("a");
+          a.className = "app-dash-card";
+          a.href = link.href;
+          var h3 = document.createElement("h3");
+          h3.textContent = link.title;
+          var p = document.createElement("p");
+          p.textContent = link.copy || "";
+          a.appendChild(h3);
+          a.appendChild(p);
+          grid.appendChild(a);
+        });
+      }
+
+      // Recommended (rule-based; never clinical wording)
+      var rec = sections.recommended;
+      var recEl = showSection("recommended", !!(rec && rec.items && rec.items.length));
+      if (recEl && rec) {
+        var recList = recEl.querySelector("[data-home-recommended-list]");
+        var recDisclaimer = recEl.querySelector("[data-home-recommended-disclaimer]");
+        clearList(recList);
+        rec.items.forEach(function (entry) {
+          var item = entry.item || {};
+          var metaBits = [];
+          if (entry.reason_label) metaBits.push(entry.reason_label);
+          if (item.duration_label) metaBits.push(item.duration_label);
+          addListLink(
+            recList,
+            item.href,
+            item.title,
+            metaBits.join(" · ")
+          );
+        });
+        if (recDisclaimer) {
+          recDisclaimer.textContent =
+            rec.disclaimer ||
+            t("dashboard.recommendedDisclaimer") ||
+            "Suggestions are learning ideas from your interests and activity. They are not a diagnosis, medical advice or a treatment plan.";
+        }
+      }
+
+      // Announcement
+      var announcement = sections.announcement;
+      var annEl = showSection("announcement", !!(announcement && announcement.title));
+      if (annEl && announcement) {
+        var annTitle = annEl.querySelector("[data-home-announcement-title]");
+        var annBody = annEl.querySelector("[data-home-announcement-body]");
+        if (annTitle) annTitle.textContent = announcement.title;
+        if (annBody) annBody.textContent = announcement.body || "";
+      }
+
+      // Entry cards (module_status driven; no prices; Continue when owned)
+      var entry = sections.entry_cards;
+      var entryEl = showSection(
+        "entry_cards",
+        !!(entry && entry.cards && entry.cards.length)
+      );
+      if (entryEl && entry) {
+        var entryGrid = entryEl.querySelector("[data-home-entry-grid]");
+        clearList(entryGrid);
+        entry.cards.forEach(function (card) {
+          var article = document.createElement("article");
+          article.className = "app-dash-card app-entry-card";
+          article.setAttribute("data-module-key", card.module_key || "");
+          article.setAttribute("data-module-status", card.status || "");
+
+          var status = document.createElement("p");
+          status.className = "app-entry-status";
+          status.textContent = card.status_label || card.status || "";
+
+          var h3 = document.createElement("h3");
+          h3.textContent = card.title || "";
+
+          var p = document.createElement("p");
+          p.textContent = card.copy || "";
+
+          var actions = document.createElement("div");
+          actions.className = "app-card-actions";
+          var cta = card.cta || {};
+          if (cta.enabled === false) {
+            var soon = document.createElement("span");
+            soon.className = "app-btn app-btn-quiet is-disabled";
+            soon.setAttribute("aria-disabled", "true");
+            soon.textContent = cta.label || "Coming soon";
+            actions.appendChild(soon);
+          } else {
+            var link = document.createElement("a");
+            link.className =
+              "app-btn" + (cta.action === "enquiry" ? " app-btn-quiet" : "");
+            link.href = cta.href || card.href || "#";
+            link.textContent = cta.label || "Open";
+            actions.appendChild(link);
+          }
+
+          article.appendChild(status);
+          article.appendChild(h3);
+          article.appendChild(p);
+          article.appendChild(actions);
+          entryGrid.appendChild(article);
+        });
+      }
+
+      // Weekly activity
+      var weekly = sections.weekly_activity;
+      var weeklyEl = showSection(
+        "weekly_activity",
+        !!(weekly && weekly.events && weekly.events.length)
+      );
+      if (weeklyEl && weekly) {
+        var weeklyList = weeklyEl.querySelector("[data-home-weekly-list]");
+        clearList(weeklyList);
+        weekly.events.forEach(function (ev) {
+          var label = ev.event_type || "activity";
+          if (ev.subject_key) label += " · " + ev.subject_key;
+          addListLink(weeklyList, null, label, ev.occurred_at ? formatSessionWhen(ev.occurred_at) : "");
+        });
+      }
+
+      // My Learning (owned courses only)
+      var learning = sections.my_learning;
+      var learningEl = showSection(
+        "my_learning",
+        !!(learning && learning.courses && learning.courses.length)
+      );
+      if (learningEl && learning) {
+        var learnList = learningEl.querySelector("[data-home-learning-list]");
+        clearList(learnList);
+        learning.courses.forEach(function (row) {
+          var product = row.product || {};
+          addListLink(learnList, product.href || "./academy/index.html", product.title || "Course");
+        });
+      }
+
+      // Upcoming programs
+      var programs = sections.upcoming_programs;
+      var programsEl = showSection(
+        "upcoming_programs",
+        !!(programs && programs.programs && programs.programs.length)
+      );
+      if (programsEl && programs) {
+        var progList = programsEl.querySelector("[data-home-programs-list]");
+        clearList(progList);
+        programs.programs.forEach(function (p) {
+          addListLink(progList, p.href, p.title);
+        });
+      }
+
+      // Install: only where supported (client gate)
+      applyInstallVisibility();
+
+      // Reorder visible sections
+      if (stack && order.length) {
+        for (i = 0; i < order.length; i += 1) {
+          var node = root.querySelector('[data-home-section="' + order[i] + '"]');
+          if (node && !node.hidden) stack.appendChild(node);
+        }
+      }
+    }
+
+    window.addEventListener("beforeinstallprompt", function () {
+      applyInstallVisibility();
+    });
+
+    if (!AuthApi || !AuthApi.getMemberHome) {
+      if (statusEl) {
+        statusEl.textContent = t("dashboard.loadError") || "Home could not load.";
+      }
+      return;
+    }
+
+    AuthApi.getMemberHome()
+      .then(function (res) {
+        if (!res || !res.ok || !res.data) {
+          if (statusEl) {
+            statusEl.hidden = false;
+            statusEl.textContent = t("dashboard.loadError") || "Home could not load.";
+          }
+          shellChrome.setSignedIn(false);
+          return;
+        }
+        applyHome(res.data);
+        if (res.data.signed_in && window.CSLMemberActivity) {
+          window.CSLMemberActivity.recordEvent("dashboard_view", {
+            subject_kind: "dashboard",
+            subject_key: "home"
+          });
+        }
       })
       .catch(function () {
-        setSignedIn(false);
+        if (statusEl) {
+          statusEl.hidden = false;
+          statusEl.textContent = t("dashboard.loadError") || "Home could not load.";
+        }
+        shellChrome.setSignedIn(false);
       });
   })();
 })();

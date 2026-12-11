@@ -215,12 +215,18 @@
   function fillPreferences(root, preferences) {
     var form = $(root, "[data-account-prefs-form]");
     if (!form || !preferences) return;
-    ["wellness_emails", "whatsapp_updates", "daily_practice_reminders", "course_program_offers", "optional_analytics"].forEach(
+    ["wellness_emails", "daily_practice_reminders", "course_program_offers", "optional_analytics"].forEach(
       function (key) {
         var input = form.querySelector('[data-pref-key="' + key + '"]');
         if (input) input.checked = !!preferences[key];
       }
     );
+    // WhatsApp delivery is not available yet — keep control disabled.
+    var wa = form.querySelector('[data-pref-key="whatsapp_updates"]');
+    if (wa) {
+      wa.checked = false;
+      wa.disabled = true;
+    }
     if (typeof globalThis !== "undefined" && globalThis.CSLAnalytics) {
       globalThis.CSLAnalytics.setOptionalAnalyticsAllowed(!!preferences.optional_analytics);
     }
@@ -238,8 +244,10 @@
     }
     var preferences = {};
     form.querySelectorAll("[data-pref-key]").forEach(function (input) {
+      if (input.disabled) return;
       preferences[input.getAttribute("data-pref-key")] = !!input.checked;
     });
+    preferences.whatsapp_updates = false;
     var result = await AuthApi.patchPreferences({ preferences: preferences, source: "account_settings" });
     if (!result.ok || !result.data || !result.data.preferences) {
       if (status) status.textContent = "Could not save preferences. Please try again.";
@@ -255,6 +263,54 @@
       status.textContent =
         "Preferences saved. Each change is stored in consent history. Withdrawal stops that communication.";
     }
+  }
+
+  function fillReminders(root, reminders) {
+    var form = $(root, "[data-account-reminders-form]");
+    if (!form || !reminders) return;
+    var channel = form.querySelector("[data-reminder-channel]");
+    var time = form.querySelector("[data-reminder-time]");
+    var language = form.querySelector("[data-reminder-language]");
+    var consent = form.querySelector("[data-reminder-consent]");
+    if (channel) channel.value = reminders.channel || "none";
+    if (time) {
+      time.value = reminders.reminder_time ? String(reminders.reminder_time).slice(0, 5) : "";
+    }
+    if (language) language.value = reminders.language || "en";
+    if (consent) consent.checked = !!reminders.reminder_consent;
+  }
+
+  async function saveReminders(root, form) {
+    var status = $(root, "[data-account-reminders-status]");
+    if (status) {
+      status.hidden = false;
+      status.textContent = "Saving reminders…";
+    }
+    if (!AuthApi || !AuthApi.patchReminderPreferences) {
+      if (status) status.textContent = "Reminders are unavailable.";
+      return;
+    }
+    var channelEl = form.querySelector("[data-reminder-channel]");
+    var timeEl = form.querySelector("[data-reminder-time]");
+    var langEl = form.querySelector("[data-reminder-language]");
+    var consentEl = form.querySelector("[data-reminder-consent]");
+    var result = await AuthApi.patchReminderPreferences({
+      reminders: {
+        channel: channelEl ? channelEl.value : "none",
+        reminder_time: timeEl ? timeEl.value : null,
+        language: langEl ? langEl.value : "en",
+        reminder_consent: !!(consentEl && consentEl.checked)
+      }
+    });
+    if (!result.ok || !result.data || !result.data.reminders) {
+      if (status) {
+        status.textContent =
+          (result.data && result.data.message) || "Could not save reminders. Please try again.";
+      }
+      return;
+    }
+    fillReminders(root, result.data.reminders);
+    if (status) status.textContent = "Reminders saved.";
   }
 
   function setPrivacyStatus(root, message) {
@@ -466,6 +522,13 @@
         savePreferences(root, prefsForm);
       });
     }
+    var remindersForm = $(root, "[data-account-reminders-form]");
+    if (remindersForm) {
+      remindersForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        saveReminders(root, remindersForm);
+      });
+    }
     root.querySelectorAll("[data-privacy-action]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         handlePrivacyAction(root, btn.getAttribute("data-privacy-action"));
@@ -531,6 +594,12 @@
       var prefs = await AuthApi.getPreferences();
       if (prefs.ok && prefs.data && prefs.data.preferences) {
         fillPreferences(root, prefs.data.preferences);
+      }
+    }
+    if (AuthApi.getNotifications) {
+      var reminders = await AuthApi.getNotifications("reminders");
+      if (reminders.ok && reminders.data && reminders.data.reminders) {
+        fillReminders(root, reminders.data.reminders);
       }
     }
   }

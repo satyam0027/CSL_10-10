@@ -129,13 +129,22 @@ describe("analytics service + signup attach", () => {
     const cleaned = sanitizeProperties({
       path: "/app/",
       email: "x",
+      member_id: "CSL-M-000001",
+      display_id: "CSL-M-000001",
+      user_id: "uuid",
+      session_token: "secret",
       completion_rate: 0.5
     });
     assert.equal(cleaned.email, undefined);
+    assert.equal(cleaned.member_id, undefined);
+    assert.equal(cleaned.display_id, undefined);
+    assert.equal(cleaned.user_id, undefined);
+    assert.equal(cleaned.session_token, undefined);
     assert.equal(cleaned.completion_rate, 0.5);
     assert.equal(sanitizeAttribution({ channel_key: "not_a_channel" }).channel_key, null);
   });
 });
+
 
 describe("page protections", () => {
   test("consultation and assessment pages omit GTM", () => {

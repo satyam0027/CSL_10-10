@@ -20,7 +20,27 @@ const { deviceKey, deviceLabel } = require("./device");
 const { requiresMfa } = require("./roles");
 const { DEFAULT_NOTICE_VERSION } = require("./consent-catalog");
 const { createAnalyticsService } = require("./analytics-service");
+const { createEmailSender } = require("./email-sender");
+const { createNotificationService } = require("./notification-service");
 const { safeLog } = require("./safe-log");
+
+async function sendWelcomeQuietly(store, env, payload) {
+  try {
+    const sendEmail = createEmailSender(env);
+    const notifications = createNotificationService({
+      store: store,
+      sendEmail: sendEmail,
+      env: env
+    });
+    await notifications.sendWelcome(payload.userId, {
+      email: payload.email,
+      display_name: payload.display_name,
+      locale: payload.locale
+    });
+  } catch (_err) {
+    safeLog("welcome_send_failed", {});
+  }
+}
 
 const INVALID_CREDENTIALS = {
   ok: false,
@@ -134,6 +154,26 @@ function createAuthModule(deps) {
       });
     }
 
+    let memberType = "free_member";
+    let membershipLabel = "Free member";
+    try {
+      const { membershipTier, ROLE_LABELS } = require("./roles");
+      const { isEntitlementActive, isProductActive } = require("./entitlements");
+      const rows = store.listEntitlementsForUser ? await store.listEntitlementsForUser(user.id) : [];
+      const skus = [];
+      for (let i = 0; i < rows.length; i += 1) {
+        const row = rows[i];
+        if (!isEntitlementActive(row, nowFn())) continue;
+        const product = store.getProductById ? await store.getProductById(row.product_id) : null;
+        if (!product || !isProductActive(product)) continue;
+        skus.push(product.sku);
+      }
+      memberType = membershipTier(roleRows, skus);
+      membershipLabel = ROLE_LABELS[memberType] || membershipLabel;
+    } catch (_err) {
+      /* keep free_member defaults */
+    }
+
     return {
       ok: true,
       status: 200,
@@ -150,8 +190,8 @@ function createAuthModule(deps) {
           display_name: (profile && profile.display_name) || null,
           locale: (profile && profile.locale) || null,
           status: user.status,
-          member_type: "free_member",
-          membership_label: "Free member"
+          member_type: memberType,
+          membership_label: membershipLabel
         }
       }
     };
@@ -301,6 +341,14 @@ function createAuthModule(deps) {
       safeLog("sign_up_member_failed", {});
       return { ok: false, status: 500, body: { ok: false, error: "sign_up_failed" } };
     }
+
+    // Transactional welcome (in-app + email). Not marketing. Safe copy only.
+    await sendWelcomeQuietly(store, env, {
+      userId: member.user.id,
+      email: email,
+      display_name: displayName,
+      locale: input.locale || null
+    });
 
     if (emailConfirmRequired) {
       safeLog("sign_up_pending_confirm", {});

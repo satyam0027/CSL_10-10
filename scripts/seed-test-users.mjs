@@ -1,5 +1,6 @@
 /**
- * Seed TEST project users via Supabase Auth (passwords only in Auth).
+ * Seed TEST project users via Supabase Auth (passwords only in Auth)
+ * plus Part 04 shared catalogue and persona-specific rows.
  * Refuses unless APP_ENV=test.
  * Synthetic data only — never production contacts or health payloads.
  *
@@ -50,51 +51,119 @@ function makePassword() {
   return "Test-" + crypto.randomBytes(9).toString("base64url");
 }
 
-const ACCOUNTS = [
-  {
-    key: "free_member",
-    email: "test.free@curesoullife.test",
-    display_name: "Asha Free",
-    roles: [],
-    paid: false
-  },
-  {
-    key: "paid_member",
-    email: "test.paid@curesoullife.test",
-    display_name: "Rohan Paid",
-    roles: [],
-    paid: true
-  },
+function daysAgoIso(days) {
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+}
+
+function dateOffsetIsoDate(daysFromToday) {
+  const d = new Date();
+  d.setUTCHours(0, 0, 0, 0);
+  d.setUTCDate(d.getUTCDate() + daysFromToday);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Ops accounts kept for Part 03 admin/expert flows. */
+const OPS_ACCOUNTS = [
   {
     key: "expert",
     email: "test.expert@curesoullife.test",
     display_name: "Meera Expert",
     roles: [{ role: "expert" }],
-    paid: false
+    persona: null
   },
   {
     key: "admin",
     email: "test.admin@curesoullife.test",
     display_name: "Kabir Admin",
     roles: [{ role: "admin", admin_sub_role: "owner" }],
-    paid: false
+    persona: null
   }
 ];
 
+/**
+ * Six Part 04 dashboard personas.
+ * TEST roles_permissions allows only member|expert|instructor|admin —
+ * every persona gets role "member". Differences are data only
+ * (enrollment, appointment, membership entitlement, activity, last_login).
+ */
+const PERSONA_ACCOUNTS = [
+  {
+    key: "first_time",
+    email: "test.first@curesoullife.test",
+    display_name: "Nisha First",
+    roles: [{ role: "member" }],
+    persona: "first_time"
+  },
+  {
+    key: "returning",
+    email: "test.returning@curesoullife.test",
+    display_name: "Arjun Returning",
+    roles: [{ role: "member" }],
+    persona: "returning"
+  },
+  {
+    key: "course_customer",
+    email: "test.course@curesoullife.test",
+    display_name: "Diya Course",
+    roles: [{ role: "member" }],
+    persona: "course_customer"
+  },
+  {
+    key: "consultation_customer",
+    email: "test.consult@curesoullife.test",
+    display_name: "Vikram Consult",
+    roles: [{ role: "member" }],
+    persona: "consultation_customer"
+  },
+  {
+    key: "daily_member",
+    email: "test.daily@curesoullife.test",
+    display_name: "Isha Daily",
+    roles: [{ role: "member" }],
+    persona: "daily_member"
+  },
+  {
+    key: "inactive_30d",
+    email: "test.inactive@curesoullife.test",
+    display_name: "Omar Inactive",
+    roles: [{ role: "member" }],
+    persona: "inactive_30d"
+  }
+];
+
+const PRACTICE_SEEDS = [
+  { slug: "test-morning-breath", title: "Morning Breath (TEST)", duration_seconds: 600, sort_order: 1, tags: ["breath", "rest", "clarity"] },
+  { slug: "test-yoga-nidra-short", title: "Yoga Nidra Short (TEST)", duration_seconds: 1200, sort_order: 2, tags: ["sleep", "rest", "nidra"] },
+  { slug: "test-body-scan", title: "Body Scan (TEST)", duration_seconds: 900, sort_order: 3, tags: ["sleep", "rest", "body"] },
+  { slug: "test-evening-settle", title: "Evening Settle (TEST)", duration_seconds: 800, sort_order: 4, tags: ["sleep", "rest"] },
+  { slug: "test-focus-reset", title: "Focus Reset (TEST)", duration_seconds: 480, sort_order: 5, tags: ["clarity", "stress", "breath"] },
+  { slug: "test-gentle-stretch", title: "Gentle Stretch (TEST)", duration_seconds: 720, sort_order: 6, tags: ["fitness", "body"] },
+  { slug: "test-gratitude-pause", title: "Gratitude Pause (TEST)", duration_seconds: 300, sort_order: 7, tags: ["emotional", "growth"] },
+  { slug: "test-sleep-wind-down", title: "Sleep Wind-Down (TEST)", duration_seconds: 1500, sort_order: 8, tags: ["sleep", "rest"] }
+];
+
+const LEARNING_SEEDS = [
+  { slug: "test-learn-breath-basics", title: "Breath Basics (TEST)", item_kind: "article", sort_order: 1, tags: ["breath", "learning"] },
+  { slug: "test-learn-nidra-intro", title: "Yoga Nidra Intro (TEST)", item_kind: "article", sort_order: 2, tags: ["sleep", "nidra", "learning"] },
+  { slug: "test-learn-daily-rhythm", title: "Daily Rhythm (TEST)", item_kind: "module", sort_order: 3, tags: ["growth", "learning"] },
+  { slug: "test-learn-ayurveda-start", title: "Ayurveda Start (TEST)", item_kind: "article", sort_order: 4, tags: ["yoga_ayurveda", "learning"] },
+  { slug: "test-learn-attention", title: "Attention Skills (TEST)", item_kind: "course_unit", sort_order: 5, tags: ["clarity", "learning"] },
+  { slug: "test-learn-rest", title: "Rest Literacy (TEST)", item_kind: "article", sort_order: 6, tags: ["rest", "sleep", "learning"] }
+];
+
 async function findAuthUserByEmail(admin, email) {
-  // Paginate lightly — seed lists are tiny.
   const { data, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
   if (error) throw error;
   const users = (data && data.users) || [];
   const needle = String(email).toLowerCase();
-  return users.find(function (u) {
-    return String(u.email || "").toLowerCase() === needle;
-  }) || null;
+  return (
+    users.find(function (u) {
+      return String(u.email || "").toLowerCase() === needle;
+    }) || null
+  );
 }
 
 async function ensureAccount(admin, store, account, passwordPlain) {
-  // Keep Auth user.id aligned with public.users.id. If Auth was wiped but
-  // member rows remain, recreate Auth with the existing member UUID.
   const existingContact = await store.findVerifiedContactByEmail(account.email);
   const preferredId = existingContact && existingContact.user_id ? existingContact.user_id : null;
 
@@ -185,11 +254,313 @@ async function ensureAccount(admin, store, account, passwordPlain) {
     created_auth: createdAuth,
     created_member: createdMember,
     roles: account.roles,
-    paid_placeholder: !!account.paid
+    persona: account.persona || null
   };
 }
 
-async function ensurePaidPlaceholder(store, userId) {
+async function upsertBySlug(admin, table, row, conflict) {
+  const { data, error } = await admin.from(table).upsert(row, { onConflict: conflict }).select("*").single();
+  if (error) throw error;
+  return data;
+}
+
+async function ensureEntitlement(store, userId, productId) {
+  const ents = await store.listEntitlementsForUser(userId);
+  const has = ents.some(function (e) {
+    return e.product_id === productId && e.status === "active";
+  });
+  if (has) return { created: false };
+  await store.grantEntitlement({
+    user_id: userId,
+    product_id: productId,
+    source: "manual",
+    status: "active",
+    purchase_reference: null,
+    ends_at: null
+  });
+  return { created: true };
+}
+
+async function ensureRecommendationMap(admin, row) {
+  const { data: existing, error: findErr } = await admin
+    .from("recommendation_map")
+    .select("*")
+    .eq("map_key", row.map_key)
+    .eq("source_kind", row.source_kind)
+    .eq("source_value", row.source_value)
+    .eq("target_kind", row.target_kind)
+    .eq("target_ref", row.target_ref)
+    .maybeSingle();
+  if (findErr) throw findErr;
+  if (existing) return existing;
+  const { data, error } = await admin.from("recommendation_map").insert(row).select("*").single();
+  if (error) throw error;
+  return data;
+}
+
+async function seedSharedCatalog(admin) {
+  const practices = [];
+  for (const p of PRACTICE_SEEDS) {
+    practices.push(
+      await upsertBySlug(
+        admin,
+        "practices",
+        {
+          slug: p.slug,
+          title: p.title,
+          summary: "Synthetic TEST practice stub. No medical claims.",
+          duration_seconds: p.duration_seconds,
+          is_published: true,
+          sort_order: p.sort_order,
+          metadata: { seed: "part04", synthetic: true, tags: p.tags || [] },
+          updated_at: new Date().toISOString()
+        },
+        "slug"
+      )
+    );
+  }
+
+  const learningItems = [];
+  for (const item of LEARNING_SEEDS) {
+    learningItems.push(
+      await upsertBySlug(
+        admin,
+        "learning_items",
+        {
+          slug: item.slug,
+          title: item.title,
+          summary: "Synthetic TEST learning stub.",
+          item_kind: item.item_kind,
+          is_published: true,
+          sort_order: item.sort_order,
+          metadata: { seed: "part04", synthetic: true, tags: item.tags || [] },
+          updated_at: new Date().toISOString()
+        },
+        "slug"
+      )
+    );
+  }
+
+  // One week of featured_schedule (today .. +6), shared by all members.
+  const schedule = [];
+  for (let i = 0; i < 7; i += 1) {
+    const practice = practices[i % practices.length];
+    const learning = learningItems[i % learningItems.length];
+    const scheduleDate = dateOffsetIsoDate(i);
+    const { data: existing, error: findErr } = await admin
+      .from("featured_schedule")
+      .select("*")
+      .eq("schedule_date", scheduleDate)
+      .eq("practice_id", practice.id)
+      .maybeSingle();
+    if (findErr) throw findErr;
+    if (existing) {
+      schedule.push(existing);
+      continue;
+    }
+    const { data, error } = await admin
+      .from("featured_schedule")
+      .insert({
+        schedule_date: scheduleDate,
+        practice_id: practice.id,
+        learning_item_id: learning.id,
+        headline: "TEST featured · " + practice.title,
+        sort_order: i,
+        is_published: true,
+        metadata: { seed: "part04", synthetic: true }
+      })
+      .select("*")
+      .single();
+    if (error) throw error;
+    schedule.push(data);
+  }
+
+  const sections = [
+    { section_key: "welcome", title: "Welcome", sort_order: 0 },
+    { section_key: "today_practice", title: "Today's Practice", sort_order: 1 },
+    { section_key: "continue_journey", title: "Continue Your Journey", sort_order: 2 },
+    { section_key: "upcoming_session", title: "Upcoming Session", sort_order: 3 },
+    { section_key: "explore_journey", title: "Explore Your Journey", sort_order: 4 },
+    { section_key: "recommended", title: "Recommended for You", sort_order: 5 },
+    { section_key: "entry_cards", title: "Journey entry cards", sort_order: 6 },
+    { section_key: "weekly_activity", title: "My Weekly Activity", sort_order: 7 },
+    { section_key: "my_learning", title: "My Learning", sort_order: 8 },
+    { section_key: "upcoming_programs", title: "Upcoming Programs", sort_order: 9 },
+    { section_key: "announcement", title: "Announcement", sort_order: 10 },
+    { section_key: "install_pwa", title: "Install", sort_order: 11 }
+  ];
+  for (const s of sections) {
+    await upsertBySlug(
+      admin,
+      "dashboard_sections",
+      {
+        section_key: s.section_key,
+        title: s.title,
+        sort_order: s.sort_order,
+        is_enabled: true,
+        metadata: { seed: "part04" },
+        updated_at: new Date().toISOString()
+      },
+      "section_key"
+    );
+  }
+
+  const modules = [
+    { module_key: "dashboard", status: "available", label: "Dashboard", metadata: { seed: "part04" } },
+    { module_key: "payments", status: "coming_soon", label: "Payments", metadata: { seed: "part04" } },
+    { module_key: "bookings", status: "coming_soon", label: "Bookings", metadata: { seed: "part04" } },
+    {
+      module_key: "practice_completion",
+      status: "available",
+      label: "Practice completion percent",
+      metadata: { seed: "part04", completion_percent: 90 }
+    },
+    { module_key: "checkin", status: "coming_soon", label: "Life Reset Check-in", metadata: { seed: "part04" } },
+    { module_key: "experts", status: "coming_soon", label: "Yoga & Ayurveda", metadata: { seed: "part04" } },
+    { module_key: "academy", status: "coming_soon", label: "Academy & Courses", metadata: { seed: "part04" } },
+    { module_key: "mentorship", status: "enquiry", label: "Personal Mentorship", metadata: { seed: "part04" } },
+    { module_key: "programs", status: "coming_soon", label: "Programs", metadata: { seed: "part04" } },
+    { module_key: "daily", status: "coming_soon", label: "CureSoulLife Daily", metadata: { seed: "part04" } }
+  ];
+  for (const m of modules) {
+    await upsertBySlug(
+      admin,
+      "module_status",
+      {
+        module_key: m.module_key,
+        status: m.status,
+        label: m.label,
+        metadata: m.metadata,
+        updated_at: new Date().toISOString()
+      },
+      "module_key"
+    );
+  }
+
+  await upsertBySlug(
+    admin,
+    "announcements",
+    {
+      slug: "test-welcome-part04",
+      title: "TEST welcome",
+      body: "Synthetic announcement for dashboard testing. No health claims.",
+      is_published: true,
+      audience: "all_members",
+      starts_at: daysAgoIso(1),
+      metadata: { seed: "part04", synthetic: true },
+      updated_at: new Date().toISOString()
+    },
+    "slug"
+  );
+
+  const mapSeeds = [
+    {
+      map_key: "today_default",
+      source_kind: "segment",
+      source_value: "today_default",
+      target_kind: "practice",
+      target_ref: practices[0].slug,
+      weight: 100
+    },
+    {
+      map_key: "org_general_1",
+      source_kind: "segment",
+      source_value: "general",
+      target_kind: "practice",
+      target_ref: practices[0].slug,
+      weight: 20
+    },
+    {
+      map_key: "org_general_2",
+      source_kind: "segment",
+      source_value: "org_pick",
+      target_kind: "practice",
+      target_ref: practices[2].slug,
+      weight: 18
+    },
+    {
+      map_key: "org_general_learn",
+      source_kind: "segment",
+      source_value: "general",
+      target_kind: "learning_item",
+      target_ref: learningItems[0].slug,
+      weight: 16
+    },
+    {
+      map_key: "interest_rest",
+      source_kind: "interest",
+      source_value: "rest",
+      target_kind: "practice",
+      target_ref: practices[1].slug,
+      weight: 40
+    },
+    {
+      map_key: "interest_breath",
+      source_kind: "interest",
+      source_value: "breath",
+      target_kind: "practice",
+      target_ref: practices[0].slug,
+      weight: 38
+    },
+    {
+      map_key: "interest_better_sleep",
+      source_kind: "interest",
+      source_value: "better_sleep",
+      target_kind: "practice",
+      target_ref: practices[7].slug,
+      weight: 42
+    },
+    {
+      map_key: "tag_sleep",
+      source_kind: "tag",
+      source_value: "sleep",
+      target_kind: "practice",
+      target_ref: practices[7].slug,
+      weight: 36
+    },
+    {
+      map_key: "tag_sleep_learn",
+      source_kind: "tag",
+      source_value: "sleep",
+      target_kind: "learning_item",
+      target_ref: learningItems[1].slug,
+      weight: 30
+    },
+    {
+      map_key: "tag_clarity",
+      source_kind: "tag",
+      source_value: "clarity",
+      target_kind: "practice",
+      target_ref: practices[4].slug,
+      weight: 34
+    },
+    {
+      map_key: "tag_rest_learn",
+      source_kind: "tag",
+      source_value: "rest",
+      target_kind: "learning_item",
+      target_ref: learningItems[5].slug,
+      weight: 28
+    }
+  ];
+  for (const row of mapSeeds) {
+    await ensureRecommendationMap(admin, {
+      map_key: row.map_key,
+      source_kind: row.source_kind,
+      source_value: row.source_value,
+      target_kind: row.target_kind,
+      target_ref: row.target_ref,
+      weight: row.weight,
+      is_active: true,
+      metadata: { seed: "part04", synthetic: true },
+      updated_at: new Date().toISOString()
+    });
+  }
+
+  return { practices, learningItems, schedule };
+}
+
+async function ensureCourseProduct(store) {
   let entity = await store.findLegalEntityByCode("test-placeholder");
   if (!entity) {
     entity = await store.createLegalEntity({
@@ -198,31 +569,220 @@ async function ensurePaidPlaceholder(store, userId) {
       is_active: true
     });
   }
-  let product = await store.getProductBySku("test-paid-placeholder");
+  let product = await store.getProductBySku("test-course-placeholder");
   if (!product) {
     product = await store.upsertProduct({
-      sku: "test-paid-placeholder",
-      title: "TEST Paid Membership (placeholder)",
+      sku: "test-course-placeholder",
+      title: "TEST Course (placeholder)",
+      product_kind: "course",
+      is_published: true,
+      legal_entity_id: entity.id
+    });
+  }
+  return product;
+}
+
+async function ensureDailyMembershipProduct(store) {
+  let entity = await store.findLegalEntityByCode("test-placeholder");
+  if (!entity) {
+    entity = await store.createLegalEntity({
+      code: "test-placeholder",
+      legal_name: "TEST Placeholder Entity",
+      is_active: true
+    });
+  }
+  let product = await store.getProductBySku("test-daily-member-placeholder");
+  if (!product) {
+    product = await store.upsertProduct({
+      sku: "test-daily-member-placeholder",
+      title: "TEST Daily Member (placeholder)",
       product_kind: "membership",
       is_published: true,
       legal_entity_id: entity.id
     });
   }
-  const ents = await store.listEntitlementsForUser(userId);
-  const has = ents.some(function (e) {
-    return e.product_id === product.id && e.status === "active";
-  });
-  if (!has) {
-    await store.grantEntitlement({
+  return product;
+}
+
+async function seedPersonaRows(admin, store, accountRow, catalog, expertUserId) {
+  const userId = accountRow.user_id;
+  const persona = accountRow.persona;
+  const practice = catalog.practices[0];
+  const practiceB = catalog.practices[1];
+  const learning = catalog.learningItems[0];
+
+  // Baseline preferences row (extended columns).
+  const { error: prefErr } = await admin.from("preferences").upsert(
+    {
       user_id: userId,
-      product_id: product.id,
-      source: "manual",
-      status: "active",
-      purchase_reference: null,
-      ends_at: null
-    });
+      preference_key: "dashboard",
+      preference_value: { seed: "part04" },
+      language: "en",
+      interests: ["rest", "breath"],
+      country: "IN",
+      updated_at: new Date().toISOString()
+    },
+    { onConflict: "user_id,preference_key" }
+  );
+  if (prefErr) throw prefErr;
+
+  const { error: notifErr } = await admin.from("notification_preferences").upsert(
+    {
+      user_id: userId,
+      channel: "email",
+      reminder_time: "07:00:00",
+      language: "en",
+      reminder_consent: false,
+      updated_at: new Date().toISOString()
+    },
+    { onConflict: "user_id" }
+  );
+  if (notifErr) throw notifErr;
+
+  if (persona === "first_time") {
+    return { seeded: "first_time" };
   }
-  return { product_sku: product.sku, legal_entity: entity.code };
+
+  if (persona === "returning") {
+    const { error: progressErr } = await admin.from("content_progress").upsert(
+      {
+        user_id: userId,
+        content_kind: "practice",
+        content_key: practice.slug,
+        content_id: practice.id,
+        progress_pct: 45,
+        position_seconds: Math.floor((practice.duration_seconds || 600) / 2),
+        completed: false,
+        completed_on: null,
+        last_position: "halfway",
+        metadata: { seed: "part04", persona: "returning" },
+        updated_at: new Date().toISOString()
+      },
+      { onConflict: "user_id,content_kind,content_key" }
+    );
+    if (progressErr) throw progressErr;
+
+    const { error: savedErr } = await admin.from("saved_items").upsert(
+      {
+        user_id: userId,
+        item_kind: "practice",
+        item_id: practiceB.id,
+        item_key: practiceB.slug,
+        metadata: { seed: "part04" }
+      },
+      { onConflict: "user_id,item_kind,item_id" }
+    );
+    if (savedErr) throw savedErr;
+
+    const { error: savedLearnErr } = await admin.from("saved_items").upsert(
+      {
+        user_id: userId,
+        item_kind: "learning_item",
+        item_id: learning.id,
+        item_key: learning.slug,
+        metadata: { seed: "part04" }
+      },
+      { onConflict: "user_id,item_kind,item_id" }
+    );
+    if (savedLearnErr) throw savedLearnErr;
+
+    const { error: actErr } = await admin.from("member_activity_events").upsert(
+      {
+        user_id: userId,
+        event_type: "practice_progress",
+        subject_kind: "practice",
+        subject_id: practice.id,
+        subject_key: practice.slug,
+        dedupe_key: "seed:returning:practice_progress:" + practice.slug,
+        metadata: { seed: "part04" }
+      },
+      { onConflict: "user_id,dedupe_key" }
+    );
+    if (actErr) throw actErr;
+    return { seeded: "returning" };
+  }
+
+  if (persona === "course_customer") {
+    const product = await ensureCourseProduct(store);
+    const { data: existing } = await admin
+      .from("course_enrollments")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("product_id", product.id)
+      .maybeSingle();
+    if (!existing) {
+      const { error } = await admin.from("course_enrollments").insert({
+        user_id: userId,
+        product_id: product.id,
+        status: "active",
+        enrolled_at: new Date().toISOString()
+      });
+      if (error) throw error;
+    }
+    await ensureEntitlement(store, userId, product.id);
+    return { seeded: "course_customer", product_sku: product.sku };
+  }
+
+  if (persona === "consultation_customer") {
+    if (!expertUserId) throw new Error("Expert user required for consultation seed");
+    const start = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    const end = new Date(start.getTime() + 45 * 60 * 1000);
+    const { data: existing } = await admin
+      .from("expert_appointments")
+      .select("id")
+      .eq("member_user_id", userId)
+      .eq("expert_user_id", expertUserId)
+      .eq("status", "scheduled")
+      .maybeSingle();
+    if (!existing) {
+      const { error } = await admin.from("expert_appointments").insert({
+        member_user_id: userId,
+        expert_user_id: expertUserId,
+        status: "scheduled",
+        scheduled_start: start.toISOString(),
+        scheduled_end: end.toISOString(),
+        timezone: "Asia/Kolkata"
+      });
+      if (error) throw error;
+    }
+    return { seeded: "consultation_customer" };
+  }
+
+  if (persona === "daily_member") {
+    // Daily Member is membership data only — role stays "member".
+    const product = await ensureDailyMembershipProduct(store);
+    await ensureEntitlement(store, userId, product.id);
+    const { data: subExisting } = await admin
+      .from("subscriptions")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("product_id", product.id)
+      .maybeSingle();
+    if (!subExisting) {
+      const { error } = await admin.from("subscriptions").insert({
+        user_id: userId,
+        product_id: product.id,
+        status: "active",
+        processor: "test_placeholder",
+        processor_subscription_id: "test-sub-" + userId.slice(0, 8),
+        current_period_start: new Date().toISOString(),
+        current_period_end: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+      });
+      if (error) throw error;
+    }
+    return { seeded: "daily_member", product_sku: product.sku, role: "member" };
+  }
+
+  if (persona === "inactive_30d") {
+    const { error } = await admin
+      .from("users")
+      .update({ last_login_at: daysAgoIso(35), updated_at: new Date().toISOString() })
+      .eq("id", userId);
+    if (error) throw error;
+    return { seeded: "inactive_30d", last_login_at: daysAgoIso(35) };
+  }
+
+  return { seeded: null };
 }
 
 async function main() {
@@ -232,14 +792,23 @@ async function main() {
   });
   const store = createSupabaseAuthStore(admin);
 
+  // Shared catalogue first so all six personas reference the same rows.
+  const catalog = await seedSharedCatalog(admin);
+
   const results = [];
-  for (const account of ACCOUNTS) {
+  const allAccounts = OPS_ACCOUNTS.concat(PERSONA_ACCOUNTS);
+  for (const account of allAccounts) {
     const password = makePassword();
     const row = await ensureAccount(admin, store, account, password);
-    if (account.paid) {
-      row.paid_entitlement = await ensurePaidPlaceholder(store, row.user_id);
-    }
     results.push(row);
+  }
+
+  const expert = results.find(function (r) {
+    return r.key === "expert";
+  });
+  for (const row of results) {
+    if (!row.persona) continue;
+    row.persona_seed = await seedPersonaRows(admin, store, row, catalog, expert && expert.user_id);
   }
 
   const outDir = path.join(root, "tmp");
@@ -253,6 +822,15 @@ async function main() {
     login: {
       password: "POST /api/auth/sign-in with email + password (passwords live in Supabase Auth only)"
     },
+    catalog: {
+      practices: catalog.practices.map(function (p) {
+        return { id: p.id, slug: p.slug, title: p.title };
+      }),
+      learning_items: catalog.learningItems.map(function (p) {
+        return { id: p.id, slug: p.slug, title: p.title };
+      }),
+      featured_schedule_days: catalog.schedule.length
+    },
     accounts: results
   };
   fs.writeFileSync(outFile, JSON.stringify(payload, null, 2), "utf8");
@@ -263,6 +841,7 @@ async function main() {
         ok: true,
         supabase_host: host,
         credentials_file: path.relative(root, outFile),
+        catalog: payload.catalog,
         accounts: results.map(function (r) {
           return {
             key: r.key,
@@ -271,7 +850,8 @@ async function main() {
             display_name: r.display_name,
             display_id: r.display_id,
             roles: r.roles,
-            paid_placeholder: r.paid_placeholder
+            persona: r.persona,
+            persona_seed: r.persona_seed || null
           };
         })
       },

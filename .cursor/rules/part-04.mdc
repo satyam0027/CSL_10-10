@@ -1,0 +1,19 @@
+---
+description: CureSoulLife Part 4 dashboard rules — TEST Supabase, keep Part 3 auth, public access revision, Vercel-only.
+alwaysApply: true
+---
+
+# PART 04 RULES
+
+- Work only on branch `feature/part-4-dashboard`.
+- Use the Supabase **TEST** project and SQL migrations under `supabase/migrations` (additive where possible).
+- Keep Part 03 login exactly as built: own OTP, app sessions, cookies. Do not replace with a new auth stack.
+- Hosting: **Vercel + Supabase only**. No AWS.
+- Access revision wins: first **10** guided practices and the Life Reset Check-in **Basic Result** stay public without login.
+- Exactly **five** bottom tabs: Home, Practice, Learn, Experts, Profile. Nothing else as a root tab.
+- No real payments. `/app/payments/` stays Coming Soon / enquiry only.
+- No health claims; no invented people, statistics, or medical outcomes.
+- No private data sent to Google Analytics (no emails, Member IDs, health, or session tokens in GA).
+- Serverless: keep Vercel functions at **12 or fewer** by grouping routes behind a small number of handler files.
+- Prices and availability come from **settings** (DB/config), never hard-coded in pages.
+- If a Part 4 PDF / brief conflicts with what is already built (especially Part 03 auth or the access revision), **stop and ask** before changing it.

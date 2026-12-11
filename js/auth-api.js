@@ -206,6 +206,130 @@
     return parseJson(response);
   }
 
+  /** First-screen Home dashboard only — no private notification bodies. */
+  async function getMemberHome() {
+    var response = await fetch("/api/member/home", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
+    });
+    return parseJson(response);
+  }
+
+  async function getMemberActivity(view, params) {
+    var qs = new URLSearchParams();
+    qs.set("view", view || "progress");
+    if (params) {
+      Object.keys(params).forEach(function (key) {
+        if (params[key] != null && params[key] !== "") qs.set(key, String(params[key]));
+      });
+    }
+    var response = await fetch("/api/member/activity?" + qs.toString(), {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
+    });
+    return parseJson(response);
+  }
+
+  async function getNotifications(view) {
+    var qs = new URLSearchParams();
+    qs.set("view", view || "list");
+    var response = await fetch("/api/member/notifications?" + qs.toString(), {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
+    });
+    return parseJson(response);
+  }
+
+  async function postNotifications(payload) {
+    var token = await ensureCsrf();
+    var response = await fetch("/api/member/notifications", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "x-csrf-token": token
+      }),
+      body: JSON.stringify(payload || {})
+    });
+    if (response.status === 403) {
+      csrfToken = "";
+      token = await ensureCsrf();
+      response = await fetch("/api/member/notifications", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: withDeviceHeaders({
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          "x-csrf-token": token
+        }),
+        body: JSON.stringify(payload || {})
+      });
+    }
+    return parseJson(response);
+  }
+
+  async function patchReminderPreferences(payload) {
+    var token = await ensureCsrf();
+    var response = await fetch("/api/member/notifications", {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "x-csrf-token": token
+      }),
+      body: JSON.stringify(payload || {})
+    });
+    if (response.status === 403) {
+      csrfToken = "";
+      token = await ensureCsrf();
+      response = await fetch("/api/member/notifications", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: withDeviceHeaders({
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          "x-csrf-token": token
+        }),
+        body: JSON.stringify(payload || {})
+      });
+    }
+    return parseJson(response);
+  }
+
+  async function postMemberActivity(payload) {
+    var token = await ensureCsrf();
+    var response = await fetch("/api/member/activity", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "x-csrf-token": token
+      }),
+      body: JSON.stringify(payload || {})
+    });
+    if (response.status === 403) {
+      csrfToken = "";
+      token = await ensureCsrf();
+      response = await fetch("/api/member/activity", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: withDeviceHeaders({
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          "x-csrf-token": token
+        }),
+        body: JSON.stringify(payload || {})
+      });
+    }
+    return parseJson(response);
+  }
+
   async function patchMemberMe(payload) {
     var token = await ensureCsrf();
     var response = await fetch("/api/member/me", {
@@ -393,6 +517,20 @@
     return post("/api/admin/members", { action: "marketing_export", channel: channel });
   }
 
+  async function adminSettingsOverview() {
+    var response = await fetch("/api/admin/settings", {
+      method: "GET",
+      credentials: "include",
+      headers: { Accept: "application/json" }
+    });
+    return parseJson(response);
+  }
+
+  function adminSettingsAction(action, payload) {
+    var body = Object.assign({}, payload || {}, { action: action });
+    return post("/api/admin/settings", body);
+  }
+
   return {
     ensureCsrf: ensureCsrf,
     getAuthFlags: getAuthFlags,
@@ -404,6 +542,12 @@
     signOut: signOut,
     resetPassword: resetPassword,
     getMemberMe: getMemberMe,
+    getMemberHome: getMemberHome,
+    getMemberActivity: getMemberActivity,
+    postMemberActivity: postMemberActivity,
+    getNotifications: getNotifications,
+    postNotifications: postNotifications,
+    patchReminderPreferences: patchReminderPreferences,
     patchMemberMe: patchMemberMe,
     getOnboarding: getOnboarding,
     postOnboarding: postOnboarding,
@@ -433,6 +577,8 @@
     adminRestoreMember: adminRestoreMember,
     adminExportMembers: adminExportMembers,
     adminMarketingExport: adminMarketingExport,
+    adminSettingsOverview: adminSettingsOverview,
+    adminSettingsAction: adminSettingsAction,
     getOrCreateDeviceId: getOrCreateDeviceId,
     clearMemberClientState: clearMemberClientState
   };
