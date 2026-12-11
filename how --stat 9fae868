@@ -1,0 +1,15 @@
+* [33m9fae868[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mfeature/part-5-checkin[m[33m, [m[1;31morigin/feature/part-5-checkin[m[33m)[m rzrpay test
+* [33mcd0e369[m chore: add Part 5 rules; demote Part 4 alwaysApply
+* [33madab6dd[m refactor: consolidate Vercel API handlers into 7 catch-all entrypoints
+* [33m0b39054[m[33m ([m[1;31morigin/feature/part-4-dashboard[m[33m, [m[1;32mfeature/part-4-dashboard[m[33m)[m part 4 done
+* [33md02fd36[m[33m ([m[1;31morigin/main[m[33m, [m[1;32mmain[m[33m)[m added login and data base
+* [33md9b7b6b[m made changes according to csl pwl part 1
+* [33m9c4fc27[m added Blog
+* [33m22a9538[m added Blog
+* [33mef1ac49[m added blog
+* [33m260f496[m added Blog
+* [33mcf52479[m Add the healthy daily routine article to the blog.
+* [33mdcb333d[m Enable the contact form to deliver enquiries.
+* [33mfe7eb39[m added final changes
+* [33mb3ecc4a[m Publish the approved Google reviews and the guided-practice introduction.
+* [33m3652376[m added Blog

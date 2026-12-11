@@ -14,6 +14,14 @@ const {
 const { appendSetCookie } = require("../../_lib/session-cookie");
 const { CSRF_COOKIE, issueCsrf, csrfCookieHeader } = require("../../_lib/csrf");
 const { createClient } = require("@supabase/supabase-js");
+const { safeLog } = require("../../_lib/safe-log");
+
+function logSessionError(errorCode, message) {
+  safeLog("checkin_session_error", {
+    error_code: String(errorCode || "server_error").slice(0, 80),
+    message: String(message || "unknown").slice(0, 200)
+  });
+}
 
 function serviceDb(env) {
   if (!env.supabaseUrl || !env.supabaseServiceRoleKey) return null;
@@ -69,12 +77,26 @@ function sessionJson(res, status, result) {
 }
 
 async function handler(req, res) {
-  const runtime = getRuntime();
+  let runtime;
+  try {
+    runtime = getRuntime();
+  } catch (err) {
+    logSessionError(
+      err && err.code ? err.code : "runtime_init_failed",
+      err && err.message ? err.message : "getRuntime failed"
+    );
+    return json(res, 500, { ok: false, error: "server_error" });
+  }
+
   const env = runtime.env;
   ensureCsrfCookie(req, res, env);
 
   const db = serviceDb(env);
   if (!db) {
+    logSessionError(
+      "service_unavailable",
+      "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY"
+    );
     return json(res, 503, { ok: false, error: "service_unavailable" });
   }
 
@@ -90,6 +112,7 @@ async function handler(req, res) {
     try {
       const result = await checkin.getSession({ userId: userId, guestToken: guestToken });
       if (!result.ok) {
+        logSessionError(result.error || "session_failed", "getSession returned not ok");
         return json(res, result.status || 404, { ok: false, error: result.error });
       }
       return json(res, 200, {
@@ -99,7 +122,11 @@ async function handler(req, res) {
         catalog: result.catalog,
         retake: result.retake || null
       });
-    } catch (_err) {
+    } catch (err) {
+      logSessionError(
+        err && err.code ? err.code : "server_error",
+        err && err.message ? err.message : "getSession threw"
+      );
       return json(res, 500, { ok: false, error: "server_error" });
     }
   }
@@ -121,6 +148,7 @@ async function handler(req, res) {
           if (result.error === "already_completed") {
             return sessionJson(res, 409, result);
           }
+          logSessionError(result.error || "start_failed", "startAttempt returned not ok");
           return json(res, result.status || 503, { ok: false, error: result.error });
         }
         setGuestCookieIfNeeded(res, result, env);
@@ -134,6 +162,7 @@ async function handler(req, res) {
           locale: "en"
         });
         if (!result.ok) {
+          logSessionError(result.error || "start_new_failed", "startNewAttempt returned not ok");
           return sessionJson(res, result.status || 400, result);
         }
         setGuestCookieIfNeeded(res, result, env);
@@ -147,6 +176,7 @@ async function handler(req, res) {
           locale: "en"
         });
         if (!result.ok) {
+          logSessionError(result.error || "start_over_failed", "startOverAttempt returned not ok");
           return sessionJson(res, result.status || 400, result);
         }
         setGuestCookieIfNeeded(res, result, env);
@@ -163,6 +193,7 @@ async function handler(req, res) {
           currentQuestionNumber: body.current_question_number
         });
         if (!result.ok) {
+          logSessionError(result.error || "answer_failed", "saveAnswer returned not ok");
           return json(res, result.status || 400, { ok: false, error: result.error });
         }
         return json(res, 200, { ok: true, attempt: result.attempt });
@@ -175,6 +206,7 @@ async function handler(req, res) {
           questionNumber: body.question_number
         });
         if (!result.ok) {
+          logSessionError(result.error || "goto_failed", "setCurrentQuestion returned not ok");
           return json(res, result.status || 400, { ok: false, error: result.error });
         }
         return json(res, 200, { ok: true, attempt: result.attempt });
@@ -188,6 +220,7 @@ async function handler(req, res) {
           guestToken: guestToken
         });
         if (!result.ok) {
+          logSessionError(result.error || "complete_failed", "completeAndScore returned not ok");
           return json(res, result.status || 400, { ok: false, error: result.error });
         }
         return json(res, 200, {
@@ -202,7 +235,11 @@ async function handler(req, res) {
       }
 
       return json(res, 400, { ok: false, error: "unknown_action" });
-    } catch (_err) {
+    } catch (err) {
+      logSessionError(
+        err && err.code ? err.code : "server_error",
+        err && err.message ? err.message : "POST checkin session threw"
+      );
       return json(res, 500, { ok: false, error: "server_error" });
     }
   }
