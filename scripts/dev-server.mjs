@@ -46,8 +46,23 @@ function safeJoin(base, urlPath) {
   return full;
 }
 
+/**
+ * Mirror vercel.json rewrites that matter for local `npm run dev`.
+ * Browser URL stays the pretty path (so client JS can read :id from pathname).
+ */
+export function applyLocalRewrites(urlPath) {
+  // /app/assessment/result/<uuid> → /app/assessment/result/
+  const resultMatch = urlPath.match(
+    /^\/app\/assessment\/result\/[0-9a-fA-F-]{36}\/?$/
+  );
+  if (resultMatch) {
+    return "/app/assessment/result/";
+  }
+  return urlPath;
+}
+
 function resolveStatic(urlPath) {
-  let pathname = urlPath;
+  let pathname = applyLocalRewrites(urlPath);
   if (pathname.endsWith("/")) pathname += "index.html";
   let filePath = safeJoin(root, pathname);
   if (!filePath) return null;
@@ -118,8 +133,13 @@ async function handleApi(req, res, urlPath) {
   }
   const modulePath = resolved.modulePath;
 
-  const raw = await readRequestBody(req, 16000);
+  // Razorpay webhooks need a larger raw body; HMAC uses the exact utf8 string.
+  const isCheckoutWebhook = /^\/api\/checkout\/webhook\/?$/.test(urlPath);
+  const bodyLimit = isCheckoutWebhook ? 256000 : 16000;
+  const raw = await readRequestBody(req, bodyLimit);
   const text = raw.length ? raw.toString("utf8") : "";
+  // Always keep rawBody for signature verification (checkout webhook).
+  req.rawBody = text;
   let body = {};
   if (text) {
     try {
@@ -185,8 +205,14 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, HOST, () => {
-  console.log(`CureSoulLife local server: http://${HOST}:${PORT}/`);
-  console.log(`Login: http://${HOST}:${PORT}/login/`);
-  console.log("No Vercel login required. Ctrl+C to stop.");
-});
+const isMain =
+  process.argv[1] &&
+  path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1]);
+
+if (isMain) {
+  server.listen(PORT, HOST, () => {
+    console.log(`CureSoulLife local server: http://${HOST}:${PORT}/`);
+    console.log(`Login: http://${HOST}:${PORT}/login/`);
+    console.log("No Vercel login required. Ctrl+C to stop.");
+  });
+}

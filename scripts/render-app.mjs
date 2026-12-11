@@ -10,6 +10,7 @@ const routes = [
   { file: "practices/index.html", page: "practices", title: "Practices", nav: "practice", heading: "Practices", blurb: "Audio-first practices for rest, grounding and clearer attention. Free content never shows a payment screen. Audio is not downloaded on this page.", practices: true },
   { file: "learn/index.html", page: "learn", title: "Learning", nav: "learn", heading: "Life Learning", blurb: "Published learning stays free to read. No payment screen appears for free content." },
   { file: "assessment/index.html", page: "checkin", title: "Life Check-in", nav: "home", heading: "Life Reset Check-in", blurb: "A free self-reflection tool. Coming Soon. Not a medical diagnostic assessment." },
+  { file: "assessment/result/index.html", page: "checkinResult", title: "Check-in Result", nav: "home", heading: "Your Life Reset Check-in", blurb: "Free basic result. Not a medical or diagnostic assessment." },
   { file: "experts/index.html", page: "experts", title: "Experts", nav: "experts", heading: "Yoga & Ayurveda", blurb: "Free initial guidance pathways when experts are verified. Booking is never compulsory." },
   { file: "academy/index.html", page: "academy", title: "Academy", nav: "learn", heading: "Academy & Courses", blurb: "Proposed courses. Paid items show details and total fee before any payment. Owned courses show Continue Learning." },
   { file: "mentorship/index.html", page: "mentorship", title: "Mentorship", nav: "home", heading: "Personal Mentorship", blurb: "Founder-led mentorship when enrolment opens. Buying is never compulsory." },
@@ -40,8 +41,13 @@ function depthOf(file) {
   return file.split("/").length - 1;
 }
 
-function pfx(depth) {
-  return depth === 0 ? "./" : "../".repeat(depth);
+/**
+ * Root-absolute /app/ prefix so nested pretty URLs
+ * (e.g. /app/assessment/result/<id>/) still load CSS/JS correctly.
+ * Do not use ../ relative asset paths in the shell.
+ */
+function pfx(_depth) {
+  return "/app/";
 }
 
 /** Exactly five primary destinations — same set as the mobile tab bar. */
@@ -59,7 +65,7 @@ function sideNav(depth, active) {
   <aside class="app-sidebar" id="app-sidebar" data-app-sidebar data-i18n-aria="shell.memberNav" aria-label="Member navigation">
     <div class="app-sidebar-head">
       <a class="app-brand" href="${base}index.html" data-i18n-aria="shell.brandHome" aria-label="CureSoulLife dashboard">
-        <img src="${base}../assets/app/icon-192.png" width="28" height="28" alt="">
+        <img src="/assets/app/icon-192.png" width="28" height="28" alt="">
         <span class="app-brand-text">CureSoulLife</span>
       </a>
       <button type="button" class="app-icon-btn app-sidebar-close" data-sidebar-close data-i18n-aria="shell.closeMenu" aria-label="Close menu">${icons.menu}</button>
@@ -85,7 +91,7 @@ function topBar(depth) {
       <div class="app-topbar-start">
         <button type="button" class="app-icon-btn app-sidebar-open" data-sidebar-open data-i18n-aria="shell.openMenu" aria-label="Open menu" aria-controls="app-sidebar" aria-expanded="false">${icons.menu}</button>
         <a class="app-brand app-brand-mobile" href="${base}index.html" data-i18n-aria="shell.brandMobile" aria-label="CureSoulLife home">
-          <img src="${base}../assets/app/icon-192.png" width="28" height="28" alt="">
+          <img src="/assets/app/icon-192.png" width="28" height="28" alt="">
           <span class="app-brand-text">CureSoulLife</span>
         </a>
       </div>
@@ -501,7 +507,7 @@ function splashMarkup(base) {
   return `
   <div class="app-splash" data-app-splash>
     <div class="app-splash-inner">
-      <img class="app-splash-symbol" src="${base}../assets/app/icon-192.png" width="72" height="72" alt="">
+      <img class="app-splash-symbol" src="/assets/app/icon-192.png" width="72" height="72" alt="">
       <p class="app-splash-wordmark">CureSoulLife</p>
     </div>
   </div>`;
@@ -575,25 +581,82 @@ function pageBody(route, base) {
     case "assessment/index.html":
       return `
     ${accessRulesNote()}
-    <section class="app-list" aria-labelledby="checkin-template-title">
-      <h2 id="checkin-template-title" data-i18n="checkin.template">Check-in template</h2>
-      <div class="app-access-grid">
-        ${accessCard({
-          title: "Life Reset Check-in",
-          titleKey: "checkin.heading",
-          copy: "33 questions with free basic insights when connected. Private results stay with you.",
-          copyKey: "checkin.copy",
-          kind: "soon",
-          facts: [
-            { key: "checkin.factAccess", text: "Access: Free" },
-            { key: "checkin.factPay", text: "Payment screen: Never" },
-            { key: "checkin.factStatus", text: "Status: Coming Soon" }
-          ],
-          cta: "Start Coming Soon",
-          ctaKey: "common.startComingSoon",
-          contentLangs: ["en", "hi"]
-        })}
+    <section class="checkin-flow" data-checkin-flow aria-labelledby="checkin-flow-title">
+      <p class="checkin-soon-pill"><span class="app-pill app-pill-soon" data-i18n="common.comingSoon">Coming Soon</span></p>
+      <h2 id="checkin-flow-title" data-i18n="checkin.heading">Life Reset Check-in</h2>
+      <p class="checkin-medical" data-i18n="checkin.medicalNote">This is a self-reflection tool. It is not a medical or diagnostic assessment.</p>
+      <p class="checkin-status" data-checkin-status role="status" aria-live="polite"></p>
+
+      <div class="checkin-intro" data-checkin-intro>
+        <p data-i18n="checkin.introCopy">Think about the last 14 days and answer based on what actually happened. You can go back, skip a question, or choose Not applicable. Answers are saved privately on the server so you can refresh and continue.</p>
+        <button type="button" class="app-btn checkin-start" data-checkin-start data-i18n="checkin.start">Continue check-in</button>
+        <p class="checkin-soon-note" data-i18n="checkin.soonNote">Home still shows Coming Soon until the full flow is confirmed. No scores are shown while you answer.</p>
       </div>
+
+      <div class="checkin-completed" data-checkin-completed hidden>
+        <h3 data-i18n="checkin.completedTitle">Check-in complete</h3>
+        <p data-checkin-completed-copy>You completed this check-in.</p>
+        <div class="checkin-completed-actions">
+          <a class="app-btn" data-checkin-view-result href="#">View your result</a>
+          <button type="button" class="app-btn app-btn-quiet" data-checkin-start-new data-i18n="checkin.startNew">Start a new check-in</button>
+        </div>
+        <p class="checkin-status" data-checkin-retake-msg role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="checkin-panel" data-checkin-panel hidden>
+        <div class="checkin-progress-wrap" aria-hidden="false">
+          <div class="checkin-progress-track">
+            <div class="checkin-progress-bar" data-checkin-progress role="progressbar" aria-valuemin="1" aria-valuemax="33" aria-valuenow="1"></div>
+          </div>
+          <p class="checkin-progress-label" data-checkin-progress-label>Question 1 of 33</p>
+        </div>
+        <p class="checkin-domain" data-checkin-domain></p>
+        <p class="checkin-helper" data-checkin-helper></p>
+        <h3 class="checkin-prompt" data-checkin-prompt></h3>
+        <div class="checkin-options" data-checkin-options role="group" aria-label="Answer options"></div>
+        <div class="checkin-nav">
+          <button type="button" class="app-btn app-btn-quiet" data-checkin-back data-i18n="checkin.back">Back</button>
+          <button type="button" class="app-btn app-btn-quiet" data-checkin-skip data-i18n="checkin.skip">Skip</button>
+        </div>
+        <p class="checkin-start-over-wrap">
+          <button type="button" class="checkin-start-over-link" data-checkin-start-over>Start over</button>
+        </p>
+      </div>
+
+      <div class="checkin-done" data-checkin-done hidden tabindex="-1">
+        <h3 data-i18n="checkin.doneTitle">Questions complete</h3>
+        <p data-i18n="checkin.doneCopy">Preparing your free result…</p>
+      </div>
+    </section>`;
+    case "assessment/result/index.html":
+      return `
+    <p class="checkin-status" data-result-status role="status" aria-live="polite">Loading your result…</p>
+    <section class="checkin-result" data-checkin-result hidden aria-labelledby="checkin-result-title">
+      <h2 id="checkin-result-title">Your six life areas</h2>
+      <p class="checkin-result-caption" data-result-caption></p>
+      <div class="checkin-result-domains" data-result-domains></div>
+
+      <section class="checkin-result-block" aria-labelledby="checkin-obs-title">
+        <h2 id="checkin-obs-title">Observations</h2>
+        <div data-result-observations></div>
+      </section>
+
+      <section class="checkin-result-block" aria-labelledby="checkin-res-title">
+        <h2 id="checkin-res-title">Suggested free practices</h2>
+        <div data-result-resources></div>
+      </section>
+
+      <aside class="checkin-result-safety" data-result-safety role="note"></aside>
+
+      <section class="checkin-result-block" data-result-report></section>
+
+      <section class="checkin-result-block" data-result-save>
+        <h2 class="visually-hidden">Save your result</h2>
+      </section>
+
+      <p class="checkin-result-actions">
+        <a class="app-btn" data-result-continue href="/app/">Continue with free journey</a>
+      </p>
     </section>`;
     case "experts/index.html":
       return `
@@ -1031,7 +1094,7 @@ function pageBody(route, base) {
               <button type="button" class="app-btn app-btn-quiet" data-privacy-action="withdraw_consent" data-i18n="account.privacyWithdraw">Withdraw consent</button>
               <button type="button" class="app-btn app-btn-quiet" data-privacy-action="view_devices" data-i18n="account.privacyDevices">View devices</button>
               <button type="button" class="app-btn app-btn-quiet" data-privacy-action="logout_all" data-i18n="account.privacyLogoutAll">Log out all</button>
-              <a class="app-btn app-btn-quiet" href="${base}../privacy-policy/index.html" data-i18n="account.privacyHelp">Privacy help</a>
+              <a class="app-btn app-btn-quiet" href="/privacy-policy/index.html" data-i18n="account.privacyHelp">Privacy help</a>
               <button type="button" class="app-btn app-btn-quiet" data-privacy-action="delete_account" data-i18n="account.privacyDelete">Delete account</button>
             </div>
             <div class="app-account-privacy-panel" data-privacy-panel hidden></div>
@@ -1097,12 +1160,12 @@ function pageBody(route, base) {
       class="app-auth-mount"
       data-auth-root
       data-auth-mode="login"
-      data-auth-site-base="${base}../"
+      data-auth-site-base="/"
       data-auth-login="${base}login/index.html"
       data-auth-register="${base}register/index.html"
-      data-auth-help="${base}../help/index.html"
-      data-auth-terms="${base}../terms-of-use/index.html"
-      data-auth-privacy="${base}../privacy-policy/index.html"
+      data-auth-help="/help/index.html"
+      data-auth-terms="/terms-of-use/index.html"
+      data-auth-privacy="/privacy-policy/index.html"
       data-auth-btn-class="app-btn"
       data-auth-btn-quiet-class="app-btn app-btn-quiet"
     >
@@ -1114,12 +1177,12 @@ function pageBody(route, base) {
       class="app-auth-mount"
       data-auth-root
       data-auth-mode="register"
-      data-auth-site-base="${base}../"
+      data-auth-site-base="/"
       data-auth-login="${base}login/index.html"
       data-auth-register="${base}register/index.html"
-      data-auth-help="${base}../help/index.html"
-      data-auth-terms="${base}../terms-of-use/index.html"
-      data-auth-privacy="${base}../privacy-policy/index.html"
+      data-auth-help="/help/index.html"
+      data-auth-terms="/terms-of-use/index.html"
+      data-auth-privacy="/privacy-policy/index.html"
       data-auth-btn-class="app-btn"
       data-auth-btn-quiet-class="app-btn app-btn-quiet"
     >
@@ -1149,7 +1212,12 @@ function shellPage(route) {
   const isPractices = !!route.practices || route.file === "practices/index.html";
   const isProgress = !!route.progress || route.file === "progress/index.html";
   const isMembership = route.file === "membership/index.html";
-  const isAssessment = route.file === "assessment/index.html" || route.page === "checkin";
+  const isAssessment =
+    route.file === "assessment/index.html" ||
+    route.file === "assessment/result/index.html" ||
+    route.page === "checkin" ||
+    route.page === "checkinResult";
+  const isCheckinResult = route.file === "assessment/result/index.html";
   const isHome = !!route.home;
   const needsSessionGuard = isAccount || isOnboarding || isPayments || isProgress || isMembership;
   const blockThirdPartyAnalytics = isAssessment;
@@ -1197,7 +1265,7 @@ function shellPage(route) {
     <header class="app-topbar app-auth-topbar">
       <div class="app-topbar-inner">
         <a class="app-brand" href="${base}index.html" data-i18n-aria="shell.brandHome" aria-label="CureSoulLife dashboard">
-          <img src="${base}../assets/app/icon-192.png" width="28" height="28" alt="">
+          <img src="/assets/app/icon-192.png" width="28" height="28" alt="">
           <span class="app-brand-text">CureSoulLife</span>
         </a>
         <div class="app-topbar-actions">
@@ -1226,11 +1294,11 @@ function shellPage(route) {
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="CureSoulLife">
   <link rel="manifest" href="${base}manifest.webmanifest" crossorigin="use-credentials">
-  <link rel="icon" href="${base}../assets/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="${base}../assets/app/apple-touch-icon.png">
-  <link rel="stylesheet" href="${base}../assets/css/tokens.css">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
   <link rel="stylesheet" href="${base}css/app.css">
-${isAuth ? `  <link rel="stylesheet" href="${base}../css/auth-forms.css">\n` : ""}${isOnboarding ? `  <link rel="stylesheet" href="${base}../css/onboarding.css">\n` : ""}${isAccount ? `  <link rel="stylesheet" href="${base}../css/account.css">\n` : ""}</head>
+${isAuth ? `  <link rel="stylesheet" href="/css/auth-forms.css">\n` : ""}${isOnboarding ? `  <link rel="stylesheet" href="/css/onboarding.css">\n` : ""}${isAccount ? `  <link rel="stylesheet" href="/css/account.css">\n` : ""}</head>
 <body class="app-body${bodyMods ? ` ${bodyMods}` : ""}" data-app-shell data-i18n-base="${base}i18n/"${isAuth || isOnboarding ? " data-auth-page" : ""}${blockThirdPartyAnalytics ? ' data-csl-no-third-party-analytics="1"' : ""}>
   ${splashMarkup(base)}
   <a class="app-skip" href="#app-main" data-i18n="shell.skip">Skip to content</a>
@@ -1240,7 +1308,7 @@ ${isAuth ? `  <link rel="stylesheet" href="${base}../css/auth-forms.css">\n` : "
     <main id="app-main" class="app-main" tabindex="-1">
       ${isAuth || isOnboarding || isHome
         ? pageBody(route, base)
-        : `<p class="app-eyebrow" data-i18n="shell.eyebrow">Member shell · Coming Soon</p>
+        : `<p class="app-eyebrow" data-i18n="${isCheckinResult ? "checkinResult.eyebrow" : "shell.eyebrow"}">${isCheckinResult ? "Your result" : "Member shell · Coming Soon"}</p>
       <h1 data-i18n="${route.page}.heading">${route.heading}</h1>
       <p class="app-lede" data-i18n="${route.page}.blurb">${route.blurb}</p>
       ${pageBody(route, base)}`}
@@ -1250,10 +1318,10 @@ ${isAuth ? `  <link rel="stylesheet" href="${base}../css/auth-forms.css">\n` : "
   </div>
   ${hideChrome ? "" : bottomNav(depth, route.nav)}
   ${installSuggest()}
-  <script src="${base}../js/auth-return.js" defer></script>
-  <script src="${base}../js/auth-api.js" defer></script>
-  <script src="${base}../js/member-activity.js" defer></script>
-${needsSessionGuard ? `  <script src="${base}../js/session-guard.js" defer></script>\n` : ""}${isAuth ? `  <script src="${base}../js/auth-forms.js" defer></script>\n` : ""}${isOnboarding ? `  <script src="${base}../js/onboarding-suggestions.js" defer></script>\n  <script src="${base}../js/onboarding.js" defer></script>\n` : ""}${isAccount ? `  <script src="${base}../js/account.js" defer></script>\n` : ""}${isPractices ? `  <script src="${base}../js/practice-session.js" defer></script>\n` : ""}${isProgress ? `  <script src="${base}../js/progress-page.js" defer></script>\n` : ""}  <script src="${base}js/app.js" defer></script>
+  <script src="/js/auth-return.js" defer></script>
+  <script src="/js/auth-api.js" defer></script>
+  <script src="/js/member-activity.js" defer></script>
+${needsSessionGuard ? `  <script src="/js/session-guard.js" defer></script>\n` : ""}${isAuth ? `  <script src="/js/auth-forms.js" defer></script>\n` : ""}${isOnboarding ? `  <script src="/js/onboarding-suggestions.js" defer></script>\n  <script src="/js/onboarding.js" defer></script>\n` : ""}${isAccount ? `  <script src="/js/account.js" defer></script>\n` : ""}${isPractices ? `  <script src="/js/practice-session.js" defer></script>\n` : ""}${isProgress ? `  <script src="/js/progress-page.js" defer></script>\n` : ""}${route.file === "assessment/index.html" ? `  <script src="/js/checkin-flow.js" defer></script>\n` : ""}${isCheckinResult ? `  <script src="/js/checkin-result.js" defer></script>\n` : ""}  <script src="${base}js/app.js" defer></script>
 </body>
 </html>
 `;

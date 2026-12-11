@@ -1,4 +1,22 @@
 {
+  "functions": {
+    "api/checkin/[...path].js": {
+      "includeFiles": "assets/{fonts/**,logo.png}"
+    },
+    "api/checkout/[...path].js": {
+      "includeFiles": "assets/{fonts/**,logo.png}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/app/assessment/result/:id",
+      "destination": "/app/assessment/result/"
+    },
+    {
+      "source": "/app/assessment/result/:id/",
+      "destination": "/app/assessment/result/"
+    }
+  ],
   "redirects": [
     {
       "source": "/app",

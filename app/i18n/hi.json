@@ -225,6 +225,10 @@
   "checkin.factAccess": "पहुँच: निःशुल्क",
   "checkin.factPay": "भुगतान स्क्रीन: कभी नहीं",
   "checkin.factStatus": "स्थिति: जल्द आ रहा है",
+  "checkinResult.title": "चेक-इन परिणाम",
+  "checkinResult.heading": "आपका Life Reset Check-in",
+  "checkinResult.blurb": "मुफ़्त मूल परिणाम। यह चिकित्सा या नैदानिक आकलन नहीं है।",
+  "checkinResult.eyebrow": "आपका परिणाम",
 
   "experts.title": "विशेषज्ञ",
   "experts.heading": "योग और आयुर्वेद",

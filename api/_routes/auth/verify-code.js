@@ -30,6 +30,10 @@ module.exports = async function handler(req, res) {
 
   if (result.ok && result.sessionToken) {
     setSessionCookie(res, env, result.sessionToken, result.sessionExpiresAt);
+    if (result.userId) {
+      const { maybeAttachCheckinGuest } = require("../../_lib/checkin-attach");
+      await maybeAttachCheckinGuest(req, env, result.userId);
+    }
   }
   return json(res, result.status, result.body);
 };

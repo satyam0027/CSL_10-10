@@ -229,6 +229,10 @@
   "checkin.factAccess": "Access: Free",
   "checkin.factPay": "Payment screen: Never",
   "checkin.factStatus": "Status: Coming Soon",
+  "checkinResult.title": "Check-in Result",
+  "checkinResult.heading": "Your Life Reset Check-in",
+  "checkinResult.blurb": "Free basic result. Not a medical or diagnostic assessment.",
+  "checkinResult.eyebrow": "Your result",
 
   "experts.title": "Experts",
   "experts.heading": "Yoga & Ayurveda",

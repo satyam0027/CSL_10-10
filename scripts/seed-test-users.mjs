@@ -835,12 +835,38 @@ async function main() {
   };
   fs.writeFileSync(outFile, JSON.stringify(payload, null, 2), "utf8");
 
+  // Part 05: import DRAFT question bank and activate only in APP_ENV=test.
+  let checkinBank = null;
+  try {
+    const { spawnSync } = await import("node:child_process");
+    const importResult = spawnSync(
+      process.execPath,
+      [path.join(root, "scripts/import-checkin-question-bank.mjs"), "--activate-for-test"],
+      { cwd: root, env: process.env, encoding: "utf8" }
+    );
+    if (importResult.status === 0) {
+      try {
+        checkinBank = JSON.parse(String(importResult.stdout || "").trim() || "null");
+      } catch (_err) {
+        checkinBank = { ok: true, raw: true };
+      }
+    } else {
+      checkinBank = {
+        ok: false,
+        error: String(importResult.stderr || importResult.stdout || "import_failed").slice(0, 300)
+      };
+    }
+  } catch (err) {
+    checkinBank = { ok: false, error: String(err && err.message ? err.message : err).slice(0, 300) };
+  }
+
   console.log(
     JSON.stringify(
       {
         ok: true,
         supabase_host: host,
         credentials_file: path.relative(root, outFile),
+        checkin_question_bank: checkinBank,
         catalog: payload.catalog,
         accounts: results.map(function (r) {
           return {

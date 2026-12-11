@@ -7,6 +7,7 @@ const { createCatchAllDispatcher, segmentsFromReq } = require("../../api/_lib/di
 const authRouter = require("../../api/auth/[...path].js");
 const memberRouter = require("../../api/member/[...path].js");
 const adminRouter = require("../../api/admin/[...path].js");
+const checkoutRouter = require("../../api/checkout/[...path].js");
 
 test("segmentsFromReq reads Vercel query.path array", () => {
   assert.deepEqual(segmentsFromReq({ query: { path: ["sign-in"] } }, "path"), ["sign-in"]);
@@ -35,5 +36,7 @@ test("grouped routers load", () => {
   assert.equal(typeof authRouter, "function");
   assert.equal(typeof memberRouter, "function");
   assert.equal(typeof adminRouter, "function");
+  assert.equal(typeof checkoutRouter, "function");
   assert.equal(typeof createCatchAllDispatcher, "function");
+  assert.ok(checkoutRouter.config && checkoutRouter.config.api.bodyParser === false);
 });

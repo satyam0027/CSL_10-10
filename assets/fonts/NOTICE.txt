@@ -1,0 +1,14 @@
+Libre Baskerville
+Copyright (c) 2012, Impallari Type (www.impallari.com)
+Licensed under the SIL Open Font License, Version 1.1.
+
+Source Sans 3
+Copyright 2010-2023 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+Licensed under the SIL Open Font License, Version 1.1.
+
+Noto Sans Devanagari
+Copyright 2022 The Noto Project Authors
+Licensed under the SIL Open Font License, Version 1.1.
+Used for Hindi (Devanagari) text in Life Reset PDF reports.
+
+https://openfontlicense.org

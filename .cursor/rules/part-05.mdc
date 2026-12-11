@@ -22,14 +22,29 @@ alwaysApply: true
 - Reuse the **shared checkout and orders** from the commerce core.
 - Do **not** build another payment system.
 - **Test mode only** (no live charges).
+- Detailed report price lives in `report_pricing` / admin settings — never hard-coded in pages.
+- Product SKU `life-reset-detailed-report` stays **unpublished / not purchasable** until checkout opens.
+
+## Check-in data access
+
+- Browser calls **`/api` only** (no direct Supabase from the client).
+- All Part 5 check-in tables are **server-only for members** (no authenticated/anon SELECT). Staff keep write/read via `*_write_staff`; `/api/checkin/*` uses **service_role**.
+- Attempt tables (`assessment_attempts`, `assessment_responses`, scores, consents, reports, events): RLS on, no authenticated policies, **service_role only**.
+- Guests: attempt created on the server; opaque token in **HttpOnly** cookie; DB stores **hash only**.
+- Server must return **only approved** questionnaire versions and **only English text where `is_approved = true`**. Never Hindi drafts, scoring rules, interpretation/plan/report templates, or option scores while answering.
+- Never return `admin_optional_noida` to members or visitors; **staff endpoints only**.
+- Do not show scores, bands, or running totals while the person answers (Step 3).
+- Keep `module_status.checkin` as **Coming Soon** until the full flow is confirmed.
 
 ## Privacy & claims
 
 - No AI service.
 - No answers, scores, or recommendations sent to Google Analytics, Meta, or session recording.
 - No health, diagnosis, or treatment claims.
+- Calm copy: this is not a medical or diagnostic tool.
 
 ## Engineering
 
 - Keep Vercel serverless functions at **12 or fewer** by grouping routes.
+- Import question bank via `scripts/import-checkin-question-bank.mjs` (DRAFT by default). Activate for TEST only with `APP_ENV=test` and `--activate-for-test`.
 - If a Part 5 PDF / brief conflicts with what is already built (especially Part 03 auth, Part 04 access revision, anonymous check-in storage, or commerce core), **stop and ask** before changing it.

@@ -1048,3 +1048,115 @@ body.app-nav-lock { overflow: hidden; }
   color: var(--app-deep);
 }
 .app-practice-session .aplay-range { pointer-events: none; }
+
+/* —— Life Reset Check-in (Step 3 answer flow) —— */
+.checkin-flow { display: grid; gap: 16px; max-width: 40rem; }
+.checkin-soon-pill { margin: 0; }
+.checkin-medical {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-line);
+  color: var(--app-muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.checkin-status { min-height: 1.25rem; margin: 0; color: var(--app-muted); font-size: 14px; }
+.checkin-intro, .checkin-panel, .checkin-done, .checkin-completed {
+  display: grid; gap: 16px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-line);
+}
+.checkin-intro[hidden], .checkin-panel[hidden], .checkin-done[hidden], .checkin-completed[hidden] { display: none; }
+.checkin-start { width: 100%; min-height: 48px; }
+.checkin-soon-note { margin: 0; font-size: 13px; color: var(--app-muted); }
+.checkin-completed-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.checkin-completed-actions .app-btn { min-height: 48px; }
+.checkin-start-over-wrap { margin: 8px 0 0; }
+.checkin-start-over-link {
+  background: none;
+  border: none;
+  padding: 8px 0;
+  min-height: 44px;
+  color: var(--app-muted);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+}
+.checkin-start-over-link:hover,
+.checkin-start-over-link:focus-visible {
+  color: var(--app-forest);
+}
+.checkin-progress-track {
+  height: 8px; border-radius: 999px; background: var(--app-line); overflow: hidden;
+}
+.checkin-progress-bar {
+  height: 100%; width: 0; border-radius: inherit; background: var(--app-forest);
+  transition: width 0.2s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .checkin-progress-bar { transition: none; }
+}
+.checkin-progress-label { margin: 8px 0 0; font-size: 13px; color: var(--app-muted); }
+.checkin-domain {
+  margin: 0; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--app-forest); font-weight: 650;
+}
+.checkin-helper { margin: 0; color: var(--app-muted); font-size: 15px; }
+.checkin-prompt {
+  margin: 0; font-family: var(--font-serif); font-size: 22px; font-weight: 500;
+  line-height: 1.35; color: var(--app-deep);
+}
+.checkin-options { display: grid; gap: 10px; }
+.checkin-option {
+  display: block; width: 100%; min-height: 48px; padding: 14px 16px;
+  border-radius: 12px; border: 1px solid var(--app-line);
+  background: var(--color-white); color: var(--app-ink);
+  font: inherit; font-size: 16px; text-align: left; cursor: pointer;
+}
+.checkin-option:hover, .checkin-option:focus-visible {
+  border-color: var(--app-forest); outline: 2px solid transparent;
+}
+.checkin-option:focus-visible { box-shadow: 0 0 0 3px rgba(18, 54, 45, 0.25); }
+.checkin-option.is-selected {
+  border-color: var(--app-forest); background: rgba(18, 54, 45, 0.06); font-weight: 650;
+}
+.checkin-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.checkin-nav .app-btn { flex: 1 1 140px; min-height: 48px; }
+
+/* —— Check-in free result —— */
+.checkin-result { display: grid; gap: 24px; max-width: 40rem; }
+.checkin-result-caption { margin: 0; color: var(--app-muted); font-size: 15px; line-height: 1.45; }
+.checkin-result-domains { display: grid; gap: 12px; }
+.checkin-result-domain {
+  padding: 16px; border-radius: 16px; background: var(--app-surface);
+  border: 1px solid var(--app-line);
+}
+.checkin-result-domain h3 { margin: 0 0 8px; font-size: 18px; }
+.checkin-result-score { margin: 0; font-family: var(--font-serif); color: var(--app-deep); }
+.checkin-result-score-num { font-size: 32px; font-weight: 500; }
+.checkin-result-score-max { font-size: 16px; color: var(--app-muted); }
+.checkin-result-score-insufficient {
+  margin: 0; font-size: 16px; color: var(--app-muted); font-weight: 650;
+}
+.checkin-result-band { margin: 8px 0 0; font-weight: 650; color: var(--app-forest); }
+.checkin-result-meaning { margin: 8px 0 0; color: var(--app-muted); font-size: 15px; }
+.checkin-result-block {
+  padding: 16px; border-radius: 16px; background: var(--app-surface);
+  border: 1px solid var(--app-line); display: grid; gap: 12px;
+}
+.checkin-result-block h2 { margin: 0; font-size: 20px; }
+.checkin-result-list { margin: 0; padding-left: 1.2rem; display: grid; gap: 10px; }
+.checkin-result-resource-summary { margin: 4px 0 0; color: var(--app-muted); font-size: 14px; }
+.checkin-result-safety {
+  padding: 14px 16px; border-radius: 12px; border: 1px solid var(--app-line);
+  background: rgba(18, 54, 45, 0.05); color: var(--app-ink); font-size: 14px; line-height: 1.45;
+}
+.checkin-result-save-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.checkin-result-actions { margin: 0; }
+.checkin-result-actions .app-btn { min-height: 48px; width: 100%; text-align: center; }
+.checkin-result-empty { margin: 0; color: var(--app-muted); }

@@ -464,6 +464,7 @@ function createAuthService(deps) {
       status: 200,
       sessionToken: rawToken,
       sessionExpiresAt: expiresAt,
+      userId: user.id,
       body: {
         ok: true,
         purpose,
@@ -1106,6 +1107,7 @@ function createAuthService(deps) {
       status: 200,
       sessionToken: rawToken,
       sessionExpiresAt: expiresAt,
+      userId: user.id,
       body: {
         ok: true,
         purpose: "login",
