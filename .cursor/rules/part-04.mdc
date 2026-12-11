@@ -1,11 +1,11 @@
 ---
-description: CureSoulLife Part 4 dashboard rules — TEST Supabase, keep Part 3 auth, public access revision, Vercel-only.
-alwaysApply: true
+description: CureSoulLife Part 4 dashboard rules — TEST Supabase, keep Part 3 auth, public access revision, Vercel-only. Prefer Part 05 when on feature/part-5-checkin.
+alwaysApply: false
 ---
 
 # PART 04 RULES
 
-- Work only on branch `feature/part-4-dashboard`.
+- Work only on branch `feature/part-4-dashboard` (superseded for active work by Part 05 / `feature/part-5-checkin`).
 - Use the Supabase **TEST** project and SQL migrations under `supabase/migrations` (additive where possible).
 - Keep Part 03 login exactly as built: own OTP, app sessions, cookies. Do not replace with a new auth stack.
 - Hosting: **Vercel + Supabase only**. No AWS.

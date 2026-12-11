@@ -1,0 +1,35 @@
+---
+description: CureSoulLife Part 5 Life Reset Check-in — anonymous Basic Result, TEST commerce reuse, Vercel+Supabase only.
+alwaysApply: true
+---
+
+# PART 05 RULES
+
+- Work only on branch `feature/part-5-checkin`.
+- Use the Supabase **TEST** project and SQL migrations under `supabase/migrations` (additive where possible).
+- Keep Part 03 login exactly as built: own OTP, app sessions, cookies. Do not replace with a new auth stack.
+- Hosting: **Vercel + Supabase only**. No AWS.
+
+## Access revision (wins)
+
+- A **visitor** may take the Life Reset Check-in and see the **Basic Result without login**.
+- Answers are stored **server-side** against a **private anonymous session**.
+- Answers must **never** live in `localStorage`, `sessionStorage` (except non-sensitive opaque session cookie/token if required), or the **PWA cache**.
+- First **10** guided practices remain public without login (unchanged from Part 04 access revision).
+
+## Commerce
+
+- Reuse the **shared checkout and orders** from the commerce core.
+- Do **not** build another payment system.
+- **Test mode only** (no live charges).
+
+## Privacy & claims
+
+- No AI service.
+- No answers, scores, or recommendations sent to Google Analytics, Meta, or session recording.
+- No health, diagnosis, or treatment claims.
+
+## Engineering
+
+- Keep Vercel serverless functions at **12 or fewer** by grouping routes.
+- If a Part 5 PDF / brief conflicts with what is already built (especially Part 03 auth, Part 04 access revision, anonymous check-in storage, or commerce core), **stop and ask** before changing it.
