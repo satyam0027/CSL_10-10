@@ -10,10 +10,10 @@ const { resetRuntimeForTests, CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE } = requi
 const { issueCsrf } = require("../../api/_lib/csrf.js");
 const { createMemoryAuthStore } = require("../../api/_lib/auth-store-memory.js");
 const { createRateLimiter } = require("../../api/_lib/rate-limit.js");
-const requestCode = require("../../api/auth/request-code.js");
-const verifyCode = require("../../api/auth/verify-code.js");
-const logout = require("../../api/auth/logout.js");
-const me = require("../../api/auth/me.js");
+const requestCode = require("../../api/_routes/auth/request-code.js");
+const verifyCode = require("../../api/_routes/auth/verify-code.js");
+const logout = require("../../api/_routes/auth/logout.js");
+const me = require("../../api/_routes/auth/me.js");
 const csrf = require("../../api/csrf.js");
 
 function mockRes() {

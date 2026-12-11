@@ -74,7 +74,17 @@ function resolveApiModule(urlPath) {
   ];
   for (const candidate of candidates) {
     if (candidate.startsWith(path.join(root, "api")) && fs.existsSync(candidate)) {
-      return candidate;
+      return { modulePath: candidate, catchAllSegments: null };
+    }
+  }
+
+  // Vercel-style catch-all: /api/auth/sign-in → api/auth/[...path].js
+  const parts = pathname.split("/").filter(Boolean);
+  if (parts.length >= 2) {
+    const group = parts[0];
+    const catchAll = path.join(root, "api", group, "[...path].js");
+    if (catchAll.startsWith(path.join(root, "api")) && fs.existsSync(catchAll)) {
+      return { modulePath: catchAll, catchAllSegments: parts.slice(1) };
     }
   }
   return null;
@@ -99,13 +109,14 @@ function readRequestBody(req, limit) {
 }
 
 async function handleApi(req, res, urlPath) {
-  const modulePath = resolveApiModule(urlPath);
-  if (!modulePath) {
+  const resolved = resolveApiModule(urlPath);
+  if (!resolved || !resolved.modulePath) {
     res.statusCode = 404;
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.end(JSON.stringify({ ok: false, error: "not_found" }));
     return;
   }
+  const modulePath = resolved.modulePath;
 
   const raw = await readRequestBody(req, 16000);
   const text = raw.length ? raw.toString("utf8") : "";
@@ -118,6 +129,11 @@ async function handleApi(req, res, urlPath) {
     }
   }
   req.body = body;
+  if (resolved.catchAllSegments) {
+    req.query = Object.assign({}, req.query || {}, {
+      path: resolved.catchAllSegments
+    });
+  }
 
   delete require.cache[require.resolve(modulePath)];
   const handler = require(modulePath);

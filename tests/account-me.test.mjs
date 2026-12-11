@@ -13,7 +13,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const { createMemoryAuthStore } = require("../api/_lib/auth-store-memory.js");
 const { createAuthService } = require("../api/_lib/auth-service.js");
 const { createRateLimiter } = require("../api/_lib/rate-limit.js");
-const meHandler = require("../api/member/me.js");
+const meHandler = require("../api/_routes/member/me.js");
 
 describe("account metadata on register/login", () => {
   test("records registration_source and last_login_at automatically", async () => {
