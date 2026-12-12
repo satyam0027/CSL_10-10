@@ -69,18 +69,32 @@ function getAuthEnv() {
 
 function assertProductionSecrets(env) {
   if (!env.isProduction && env.appEnv !== "production") return;
-  if (!env.supabaseUrl || !env.supabaseServiceRoleKey) {
-    throw Object.assign(new Error("missing_env"), { code: "missing_env", env: "SUPABASE" });
+  // Names only in messages — never values.
+  const missing = [];
+  if (!env.supabaseUrl) missing.push("SUPABASE_URL");
+  if (!env.supabaseServiceRoleKey) missing.push("SUPABASE_SERVICE_ROLE_KEY");
+  if (missing.length) {
+    throw Object.assign(new Error("missing_env: " + missing.join(", ")), {
+      code: "missing_env",
+      env: "SUPABASE",
+      names: missing
+    });
   }
-  if (
-    env.otpPepper.startsWith("dev-") ||
-    env.sessionSecret.startsWith("dev-") ||
-    env.csrfSecret.startsWith("dev-")
-  ) {
-    throw Object.assign(new Error("weak_secrets"), { code: "weak_secrets" });
+  const weak = [];
+  if (String(env.otpPepper || "").startsWith("dev-")) weak.push("OTP_PEPPER");
+  if (String(env.sessionSecret || "").startsWith("dev-")) weak.push("SESSION_SECRET");
+  if (String(env.csrfSecret || "").startsWith("dev-")) weak.push("CSRF_SECRET");
+  if (weak.length) {
+    throw Object.assign(new Error("weak_secrets: " + weak.join(", ")), {
+      code: "weak_secrets",
+      names: weak
+    });
   }
   if (env.deliveryMode === "stub_ok") {
-    throw Object.assign(new Error("unsafe_delivery_mode"), { code: "unsafe_delivery_mode" });
+    throw Object.assign(new Error("unsafe_delivery_mode: OTP_DELIVERY_MODE"), {
+      code: "unsafe_delivery_mode",
+      names: ["OTP_DELIVERY_MODE"]
+    });
   }
 }
 
