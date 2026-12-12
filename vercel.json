@@ -9,6 +9,14 @@
   },
   "rewrites": [
     {
+      "source": "/api/checkin/result/:id",
+      "destination": "/api/checkin/result?id=:id"
+    },
+    {
+      "source": "/api/checkin/report/:id",
+      "destination": "/api/checkin/report?id=:id"
+    },
+    {
       "source": "/app/assessment/result/:id",
       "destination": "/app/assessment/result/"
     },
