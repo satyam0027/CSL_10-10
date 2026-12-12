@@ -14,7 +14,8 @@
     attempt: null,
     retake: null,
     index: 0,
-    busy: false
+    busy: false,
+    finishing: false
   };
 
   var els = {
@@ -83,8 +84,21 @@
     return csrfToken;
   }
 
+  // Same opaque per-tab device id the sign-in uses. Without it the server cannot
+  // tell a signed-in member from a visitor, so the check-in would stay a guest one.
+  function withDeviceHeader(headers) {
+    try {
+      var auth = window.CSLAuthApi;
+      var id = auth && auth.getOrCreateDeviceId ? auth.getOrCreateDeviceId() : "";
+      if (id) headers["x-csl-device-id"] = id;
+    } catch (_e) {
+      /* continue as before */
+    }
+    return headers;
+  }
+
   async function api(method, body) {
-    var headers = { Accept: "application/json" };
+    var headers = withDeviceHeader({ Accept: "application/json" });
     var opts = { method: method, credentials: "same-origin", headers: headers };
     if (method === "POST") {
       var token = await ensureCsrf();
@@ -211,6 +225,14 @@
       els.done.focus && els.done.focus();
     }
     setStatus("Saving your check-in…");
+    // Every answer must be stored before scoring starts.
+    var drained = await flushSaves();
+    if (!drained) {
+      setStatus(
+        "We could not save your answers. Please check your connection and reload this page to continue."
+      );
+      return;
+    }
     var scored = await api("POST", { action: "complete" });
     // Same attempt id the result API looks up; guest cookie is unchanged by complete.
     var attemptId =
@@ -225,76 +247,150 @@
     setStatus("Questions saved. Your free result will be ready shortly.");
   }
 
-  async function choose(value) {
-    if (state.busy) return;
+  // ---- Background saving -------------------------------------------------
+  // The screen moves on immediately; answers are sent one at a time, in order,
+  // by a small queue. A failed save is retried with a short, calm message.
+  var saveQueue = [];
+  var saving = false;
+  var saveStuck = false;
+  var RETRY_DELAYS_MS = [600, 1500, 3000, 5000];
+
+  function sleep(ms) {
+    return new Promise(function (resolve) {
+      window.setTimeout(resolve, ms);
+    });
+  }
+
+  function isFatalSaveError(res) {
+    if (!res || !res.data) return false;
+    var s = res.status;
+    return s === 400 || s === 404 || s === 410;
+  }
+
+  async function sendWithRetry(item) {
+    var attempt = 0;
+    while (true) {
+      var res = null;
+      try {
+        res = await api("POST", item);
+      } catch (_err) {
+        res = null;
+      }
+      if (res && res.data && res.data.ok) {
+        if (saveStuck) {
+          saveStuck = false;
+          setStatus("");
+        }
+        return true;
+      }
+      if (isFatalSaveError(res)) {
+        saveStuck = true;
+        setStatus(
+          "This check-in can no longer be saved here. Please reload the page to continue."
+        );
+        return false;
+      }
+      saveStuck = true;
+      setStatus("Couldn’t save your last answer. Retrying…");
+      await sleep(RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)]);
+      attempt += 1;
+    }
+  }
+
+  async function pumpSaves() {
+    if (saving) return;
+    saving = true;
+    try {
+      while (saveQueue.length) {
+        var ok = await sendWithRetry(saveQueue[0]);
+        if (!ok) {
+          saveQueue = [];
+          break;
+        }
+        saveQueue.shift();
+      }
+    } finally {
+      saving = false;
+    }
+  }
+
+  function enqueueSave(item) {
+    saveQueue.push(item);
+    pumpSaves();
+  }
+
+  /** Resolves true when every queued save has reached the server. */
+  async function flushSaves() {
+    while (saving || saveQueue.length) {
+      await sleep(120);
+      if (!saving && !saveQueue.length) break;
+    }
+    return !saveStuck;
+  }
+
+  window.addEventListener("beforeunload", function (e) {
+    if (saving || saveQueue.length) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+
+  function setLocalAnswer(questionNumber, value, skipped) {
+    if (!state.attempt) state.attempt = { responses: [] };
+    var list = state.attempt.responses || (state.attempt.responses = []);
+    var found = null;
+    list.forEach(function (r) {
+      if (r.question_number === questionNumber) found = r;
+    });
+    if (!found) {
+      found = { question_number: questionNumber };
+      list.push(found);
+    }
+    found.option_value = skipped ? null : value;
+    found.is_skipped = !!skipped;
+  }
+
+  function answerAndAdvance(value, skipped) {
+    if (state.busy || state.finishing) return;
     var q = currentQuestion();
     if (!q) return;
-    state.busy = true;
-    setStatus("Saving…");
-    var nextIndex = Math.min(state.index + 1, (state.catalog.questions.length || 1) - 1);
-    var nextNumber =
-      state.catalog.questions[nextIndex] && state.catalog.questions[nextIndex].number;
-    var res = await api("POST", {
+    var last = state.index >= state.catalog.questions.length - 1;
+    var nextIndex = last ? state.index : state.index + 1;
+    var nextQ = state.catalog.questions[nextIndex];
+
+    setLocalAnswer(q.number, value, skipped);
+    var item = {
       action: "answer",
       question_number: q.number,
-      option_value: value,
-      skipped: false,
-      current_question_number: nextNumber || q.number
-    });
-    state.busy = false;
-    if (!res.data || !res.data.ok) {
-      setStatus("Could not save that answer. Please try again.");
-      return;
-    }
-    state.attempt = res.data.attempt;
-    if (state.index >= state.catalog.questions.length - 1) {
+      skipped: !!skipped,
+      current_question_number: (nextQ && nextQ.number) || q.number
+    };
+    if (!skipped) item.option_value = value;
+    enqueueSave(item);
+
+    if (last) {
+      state.finishing = true;
       showDone();
       return;
     }
-    state.index += 1;
-    setStatus("");
+    state.index = nextIndex;
     renderQuestion();
   }
 
-  async function skip() {
-    if (state.busy) return;
-    var q = currentQuestion();
-    if (!q) return;
-    state.busy = true;
-    setStatus("Saving…");
-    var nextIndex = Math.min(state.index + 1, (state.catalog.questions.length || 1) - 1);
-    var nextNumber =
-      state.catalog.questions[nextIndex] && state.catalog.questions[nextIndex].number;
-    var res = await api("POST", {
-      action: "answer",
-      question_number: q.number,
-      skipped: true,
-      current_question_number: nextNumber || q.number
-    });
-    state.busy = false;
-    if (!res.data || !res.data.ok) {
-      setStatus("Could not skip. Please try again.");
-      return;
-    }
-    state.attempt = res.data.attempt;
-    if (state.index >= state.catalog.questions.length - 1) {
-      showDone();
-      return;
-    }
-    state.index += 1;
-    setStatus("");
-    renderQuestion();
+  function choose(value) {
+    answerAndAdvance(value, false);
   }
 
-  async function goBack() {
-    if (state.busy || state.index <= 0) return;
+  function skip() {
+    answerAndAdvance(null, true);
+  }
+
+  function goBack() {
+    if (state.busy || state.finishing || state.index <= 0) return;
     state.index -= 1;
     var q = currentQuestion();
     if (!q) return;
-    state.busy = true;
-    await api("POST", { action: "goto", question_number: q.number });
-    state.busy = false;
-    setStatus("");
+    enqueueSave({ action: "goto", question_number: q.number });
     renderQuestion();
   }
 
@@ -302,6 +398,7 @@
     state.catalog = payload.catalog;
     state.attempt = payload.attempt;
     state.retake = null;
+    state.finishing = false;
     var current = (payload.attempt && payload.attempt.current_question_number) || 1;
     var idx = 0;
     (payload.catalog.questions || []).forEach(function (q, i) {
@@ -395,6 +492,7 @@
     if (!ok) return;
     state.busy = true;
     setStatus("Starting over…");
+    await flushSaves();
     var res = await api("POST", { action: "start_over", locale: "en" });
     state.busy = false;
     if (handleSessionPayload(res.data, res.status)) {

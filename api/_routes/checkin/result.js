@@ -67,6 +67,17 @@ async function handler(req, res) {
       guestToken: guestToken
     });
     if (!result.ok) {
+      // Safe diagnostics: error code + reason + flags only (no ids, tokens, answers).
+      console.error(
+        "checkin_result_denied " +
+          JSON.stringify({
+            status: result.status || 404,
+            error: result.error,
+            reason: result.reason || null,
+            signed_in: !!userId,
+            has_guest_cookie: !!guestToken
+          })
+      );
       return json(res, result.status || 404, { ok: false, error: result.error });
     }
     const payload = result.result;

@@ -4,6 +4,8 @@ const { json, methodNotAllowed, parseCookies, readJsonBody, bodyTooLarge } = req
 const {
   getRuntime,
   resolveRequestSession,
+  sessionTokenFromReq,
+  sessionOptsFromReq,
   guardMutation
 } = require("../../_lib/runtime");
 const { createCheckinService } = require("../../_lib/checkin-service");
@@ -23,11 +25,19 @@ function logSessionError(errorCode, message) {
   });
 }
 
+let cachedDb = null;
+let cachedDbKey = "";
+
+// Reuse one service-role client per warm function instance (nothing is logged).
 function serviceDb(env) {
   if (!env.supabaseUrl || !env.supabaseServiceRoleKey) return null;
-  return createClient(env.supabaseUrl, env.supabaseServiceRoleKey, {
+  const key = env.supabaseUrl + "|" + env.supabaseServiceRoleKey;
+  if (cachedDb && cachedDbKey === key) return cachedDb;
+  cachedDb = createClient(env.supabaseUrl, env.supabaseServiceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false }
   });
+  cachedDbKey = key;
+  return cachedDb;
 }
 
 function ensureCsrfCookie(req, res, env) {
@@ -36,9 +46,17 @@ function ensureCsrfCookie(req, res, env) {
   appendSetCookie(res, csrfCookieHeader(issueCsrf(env.csrfSecret), env.cookieSecure));
 }
 
-async function optionalUserId(req, auth) {
+async function optionalUserId(req, auth, renew) {
   try {
-    const resolved = await resolveRequestSession(req, auth);
+    // Answer/goto calls skip the sliding-renewal write (saves a DB round trip);
+    // start, complete and GET still renew as before.
+    const resolved =
+      renew === false
+        ? await auth.resolveSession(
+            sessionTokenFromReq(req),
+            Object.assign({}, sessionOptsFromReq(req), { renew: false })
+          )
+        : await resolveRequestSession(req, auth);
     if (resolved && resolved.signed_in && resolved.user && resolved.user.id) {
       return resolved.user.id;
     }
@@ -103,12 +121,13 @@ async function handler(req, res) {
   const checkin = createCheckinService({ db: db, env: env });
   const cookies = parseCookies(req);
   const guestToken = cookies[CHECKIN_GUEST_COOKIE] || null;
-  const userId = await optionalUserId(req, runtime.auth);
+  let userId = null;
 
   if (req.method === "GET") {
     if (bodyTooLarge(req)) {
       return json(res, 413, { ok: false, error: "body_too_large" });
     }
+    userId = await optionalUserId(req, runtime.auth);
     try {
       const result = await checkin.getSession({ userId: userId, guestToken: guestToken });
       if (!result.ok) {
@@ -135,6 +154,11 @@ async function handler(req, res) {
     if (!guardMutation(req, res, env, ["POST"])) return;
     const body = readJsonBody(req);
     const action = String(body.action || "start");
+    userId = await optionalUserId(
+      req,
+      runtime.auth,
+      action === "answer" || action === "goto" ? false : undefined
+    );
 
     try {
       if (action === "start") {

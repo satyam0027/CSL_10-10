@@ -8,6 +8,19 @@
   if (!root) return;
   var page = root.closest("main") || document;
 
+  // Send the same opaque device id sign-in uses, so a signed-in member is
+  // recognised (and the guest attempt can attach to the account).
+  function withDeviceHeader(headers) {
+    try {
+      var auth = window.CSLAuthApi;
+      var id = auth && auth.getOrCreateDeviceId ? auth.getOrCreateDeviceId() : "";
+      if (id) headers["x-csl-device-id"] = id;
+    } catch (_e) {
+      /* continue without */
+    }
+    return headers;
+  }
+
   function attemptIdFromPath() {
     var parts = window.location.pathname.split("/").filter(Boolean);
     var idx = parts.indexOf("result");
@@ -147,10 +160,10 @@
       var attemptId = result.attempt_id || attemptIdFromPath();
 
       async function csrfHeaders() {
-        var headers = {
+        var headers = withDeviceHeader({
           Accept: "application/json",
           "Content-Type": "application/json"
-        };
+        });
         try {
           var csrfRes = await fetch("/api/csrf", {
             method: "GET",
@@ -229,7 +242,7 @@
                 {
                   method: "GET",
                   credentials: "same-origin",
-                  headers: { Accept: "application/json" }
+                  headers: withDeviceHeader({ Accept: "application/json" })
                 }
               );
               var data = await response.json().catch(function () {
@@ -454,7 +467,7 @@
       var response = await fetch("/api/checkin/result/" + encodeURIComponent(id), {
         method: "GET",
         credentials: "same-origin",
-        headers: { Accept: "application/json" }
+        headers: withDeviceHeader({ Accept: "application/json" })
       });
       var data = await response.json().catch(function () {
         return {};

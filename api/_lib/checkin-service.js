@@ -21,6 +21,24 @@ const ASSESSMENT_KEY = "life_reset";
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+// In-memory cache of the APPROVED, English-only public catalog per questionnaire
+// version. Holds only what loadApprovedCatalog already returns to members
+// (never Hindi drafts, scores or option scores). Short TTL so an un-approved
+// version stops being served within minutes.
+const CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;
+const sharedCatalogCache = new Map();
+
+function clearCatalogCache(cache) {
+  (cache || sharedCatalogCache).clear();
+}
+
+function isUniqueViolation(err) {
+  return !!(
+    err &&
+    (err.code === "23505" || /duplicate key|unique constraint/i.test(String(err.message || "")))
+  );
+}
+
 function pickApprovedLocale(i18nObj, locale) {
   if (!i18nObj || typeof i18nObj !== "object") return null;
   const row = i18nObj[locale];
@@ -71,6 +89,8 @@ function createCheckinService(deps) {
   const db = deps.db;
   const env = deps.env || {};
   const pepper = env.otpPepper || env.sessionSecret || "dev-checkin-pepper";
+  const catalogCache = deps.catalogCache || sharedCatalogCache;
+  const nowMs = deps.nowMs || Date.now;
 
   function hashGuestToken(token) {
     return hmacHex(pepper, "checkin-guest:" + String(token));
@@ -137,7 +157,21 @@ function createCheckinService(deps) {
     };
   }
 
-  async function loadApprovedCatalog(versionId, _locale) {
+  async function loadApprovedCatalog(versionId, locale) {
+    const cached = catalogCache.get(String(versionId));
+    if (cached && nowMs() - cached.at < CATALOG_CACHE_TTL_MS) {
+      return cached.catalog;
+    }
+    const catalog = await loadApprovedCatalogFromDb(versionId, locale);
+    if (catalog) {
+      catalogCache.set(String(versionId), { at: nowMs(), catalog: catalog });
+    } else {
+      catalogCache.delete(String(versionId));
+    }
+    return catalog;
+  }
+
+  async function loadApprovedCatalogFromDb(versionId, _locale) {
     // Step 3: English only. Never return Hindi drafts (is_approved=false) or other locales.
     const localeToUse = "en";
 
@@ -257,12 +291,89 @@ function createCheckinService(deps) {
     return data || null;
   }
 
+  /**
+   * A signed-in member who holds the guest cookie for a guest attempt gets that
+   * attempt attached to their account automatically (same cookie proves
+   * ownership). Never throws: attach problems must not block the check-in.
+   * An open (in-progress) guest attempt is only attached when the member has no
+   * open attempt of their own.
+   */
+  async function attachAttemptToMember(attempt, userId, guestToken) {
+    if (!attempt || !userId || attempt.user_id) return attempt;
+    if (!guestToken || !attempt.guest_token_hash) return attempt;
+    if (attempt.guest_token_hash !== hashGuestToken(guestToken)) return attempt;
+    try {
+      if (attempt.status === "in_progress") {
+        const own = await findInProgressByUser(userId);
+        if (own && own.id !== attempt.id) return attempt;
+      }
+      const now = new Date().toISOString();
+      const { data, error } = await db
+        .from("assessment_attempts")
+        .update({
+          user_id: userId,
+          attached_at: now,
+          expires_at: null,
+          updated_at: now
+        })
+        .eq("id", attempt.id)
+        .is("user_id", null)
+        .select("*")
+        .maybeSingle();
+      if (error || !data) return attempt;
+      await db
+        .from("assessment_responses")
+        .update({ user_id: userId })
+        .eq("attempt_id", attempt.id)
+        .is("user_id", null);
+      await db
+        .from("assessment_scores")
+        .update({ user_id: userId })
+        .eq("attempt_id", attempt.id)
+        .is("user_id", null);
+      return data;
+    } catch (_err) {
+      return attempt;
+    }
+  }
+
+  async function findLatestCompleted(userId, guestToken) {
+    if (userId) {
+      const own = await findCompletedByUser(userId);
+      if (!guestToken) return own;
+      const guest = await findCompletedByGuestHash(hashGuestToken(guestToken));
+      if (!guest || guest.user_id) return own;
+      if (own && String(own.completed_at || "") >= String(guest.completed_at || "")) {
+        return own;
+      }
+      return attachAttemptToMember(guest, userId, guestToken);
+    }
+    if (guestToken) return findCompletedByGuestHash(hashGuestToken(guestToken));
+    return null;
+  }
+
+  async function findInProgress(userId, guestToken) {
+    if (userId) {
+      const own = await findInProgressByUser(userId);
+      if (own) return own;
+      if (guestToken) {
+        const guest = await findInProgressByGuestHash(hashGuestToken(guestToken));
+        if (guest && !guest.user_id) {
+          return attachAttemptToMember(guest, userId, guestToken);
+        }
+      }
+      return null;
+    }
+    if (guestToken) return findInProgressByGuestHash(hashGuestToken(guestToken));
+    return null;
+  }
+
   /** Prefer in-progress; otherwise latest completed for this actor/cookie. */
   async function findSessionAttempt(userId, guestToken) {
     if (userId) {
-      const open = await findInProgressByUser(userId);
+      const open = await findInProgress(userId, guestToken);
       if (open) return open;
-      return findCompletedByUser(userId);
+      return findLatestCompleted(userId, guestToken);
     }
     if (guestToken) {
       const hash = hashGuestToken(guestToken);
@@ -270,18 +381,6 @@ function createCheckinService(deps) {
       if (open) return open;
       return findCompletedByGuestHash(hash);
     }
-    return null;
-  }
-
-  async function findInProgress(userId, guestToken) {
-    if (userId) return findInProgressByUser(userId);
-    if (guestToken) return findInProgressByGuestHash(hashGuestToken(guestToken));
-    return null;
-  }
-
-  async function findLatestCompleted(userId, guestToken) {
-    if (userId) return findCompletedByUser(userId);
-    if (guestToken) return findCompletedByGuestHash(hashGuestToken(guestToken));
     return null;
   }
 
@@ -632,44 +731,52 @@ function createCheckinService(deps) {
       }
     }
 
+    const stamp = new Date().toISOString();
     const row = {
       attempt_id: attempt.id,
       user_id: attempt.user_id || null,
       question_number: questionNumber,
       option_value: isSkipped ? null : optionValue,
       is_skipped: isSkipped,
-      answered_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      answered_at: stamp,
+      updated_at: stamp
     };
-
-    const { error: upsertErr } = await db.from("assessment_responses").upsert(row, {
-      onConflict: "attempt_id,question_number"
-    });
-    if (upsertErr) throw upsertErr;
 
     const nextQ = Math.min(33, Math.max(1, options.currentQuestionNumber != null
       ? Number(options.currentQuestionNumber)
       : questionNumber));
 
-    const { data: updated, error: updErr } = await db
-      .from("assessment_attempts")
-      .update({
-        current_question_number: nextQ,
-        updated_at: new Date().toISOString()
+    // One round trip: the three writes are independent, so run them together.
+    // (Was 4 sequential writes/reads plus 3 catalog reads per answer.)
+    const results = await Promise.all([
+      db.from("assessment_responses").upsert(row, {
+        onConflict: "attempt_id,question_number"
+      }),
+      db
+        .from("assessment_attempts")
+        .update({ current_question_number: nextQ, updated_at: stamp })
+        .eq("id", attempt.id),
+      db.from("assessment_events").insert({
+        attempt_id: attempt.id,
+        user_id: attempt.user_id || null,
+        event_type: isSkipped ? "skip" : "answer",
+        payload: { question_number: questionNumber }
       })
-      .eq("id", attempt.id)
-      .select("*")
-      .single();
-    if (updErr) throw updErr;
+    ]);
+    if (results[0] && results[0].error) throw results[0].error;
+    if (results[1] && results[1].error) throw results[1].error;
+    // The event log is best-effort; a failed audit row must not lose an answer.
 
-    await recordEvent(attempt.id, attempt.user_id, isSkipped ? "skip" : "answer", {
-      question_number: questionNumber
-    });
-
-    const responses = await listResponses(attempt.id);
+    // responses[] is intentionally not re-read: the client keeps its own copy.
     return {
       ok: true,
-      attempt: stripAttempt(updated, responses)
+      attempt: stripAttempt(
+        Object.assign({}, attempt, {
+          current_question_number: nextQ,
+          updated_at: stamp
+        }),
+        []
+      )
     };
   }
 
@@ -682,18 +789,19 @@ function createCheckinService(deps) {
     if (!Number.isInteger(n) || n < 1 || n > 33) {
       return { ok: false, error: "invalid_question", status: 400 };
     }
-    const { data: updated, error } = await db
+    const stamp = new Date().toISOString();
+    const { error } = await db
       .from("assessment_attempts")
-      .update({
-        current_question_number: n,
-        updated_at: new Date().toISOString()
-      })
-      .eq("id", attempt.id)
-      .select("*")
-      .single();
+      .update({ current_question_number: n, updated_at: stamp })
+      .eq("id", attempt.id);
     if (error) throw error;
-    const responses = await listResponses(attempt.id);
-    return { ok: true, attempt: stripAttempt(updated, responses) };
+    return {
+      ok: true,
+      attempt: stripAttempt(
+        Object.assign({}, attempt, { current_question_number: n, updated_at: stamp }),
+        []
+      )
+    };
   }
 
   async function getActiveScoringVersion() {
@@ -744,6 +852,15 @@ function createCheckinService(deps) {
       return { ok: false, error: "attempt_expired", status: 410 };
     }
 
+    // Signed-in member holding the guest cookie: attach the attempt to the account.
+    if (options.userId && !attempt.user_id) {
+      attempt = await attachAttemptToMember(
+        attempt,
+        options.userId,
+        options.guestToken || null
+      );
+    }
+
     // Idempotent: if already scored, return stored row without recomputing.
     const { data: existingScores } = await db
       .from("assessment_scores")
@@ -751,6 +868,10 @@ function createCheckinService(deps) {
       .eq("attempt_id", attempt.id)
       .maybeSingle();
     if (existingScores) {
+      // Heal an attempt that has a score but never reached "completed".
+      if (attempt.status === "in_progress") {
+        await finalizeCompleted(attempt.id, existingScores.computed_at);
+      }
       return {
         ok: true,
         already_scored: true,
@@ -808,7 +929,7 @@ function createCheckinService(deps) {
     });
 
     const now = new Date().toISOString();
-    const { data: scoreRow, error: sErr } = await db
+    let { data: scoreRow, error: sErr } = await db
       .from("assessment_scores")
       .insert({
         attempt_id: attempt.id,
@@ -825,29 +946,49 @@ function createCheckinService(deps) {
       })
       .select("*")
       .single();
-    if (sErr) throw sErr;
+    let wasRace = false;
+    if (sErr) {
+      if (!isUniqueViolation(sErr)) throw sErr;
+      // A parallel request scored this attempt first: use its row.
+      const { data: winner, error: wErr } = await db
+        .from("assessment_scores")
+        .select("*")
+        .eq("attempt_id", attempt.id)
+        .maybeSingle();
+      if (wErr || !winner) throw sErr;
+      scoreRow = winner;
+      wasRace = true;
+    }
 
-    await db
-      .from("assessment_attempts")
-      .update({
-        status: "completed",
-        completed_at: now,
-        updated_at: now
-      })
-      .eq("id", attempt.id);
+    // The score exists: now mark completed. Never ignore a failure here, or the
+    // attempt would stay "in_progress" with a score behind it.
+    await finalizeCompleted(attempt.id, now);
 
-    await recordEvent(attempt.id, attempt.user_id, "score", {
-      scoring_version_id: scoringVersion.id
-    });
+    if (!wasRace) {
+      await recordEvent(attempt.id, attempt.user_id, "score", {
+        scoring_version_id: scoringVersion.id
+      });
+    }
 
     return {
       ok: true,
-      already_scored: false,
+      already_scored: wasRace,
       attempt_id: attempt.id,
       scoring_version_id: scoreRow.scoring_version_id,
       domain_scores: scoreRow.domain_scores,
-      caption: scored.caption
+      caption:
+        (scoreRow.metadata && scoreRow.metadata.caption) || scored.caption
     };
+  }
+
+  async function finalizeCompleted(attemptId, at) {
+    const now = at || new Date().toISOString();
+    const { error } = await db
+      .from("assessment_attempts")
+      .update({ status: "completed", completed_at: now, updated_at: new Date().toISOString() })
+      .eq("id", attemptId)
+      .eq("status", "in_progress");
+    if (error) throw error;
   }
 
   function canAccessAttempt(attempt, userId, guestToken) {
@@ -863,10 +1004,10 @@ function createCheckinService(deps) {
   async function getResult(options) {
     const attemptId = String(options.attemptId || "");
     if (!UUID_RE.test(attemptId)) {
-      return { ok: false, error: "not_found", status: 404 };
+      return { ok: false, error: "not_found", reason: "invalid_attempt_id", status: 404 };
     }
 
-    const { data: attempt, error } = await db
+    let { data: attempt, error } = await db
       .from("assessment_attempts")
       .select(
         "id, assessment_key, questionnaire_version_id, user_id, guest_token_hash, status, completed_at, locale"
@@ -876,10 +1017,22 @@ function createCheckinService(deps) {
       .maybeSingle();
     if (error) throw error;
     if (!attempt) {
-      return { ok: false, error: "not_found", status: 404 };
+      return { ok: false, error: "not_found", reason: "attempt_not_found", status: 404 };
     }
     if (!canAccessAttempt(attempt, options.userId || null, options.guestToken || null)) {
-      return { ok: false, error: "forbidden", status: 403 };
+      return {
+        ok: false,
+        error: "forbidden",
+        reason: options.guestToken || options.userId ? "identity_mismatch" : "no_identity",
+        status: 403
+      };
+    }
+    if (options.userId && !attempt.user_id) {
+      attempt = await attachAttemptToMember(
+        attempt,
+        options.userId,
+        options.guestToken || null
+      );
     }
 
     let scoreRow = null;
@@ -1037,4 +1190,4 @@ function createCheckinService(deps) {
   };
 }
 
-module.exports = { createCheckinService, pickApprovedLocale };
+module.exports = { createCheckinService, pickApprovedLocale, clearCatalogCache };
