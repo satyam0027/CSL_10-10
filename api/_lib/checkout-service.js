@@ -706,6 +706,93 @@ function createCheckoutService(deps) {
     return Object.assign({ status: result.ok ? 200 : 409 }, result);
   }
 
+  /**
+   * Browser "payment succeeded" hint -> server-verified confirmation.
+   * Nothing the browser sends is trusted: the handler signature is checked with
+   * the Razorpay secret, then the payment is read back from Razorpay and its
+   * order, amount, currency and "captured" status must match our stored order.
+   * Grant goes through the same idempotent path as the webhook, so a webhook
+   * arriving before or after this call never double-grants.
+   * If Razorpay cannot be reached the answer is "pending" (client keeps polling).
+   */
+  async function confirmPayment(options) {
+    const userId = options.userId;
+    if (!userId) return { ok: false, error: "auth_required", status: 401 };
+    const orderId = String(options.orderId || "");
+    const rzpOrderId = String(options.razorpayOrderId || "");
+    const rzpPaymentId = String(options.razorpayPaymentId || "");
+    const rzpSignature = String(options.razorpaySignature || "");
+    if (
+      !UUID_RE.test(orderId) ||
+      !/^order_[A-Za-z0-9]{6,40}$/.test(rzpOrderId) ||
+      !/^pay_[A-Za-z0-9]{6,40}$/.test(rzpPaymentId) ||
+      !/^[0-9a-f]{64}$/i.test(rzpSignature)
+    ) {
+      return { ok: false, error: "validation", status: 400 };
+    }
+
+    try {
+      assertRazorpayCheckoutAllowed(rzpEnv);
+    } catch (err) {
+      return { ok: false, error: err.code || "razorpay_forbidden", status: 503 };
+    }
+
+    const { data: order, error } = await db
+      .from("orders_payments")
+      .select("*")
+      .eq("id", orderId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!order) return { ok: false, error: "not_found", status: 404 };
+
+    if (order.status === "paid") {
+      return { ok: true, payment_status: "paid", granted: false, already: true };
+    }
+    if (!order.processor_order_id || order.processor_order_id !== rzpOrderId) {
+      return { ok: false, error: "order_mismatch", status: 400 };
+    }
+
+    // Razorpay handler signature: HMAC-SHA256(order_id|payment_id, key_secret).
+    const expected = crypto
+      .createHmac("sha256", String(rzpEnv.keySecret))
+      .update(rzpOrderId + "|" + rzpPaymentId, "utf8")
+      .digest("hex");
+    if (!timingSafeEqualString(expected, rzpSignature.toLowerCase())) {
+      return { ok: false, error: "invalid_signature", status: 400 };
+    }
+
+    if (!razorpay || typeof razorpay.fetchPayment !== "function") {
+      return { ok: true, payment_status: "pending", granted: false };
+    }
+    let payment;
+    try {
+      payment = await razorpay.fetchPayment(rzpPaymentId);
+    } catch (_err) {
+      return { ok: true, payment_status: "pending", granted: false };
+    }
+    if (!payment || payment.order_id !== order.processor_order_id) {
+      return { ok: false, error: "order_mismatch", status: 400 };
+    }
+    if (payment.status === "failed") {
+      return { ok: true, payment_status: "failed", granted: false };
+    }
+    if (payment.status !== "captured") {
+      return { ok: true, payment_status: "pending", granted: false };
+    }
+
+    const result = await grantAfterVerifiedPayment(order, payment);
+    if (!result.ok) {
+      return { ok: false, error: result.error || "grant_failed", status: 409 };
+    }
+    return {
+      ok: true,
+      payment_status: "paid",
+      granted: !!result.granted,
+      already: !!result.already
+    };
+  }
+
   async function markOrderFailed(options) {
     const userId = options.userId;
     const orderId = options.orderId;
@@ -783,6 +870,7 @@ function createCheckoutService(deps) {
     createCheckout,
     getStatus,
     processWebhook,
+    confirmPayment,
     markOrderFailed,
     hasPaidOrderForAttempt,
     verifyRazorpaySignature,

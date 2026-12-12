@@ -17,6 +17,7 @@ const { readJsonBody } = require("../_lib/http");
 const routeMap = {
   create: require("../_routes/checkout/create"),
   status: require("../_routes/checkout/status"),
+  confirm: require("../_routes/checkout/confirm"),
   webhook: require("../_routes/checkout/webhook"),
   jobs: require("../_routes/checkout/jobs"),
   fail: require("../_routes/checkout/fail")

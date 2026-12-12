@@ -104,3 +104,38 @@ test("no other API group depends on multi-segment paths", () => {
     return k !== "checkin/result" && k !== "checkin/report";
   }), []);
 });
+
+test("vercel.json maps /api/checkout/status/<id>; confirm is a single-segment route", async () => {
+  assert.equal(
+    applyRewrites("/api/checkout/status/" + ID),
+    "/api/checkout/status?attempt_id=" + ID
+  );
+  // /api/checkout/confirm needs no rewrite: one segment, like /api/checkin/session.
+  assert.equal("/api/checkout/confirm".split("/").filter(Boolean).length, 3);
+
+  resetRuntimeForTests({
+    env: Object.assign(getAuthEnv(), {
+      appEnv: "test",
+      isProduction: false,
+      supabaseUrl: "",
+      supabaseServiceRoleKey: ""
+    })
+  });
+  const checkout = require("../../api/checkout/[...path].js");
+
+  // status via the rewritten URL: reaches the route (401 = signed-out refusal from the route itself)
+  const statusRes = fakeRes();
+  await checkout(
+    { method: "GET", url: "/api/checkout/status?attempt_id=" + ID, query: { path: "status", attempt_id: ID }, headers: {} },
+    statusRes
+  );
+  assert.equal(statusRes.statusCode, 401);
+
+  // confirm: GET is refused by the route itself (405), proving the route is mapped
+  const confirmRes = fakeRes();
+  await checkout(
+    { method: "GET", url: "/api/checkout/confirm", query: { path: "confirm" }, headers: {} },
+    confirmRes
+  );
+  assert.equal(confirmRes.statusCode, 405);
+});

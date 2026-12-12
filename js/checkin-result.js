@@ -21,6 +21,81 @@
     return headers;
   }
 
+  function sleep(ms) {
+    return new Promise(function (resolve) {
+      window.setTimeout(resolve, ms);
+    });
+  }
+
+  // Ask the server whether this attempt has a paid order (entitlement is granted
+  // in the same step as "paid"). Errors count as "not yet".
+  async function fetchPaymentStatus() {
+    try {
+      var response = await fetch(
+        "/api/checkout/status?attempt_id=" + encodeURIComponent(attemptIdFromPath()),
+        {
+          method: "GET",
+          credentials: "same-origin",
+          headers: withDeviceHeader({ Accept: "application/json" })
+        }
+      );
+      var body = await response.json().catch(function () {
+        return {};
+      });
+      return response.ok && body && body.ok ? body : null;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  async function checkPaidOnce() {
+    var status = await fetchPaymentStatus();
+    return !!(status && status.payment_status === "paid");
+  }
+
+  /** Poll for up to `maxMs` (default 20s). Resolves "paid" or "timeout". */
+  async function pollPaid(maxMs) {
+    var deadline = Date.now() + (maxMs || 20000);
+    while (Date.now() < deadline) {
+      if (await checkPaidOnce()) return "paid";
+      await sleep(1500);
+    }
+    return "timeout";
+  }
+
+  // Re-read the result and redraw the report card (Generate / Download) without
+  // a manual reload. Falls back to a full reload only if the refresh itself fails.
+  async function afterPaid(message) {
+    var ok = await load(true);
+    if (!ok) {
+      window.location.reload();
+      return;
+    }
+    var m = els.report && els.report.querySelector("[data-report-msg]");
+    if (m && message && !m.textContent) m.textContent = message;
+  }
+
+  var pendingPollActive = false;
+  // Card says "preparing": check back for up to 20s and redraw when it is ready.
+  async function pollUntilReportReady() {
+    if (pendingPollActive) return;
+    pendingPollActive = true;
+    try {
+      var deadline = Date.now() + 20000;
+      while (Date.now() < deadline) {
+        await sleep(2000);
+        var status = await fetchPaymentStatus();
+        if (status && (status.report_ready || status.job_status === "ready" ||
+            status.job_status === "failed")) {
+          await load(true);
+          return;
+        }
+      }
+    } finally {
+      pendingPollActive = false;
+    }
+  }
+
   function attemptIdFromPath() {
     var parts = window.location.pathname.split("/").filter(Boolean);
     var idx = parts.indexOf("result");
@@ -364,6 +439,10 @@
               return;
             }
             var RazorpayCtor = await loadRazorpayScript();
+            // "none" -> "paid" (success handler ran) or "failed" (payment.failed).
+            // Razorpay also fires ondismiss AFTER a success, so it must not
+            // overwrite the success message or re-enable the Buy button.
+            var outcome = "none";
             var rzp = new RazorpayCtor({
               key: data.key_id,
               amount: data.amount_paise,
@@ -371,20 +450,96 @@
               name: "CureSoulLife",
               description: "Life Reset detailed report",
               order_id: data.razorpay_order_id,
-              handler: function () {
-                setMsg("Payment received. Confirming…");
-                window.setTimeout(function () {
-                  window.location.reload();
-                }, 1500);
+              handler: function (resp) {
+                outcome = "paid";
+                onPaymentSuccess(resp || {});
               },
               modal: {
                 ondismiss: function () {
+                  if (outcome === "paid") return;
+                  if (outcome === "failed") {
+                    buyBtn.disabled = false;
+                    return;
+                  }
                   buyBtn.disabled = false;
-                  setMsg("Checkout closed. You can try again anytime.");
+                  setMsg(
+                    "Checkout closed. No access was granted. If you did pay, this page updates when the payment is confirmed."
+                  );
+                  // One quiet check in case the payment went through as the popup closed.
+                  checkPaidOnce().then(function (paid) {
+                    if (paid) afterPaid("Payment confirmed.");
+                  });
                 }
               }
             });
+
+            async function onPaymentSuccess(resp) {
+              try {
+                if (rzp && typeof rzp.close === "function") rzp.close();
+              } catch (_closeErr) {
+                /* already closed */
+              }
+              buyBtn.disabled = true;
+              setMsg("Payment received. Confirming…");
+              var confirmed = false;
+              try {
+                var confirmHeaders = await csrfHeaders();
+                var confirmRes = await fetch("/api/checkout/confirm", {
+                  method: "POST",
+                  credentials: "same-origin",
+                  headers: confirmHeaders,
+                  body: JSON.stringify({
+                    order_id: data.order_id,
+                    razorpay_order_id: resp.razorpay_order_id,
+                    razorpay_payment_id: resp.razorpay_payment_id,
+                    razorpay_signature: resp.razorpay_signature
+                  })
+                });
+                var confirmData = await confirmRes.json().catch(function () {
+                  return {};
+                });
+                confirmed =
+                  confirmRes.ok && confirmData.ok && confirmData.payment_status === "paid";
+              } catch (_confirmErr) {
+                confirmed = false;
+              }
+              if (!confirmed) {
+                // Confirm failed or is still pending: the webhook may have recorded it.
+                setMsg("Payment received. Waiting for confirmation…");
+                var polled = await pollPaid(20000);
+                if (polled !== "paid") {
+                  showSlowConfirmation(data.order_id);
+                  return;
+                }
+              }
+              afterPaid("Payment confirmed.");
+            }
+
+            function showSlowConfirmation() {
+              setMsg(
+                "Your payment was received by Razorpay, but confirmation is taking longer than usual. Nothing is lost and you will not be charged twice. Please check again in a minute."
+              );
+              var again = document.createElement("button");
+              again.type = "button";
+              again.className = "app-btn app-btn-quiet";
+              again.textContent = "Check again";
+              again.addEventListener("click", async function () {
+                again.disabled = true;
+                setMsg("Checking…");
+                var paid = await checkPaidOnce();
+                if (paid) {
+                  afterPaid("Payment confirmed.");
+                } else {
+                  again.disabled = false;
+                  setMsg("Still waiting for confirmation. Please try again shortly.");
+                }
+              });
+              if (msg && msg.parentNode) msg.parentNode.appendChild(again);
+            }
+
             rzp.on("payment.failed", async function () {
+              if (outcome === "paid") return;
+              outcome = "failed";
               try {
                 var failHeaders = await csrfHeaders();
                 await fetch("/api/checkout/fail", {
@@ -396,7 +551,7 @@
               } catch (_e) {
                 /* ignore */
               }
-              setMsg("Payment failed. No charge was kept for this attempt.");
+              setMsg("Payment failed. No access was granted and nothing was unlocked. You can try again.");
               buyBtn.disabled = false;
             });
             rzp.open();
@@ -412,7 +567,20 @@
           "<h2>Detailed report</h2>" +
           "<p>Your personalised report is ready. The download link expires quickly for privacy.</p>" +
           '<p class="app-pill">Success</p>' +
-          '<button type="button" class="app-btn" data-report-download>Download PDF</button>' +
+          '<button type="button" class="app-btn" data-report-download>Download report</button>' +
+          '<p class="checkin-result-empty" data-report-msg></p>';
+        bindReportActions(els.report);
+      } else if (
+        paymentStatus === "paid" &&
+        payment.job_status !== "queued" &&
+        payment.job_status !== "running"
+      ) {
+        // Paid, entitlement active, PDF not built (or its job failed): let the member generate it.
+        els.report.innerHTML =
+          "<h2>Detailed report</h2>" +
+          "<p>Payment received. Your detailed report is unlocked for this check-in.</p>" +
+          '<p class="app-pill">Unlocked</p>' +
+          '<button type="button" class="app-btn" data-report-generate>Generate report</button>' +
           '<p class="checkin-result-empty" data-report-msg></p>';
         bindReportActions(els.report);
       } else if (paymentStatus === "paid" || payment.job_status === "queued" || payment.job_status === "running") {
@@ -421,6 +589,7 @@
           "<p>Payment received. Your report is being prepared. This page will update when it is ready. Buying is never compulsory for a new check-in later.</p>" +
           '<p class="app-pill">Pending</p>' +
           '<p class="checkin-result-empty" data-report-msg>Preparing your PDF…</p>';
+        pollUntilReportReady();
       } else if (paymentStatus === "failed") {
         els.report.innerHTML =
           "<h2>Optional detailed report</h2>" +
@@ -482,11 +651,11 @@
     }
   }
 
-  async function load() {
+  async function load(quiet) {
     var id = attemptIdFromPath();
     // Even with no id in the address we ask the server, so a test environment can
     // say why (reason: invalid_attempt_id) instead of a bare "not found".
-    setStatus("Loading your result…");
+    if (!quiet) setStatus("Loading your result…");
     try {
       var response = await fetch("/api/checkin/result/" + encodeURIComponent(id || "missing"), {
         method: "GET",
@@ -497,6 +666,7 @@
         return {};
       });
       if (!response.ok || !data.ok || !data.result) {
+        if (quiet) return false;
         if (response.status === 403) {
           setStatus("You do not have access to this result.");
         } else if (response.status === 404) {
@@ -505,13 +675,15 @@
           setStatus("Could not load this result. Please try again.");
         }
         showDebug(data && data.debug);
-        return;
+        return false;
       }
       setStatus("");
       render(data.result);
       root.removeAttribute("hidden");
+      return true;
     } catch (_err) {
-      setStatus("Could not load this result. Please try again.");
+      if (!quiet) setStatus("Could not load this result. Please try again.");
+      return false;
     }
   }
 

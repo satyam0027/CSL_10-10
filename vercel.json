@@ -17,6 +17,10 @@
       "destination": "/api/checkin/report?id=:id"
     },
     {
+      "source": "/api/checkout/status/:id",
+      "destination": "/api/checkout/status?attempt_id=:id"
+    },
+    {
       "source": "/app/assessment/result/:id",
       "destination": "/app/assessment/result/"
     },
