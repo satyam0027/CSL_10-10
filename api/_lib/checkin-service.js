@@ -1001,10 +1001,30 @@ function createCheckinService(deps) {
     return false;
   }
 
+  async function scoreExists(attemptId) {
+    try {
+      const { data } = await db
+        .from("assessment_scores")
+        .select("id")
+        .eq("attempt_id", attemptId)
+        .maybeSingle();
+      return !!data;
+    } catch (_err) {
+      return false;
+    }
+  }
+
   async function getResult(options) {
     const attemptId = String(options.attemptId || "");
     if (!UUID_RE.test(attemptId)) {
-      return { ok: false, error: "not_found", reason: "invalid_attempt_id", status: 404 };
+      return {
+        ok: false,
+        error: "not_found",
+        reason: "invalid_attempt_id",
+        attemptFound: false,
+        hasScore: false,
+        status: 404
+      };
     }
 
     let { data: attempt, error } = await db
@@ -1017,13 +1037,22 @@ function createCheckinService(deps) {
       .maybeSingle();
     if (error) throw error;
     if (!attempt) {
-      return { ok: false, error: "not_found", reason: "attempt_not_found", status: 404 };
+      return {
+        ok: false,
+        error: "not_found",
+        reason: "attempt_not_found",
+        attemptFound: false,
+        hasScore: false,
+        status: 404
+      };
     }
     if (!canAccessAttempt(attempt, options.userId || null, options.guestToken || null)) {
       return {
         ok: false,
         error: "forbidden",
         reason: options.guestToken || options.userId ? "identity_mismatch" : "no_identity",
+        attemptFound: true,
+        hasScore: await scoreExists(attempt.id),
         status: 403
       };
     }
@@ -1045,7 +1074,14 @@ function createCheckinService(deps) {
 
     if (!scoreRow) {
       if (attempt.status !== "completed" && attempt.status !== "in_progress") {
-        return { ok: false, error: "not_ready", status: 409 };
+        return {
+          ok: false,
+          error: "not_ready",
+          reason: "not_ready",
+          attemptFound: true,
+          hasScore: false,
+          status: 409
+        };
       }
       const scored = await completeAndScore({
         attemptId: attempt.id,
@@ -1053,7 +1089,14 @@ function createCheckinService(deps) {
         guestToken: options.guestToken || null
       });
       if (!scored.ok) {
-        return { ok: false, error: scored.error || "scoring_unavailable", status: scored.status || 503 };
+        return {
+          ok: false,
+          error: scored.error || "scoring_unavailable",
+          reason: scored.error || "scoring_unavailable",
+          attemptFound: true,
+          hasScore: false,
+          status: scored.status || 503
+        };
       }
       scoreRow = {
         scoring_version_id: scored.scoring_version_id,

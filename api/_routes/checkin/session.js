@@ -17,6 +17,7 @@ const { appendSetCookie } = require("../../_lib/session-cookie");
 const { CSRF_COOKIE, issueCsrf, csrfCookieHeader } = require("../../_lib/csrf");
 const { createClient } = require("@supabase/supabase-js");
 const { safeLog } = require("../../_lib/safe-log");
+const { testDebug } = require("../../_lib/checkin-debug");
 
 function logSessionError(errorCode, message) {
   safeLog("checkin_session_error", {
@@ -78,6 +79,23 @@ function setGuestCookieIfNeeded(res, result, env) {
   );
 }
 
+// Refusal with a reason. In APP_ENV=test only, adds yes/no facts for the page
+// (no ids, no cookie values). Never present in production.
+function failJson(res, env, status, error, userId, guestToken) {
+  const body = { ok: false, error: error };
+  const debug = testDebug(env, {
+    reason: error,
+    signedIn: !!userId,
+    hasGuestCookie: !!guestToken,
+    attemptFound: !/^(no_attempt|no_active_attempt|questionnaire_unavailable)$/.test(
+      String(error || "")
+    ),
+    hasScore: false
+  });
+  if (debug) body.debug = debug;
+  return json(res, status, body);
+}
+
 function sessionJson(res, status, result) {
   const body = {
     ok: !!result.ok,
@@ -131,8 +149,17 @@ async function handler(req, res) {
     try {
       const result = await checkin.getSession({ userId: userId, guestToken: guestToken });
       if (!result.ok) {
-        logSessionError(result.error || "session_failed", "getSession returned not ok");
-        return json(res, result.status || 404, { ok: false, error: result.error });
+        if (result.error === "no_attempt") {
+          // Normal for a first visit (nothing to resume) - not an error.
+          safeLog("checkin_session_info", {
+            reason: "no_attempt",
+            signedIn: !!userId,
+            hasGuestCookie: !!guestToken
+          });
+        } else {
+          logSessionError(result.error || "session_failed", "getSession returned not ok");
+        }
+        return failJson(res, env, result.status || 404, result.error, userId, guestToken);
       }
       return json(res, 200, {
         ok: true,
@@ -173,7 +200,7 @@ async function handler(req, res) {
             return sessionJson(res, 409, result);
           }
           logSessionError(result.error || "start_failed", "startAttempt returned not ok");
-          return json(res, result.status || 503, { ok: false, error: result.error });
+          return failJson(res, env, result.status || 503, result.error, userId, guestToken);
         }
         setGuestCookieIfNeeded(res, result, env);
         return sessionJson(res, 200, result);
@@ -218,7 +245,7 @@ async function handler(req, res) {
         });
         if (!result.ok) {
           logSessionError(result.error || "answer_failed", "saveAnswer returned not ok");
-          return json(res, result.status || 400, { ok: false, error: result.error });
+          return failJson(res, env, result.status || 400, result.error, userId, guestToken);
         }
         return json(res, 200, { ok: true, attempt: result.attempt });
       }
@@ -231,7 +258,7 @@ async function handler(req, res) {
         });
         if (!result.ok) {
           logSessionError(result.error || "goto_failed", "setCurrentQuestion returned not ok");
-          return json(res, result.status || 400, { ok: false, error: result.error });
+          return failJson(res, env, result.status || 400, result.error, userId, guestToken);
         }
         return json(res, 200, { ok: true, attempt: result.attempt });
       }
@@ -245,7 +272,7 @@ async function handler(req, res) {
         });
         if (!result.ok) {
           logSessionError(result.error || "complete_failed", "completeAndScore returned not ok");
-          return json(res, result.status || 400, { ok: false, error: result.error });
+          return failJson(res, env, result.status || 400, result.error, userId, guestToken);
         }
         return json(res, 200, {
           ok: true,

@@ -245,6 +245,13 @@ test("result route reasons: 404 invalid id, 404 unknown attempt, 403 wrong cooki
   const wrong = await checkin.getResult({ attemptId: done.attempt_id, guestToken: "nope" });
   assert.equal(wrong.status, 403);
   assert.equal(wrong.reason, "identity_mismatch");
+
+  // yes/no facts used by the test-only diagnostics line
+  assert.equal(bad.attemptFound, false);
+  assert.equal(unknown.attemptFound, false);
+  assert.equal(unknown.hasScore, false);
+  assert.equal(wrong.attemptFound, true);
+  assert.equal(wrong.hasScore, true);
 });
 
 // ---- Problem 1: half-finished completion ----------------------------------

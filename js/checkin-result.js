@@ -47,6 +47,32 @@
     if (els.status) els.status.textContent = msg || "";
   }
 
+  // Small grey diagnostics line. The server only sends `debug` when APP_ENV=test,
+  // so in production nothing is ever drawn. Yes/no facts only - no ids or cookies.
+  function showDebug(debug) {
+    if (!els.status || !els.status.parentNode) return;
+    var line = els.status.parentNode.querySelector("[data-checkin-debug]");
+    if (!debug || typeof debug !== "object") {
+      if (line && line.parentNode) line.parentNode.removeChild(line);
+      return;
+    }
+    if (!line) {
+      line = document.createElement("p");
+      line.className = "checkin-debug";
+      line.setAttribute("data-checkin-debug", "");
+      els.status.parentNode.insertBefore(line, els.status.nextSibling);
+    }
+    function yn(v) {
+      return v ? "yes" : "no";
+    }
+    line.textContent =
+      "reason: " + String(debug.reason || "unknown") +
+      " · signedIn: " + yn(debug.signedIn) +
+      " · hasGuestCookie: " + yn(debug.hasGuestCookie) +
+      " · attemptFound: " + yn(debug.attemptFound) +
+      " · hasScore: " + yn(debug.hasScore);
+  }
+
   function escapeHtml(s) {
     return String(s || "")
       .replace(/&/g, "&amp;")
@@ -458,13 +484,11 @@
 
   async function load() {
     var id = attemptIdFromPath();
-    if (!id) {
-      setStatus("Result not found.");
-      return;
-    }
+    // Even with no id in the address we ask the server, so a test environment can
+    // say why (reason: invalid_attempt_id) instead of a bare "not found".
     setStatus("Loading your result…");
     try {
-      var response = await fetch("/api/checkin/result/" + encodeURIComponent(id), {
+      var response = await fetch("/api/checkin/result/" + encodeURIComponent(id || "missing"), {
         method: "GET",
         credentials: "same-origin",
         headers: withDeviceHeader({ Accept: "application/json" })
@@ -480,6 +504,7 @@
         } else {
           setStatus("Could not load this result. Please try again.");
         }
+        showDebug(data && data.debug);
         return;
       }
       setStatus("");

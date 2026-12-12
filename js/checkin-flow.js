@@ -44,6 +44,32 @@
     if (els.status) els.status.textContent = msg || "";
   }
 
+  // Small grey diagnostics line under the message. The server only sends `debug`
+  // when APP_ENV=test, so nothing is drawn in production. Yes/no facts only.
+  function showDebug(debug) {
+    if (!els.status || !els.status.parentNode) return;
+    var line = els.status.parentNode.querySelector("[data-checkin-debug]");
+    if (!debug || typeof debug !== "object") {
+      if (line && line.parentNode) line.parentNode.removeChild(line);
+      return;
+    }
+    if (!line) {
+      line = document.createElement("p");
+      line.className = "checkin-debug";
+      line.setAttribute("data-checkin-debug", "");
+      els.status.parentNode.insertBefore(line, els.status.nextSibling);
+    }
+    function yn(v) {
+      return v ? "yes" : "no";
+    }
+    line.textContent =
+      "reason: " + String(debug.reason || "unknown") +
+      " · signedIn: " + yn(debug.signedIn) +
+      " · hasGuestCookie: " + yn(debug.hasGuestCookie) +
+      " · attemptFound: " + yn(debug.attemptFound) +
+      " · hasScore: " + yn(debug.hasScore);
+  }
+
   function setRetakeMsg(msg) {
     if (els.retakeMsg) els.retakeMsg.textContent = msg || "";
   }
@@ -244,6 +270,7 @@
         "/app/assessment/result/" + encodeURIComponent(attemptId) + "/";
       return;
     }
+    showDebug(scored.data && scored.data.debug);
     setStatus("Questions saved. Your free result will be ready shortly.");
   }
 
@@ -452,6 +479,7 @@
       return;
     }
     if (!started.data || !started.data.ok) {
+      showDebug(started.data && started.data.debug);
       var err = (started.data && started.data.error) || "unavailable";
       if (err === "questionnaire_unavailable") {
         setStatus(
@@ -510,6 +538,7 @@
 
   // Quiet resume for unfinished attempts only — never reopen a completed check-in as Q33.
   api("GET").then(function (res) {
+    if (res.data && !res.data.ok) showDebug(res.data.debug);
     if (!res.data || !res.data.ok || !res.data.attempt) return;
     if (res.data.session_kind === "completed" || res.data.attempt.status === "completed") {
       showCompleted(res.data.attempt, res.data.retake || null);

@@ -1,6 +1,7 @@
 "use strict";
 
-const { json, methodNotAllowed, parseCookies, bodyTooLarge } = require("../../_lib/http");
+const { json, parseCookies, bodyTooLarge } = require("../../_lib/http");
+const { testDebug, logResultDenied } = require("../../_lib/checkin-debug");
 const { getRuntime, resolveRequestSession } = require("../../_lib/runtime");
 const { createCheckinService } = require("../../_lib/checkin-service");
 const { createCheckinReportService } = require("../../_lib/checkin-report-service");
@@ -38,19 +39,36 @@ function attemptIdFromReq(req) {
   return "";
 }
 
+// One place for every refusal: log the reason code, then answer. In APP_ENV=test
+// the response also carries yes/no facts (no ids, no cookie values) for the page.
+function deny(res, env, status, error, facts) {
+  logResultDenied(status, error, facts);
+  const body = { ok: false, error: error };
+  const debug = testDebug(env, facts);
+  if (debug) body.debug = debug;
+  return json(res, status, body);
+}
+
 async function handler(req, res) {
+  let runtime = null;
+  try {
+    runtime = getRuntime();
+  } catch (_err) {
+    return deny(res, null, 500, "server_error", { reason: "runtime_init_failed" });
+  }
+  const env = runtime.env;
+
   if (req.method !== "GET") {
-    return methodNotAllowed(res, "GET");
+    res.setHeader("Allow", "GET");
+    return deny(res, env, 405, "method_not_allowed", { reason: "method_not_allowed" });
   }
   if (bodyTooLarge(req)) {
-    return json(res, 413, { ok: false, error: "body_too_large" });
+    return deny(res, env, 413, "body_too_large", { reason: "body_too_large" });
   }
 
-  const runtime = getRuntime();
-  const env = runtime.env;
   const db = serviceDb(env);
   if (!db) {
-    return json(res, 503, { ok: false, error: "service_unavailable" });
+    return deny(res, env, 503, "service_unavailable", { reason: "service_unavailable" });
   }
 
   const checkin = createCheckinService({ db: db, env: env });
@@ -59,6 +77,7 @@ async function handler(req, res) {
   const guestToken = cookies[CHECKIN_GUEST_COOKIE] || null;
   const userId = await optionalUserId(req, runtime.auth);
   const attemptId = attemptIdFromReq(req);
+  const who = { signedIn: !!userId, hasGuestCookie: !!guestToken };
 
   try {
     const result = await checkin.getResult({
@@ -67,18 +86,17 @@ async function handler(req, res) {
       guestToken: guestToken
     });
     if (!result.ok) {
-      // Safe diagnostics: error code + reason + flags only (no ids, tokens, answers).
-      console.error(
-        "checkin_result_denied " +
-          JSON.stringify({
-            status: result.status || 404,
-            error: result.error,
-            reason: result.reason || null,
-            signed_in: !!userId,
-            has_guest_cookie: !!guestToken
-          })
+      return deny(
+        res,
+        env,
+        result.status || 404,
+        result.error,
+        Object.assign({}, who, {
+          reason: result.reason || result.error,
+          attemptFound: !!result.attemptFound,
+          hasScore: !!result.hasScore
+        })
       );
-      return json(res, result.status || 404, { ok: false, error: result.error });
     }
     const payload = result.result;
     try {
@@ -124,7 +142,7 @@ async function handler(req, res) {
     }
     return json(res, 200, { ok: true, result: payload });
   } catch (_err) {
-    return json(res, 500, { ok: false, error: "server_error" });
+    return deny(res, env, 500, "server_error", Object.assign({}, who, { reason: "server_error" }));
   }
 }
 
