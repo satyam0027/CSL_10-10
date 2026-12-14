@@ -8,7 +8,9 @@ const { getRuntime } = require("../_lib/runtime");
 const routeMap = {
   session: require("../_routes/checkin/session"),
   result: require("../_routes/checkin/result"),
-  report: require("../_routes/checkin/report")
+  report: require("../_routes/checkin/report"),
+  history: require("../_routes/checkin/history"),
+  compare: require("../_routes/checkin/history").compare
 };
 
 /**
@@ -73,7 +75,7 @@ module.exports = async function handler(req, res) {
     req.query = Object.assign({}, req.query || {}, { id: segments[1] });
   }
 
-  if (key === "session" && segments.length !== 1) {
+  if ((key === "session" || key === "history" || key === "compare") && segments.length !== 1) {
     return json(res, 404, { ok: false, error: "not_found", message: "Unknown checkin route." });
   }
 

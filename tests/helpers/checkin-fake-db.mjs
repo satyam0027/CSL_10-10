@@ -87,6 +87,7 @@ export function makeDb() {
     attempts: [],
     responses: [],
     scores: [],
+    reports: [],
     events: []
   };
 
@@ -229,6 +230,7 @@ export function makeDb() {
         assessment_responses: "responses",
         assessment_scores: "scores",
         assessment_events: "events",
+        reports: "reports",
         interpretation_templates: "empty",
         observation_rules: "empty",
         practices: "empty",
