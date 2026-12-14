@@ -142,6 +142,62 @@
     statusEl.parentNode.insertBefore(box, statusEl.nextSibling);
   }
 
+  // Check-ins with a paid report: drives the warning in the delete confirmation.
+  var paidReports = [];
+
+  // Same download route and ownership check as the result page (signed link).
+  async function downloadReport(attemptId, button) {
+    button.disabled = true;
+    setDataStatus("Opening your report…");
+    try {
+      var response = await fetch(
+        "/api/checkin/report/" + encodeURIComponent(attemptId) + "?action=download",
+        {
+          method: "GET",
+          credentials: "same-origin",
+          headers: withDeviceHeader({ Accept: "application/json" })
+        }
+      );
+      var body = await response.json().catch(function () {
+        return {};
+      });
+      if (!response.ok || !body.ok || !body.download_url) {
+        setDataStatus("The report is not available to download right now.");
+        button.disabled = false;
+        return;
+      }
+      setDataStatus("");
+      window.location.href = body.download_url;
+    } catch (_err) {
+      setDataStatus("We could not open the report. Please try again.");
+    }
+    button.disabled = false;
+  }
+
+  // The warning shows only when a paid report exists; the button only for reports
+  // that are ready to download.
+  function renderPaidWarning() {
+    var wrap = root.querySelector("[data-delete-paid]");
+    var box = root.querySelector("[data-delete-paid-downloads]");
+    if (!wrap) return;
+    wrap.hidden = paidReports.length === 0;
+    if (!box) return;
+    box.textContent = "";
+    var ready = paidReports.filter(function (p) {
+      return p.downloadable;
+    });
+    ready.forEach(function (p) {
+      var label = "Download my report first";
+      if (ready.length > 1 && p.completed_label) label += " (" + p.completed_label + ")";
+      var btn = el("button", "app-btn app-btn-quiet", label);
+      btn.type = "button";
+      btn.addEventListener("click", function () {
+        downloadReport(p.attempt_id, btn);
+      });
+      box.appendChild(btn);
+    });
+  }
+
   async function load() {
     setStatus("Loading your check-ins…");
     var r;
@@ -168,6 +224,9 @@
     } else {
       retakeEl.textContent = "";
     }
+
+    paidReports = data.paid_reports || [];
+    renderPaidWarning();
 
     listEl.textContent = "";
     var attempts = data.attempts || [];

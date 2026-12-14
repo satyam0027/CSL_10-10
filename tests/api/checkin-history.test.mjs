@@ -300,3 +300,31 @@ test("dispatcher knows history and compare, one segment only", async () => {
   await handler({ method: "GET", url: "/api/checkin/history/extra", headers: {}, query: {} }, res);
   assert.equal(res.statusCode, 404);
 });
+
+// ---- Paid-report warning data (delete confirmation) ------------------------
+
+test("paid_reports lists only check-ins that have a paid report", async () => {
+  const db = makeDb();
+  const none = addAttempt(db, { completedAt: DAY_ISO(90), scores: [1, 2, 3, 4, 5, 6] });
+  const ready = addAttempt(db, { completedAt: DAY_ISO(60), scores: [1, 2, 3, 4, 5, 6] });
+  const unlocked = addAttempt(db, { completedAt: DAY_ISO(30), scores: [1, 2, 3, 4, 5, 6] });
+  const theirs = addAttempt(db, { userId: OTHER_USER, completedAt: DAY_ISO(20), scores: [1, 2, 3, 4, 5, 6] });
+  db.state.reports.push(
+    { attempt_id: ready, report_kind: "detailed", status: "ready", storage_key: "k1", unlocked_at: DAY_ISO(59) },
+    { attempt_id: unlocked, report_kind: "detailed", status: "pending", storage_key: null, unlocked_at: DAY_ISO(29) },
+    { attempt_id: theirs, report_kind: "detailed", status: "ready", storage_key: "k3", unlocked_at: DAY_ISO(19) },
+    // a report row that was never paid for does not count
+    { attempt_id: none, report_kind: "detailed", status: "pending", storage_key: null, unlocked_at: null }
+  );
+  const res = await build(db).listHistory({ userId: USER_ID });
+  const byId = {};
+  res.paid_reports.forEach((p) => (byId[p.attempt_id] = p));
+  assert.deepEqual(Object.keys(byId).sort(), [ready, unlocked].sort());
+  assert.equal(byId[ready].downloadable, true);
+  assert.equal(byId[unlocked].downloadable, false);
+  assert.equal(JSON.stringify(res.paid_reports).includes("k1"), false);
+
+  const noReport = makeDb();
+  addAttempt(noReport, { completedAt: DAY_ISO(5), scores: [1, 2, 3, 4, 5, 6] });
+  assert.deepEqual((await build(noReport).listHistory({ userId: USER_ID })).paid_reports, []);
+});

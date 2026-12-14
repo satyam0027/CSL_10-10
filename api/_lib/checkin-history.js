@@ -247,6 +247,22 @@ function createCheckinHistoryService(deps) {
       attempts: attempts.map(function (a) {
         return summarise(a, scores, versions, reports);
       }),
+      // Check-ins that have a paid (unlocked) detailed report. Used by the delete
+      // confirmation to warn first and to offer "download my report first".
+      paid_reports: attempts
+        .map(function (a) {
+          return summarise(a, scores, versions, reports);
+        })
+        .filter(function (row) {
+          return row.report.state !== "none";
+        })
+        .map(function (row) {
+          return {
+            attempt_id: row.attempt_id,
+            completed_label: row.completed_label,
+            downloadable: row.report.state === "ready"
+          };
+        }),
       latest_attempt_id: attempts.length ? attempts[0].id : null,
       retake: retake,
       can_compare: attempts.length >= 2

@@ -142,6 +142,10 @@
             <button type="button" class="app-btn app-btn-quiet" data-delete-open>Delete my check-in data</button>
           </div>
           <div data-delete-confirm hidden>
+            <div data-delete-paid hidden>
+              <p class="checkin-status" role="alert">You paid for a detailed report for this check-in. Deleting your data permanently removes the answers, scores and the report. You will not be able to download it again, and a new report needs a new payment. Download your report first if you want to keep it.</p>
+              <div data-delete-paid-downloads></div>
+            </div>
             <p>This removes your answers, your scores and any report file we hold for you. Payment records are kept for accounting. It cannot be undone.</p>
             <p class="checkin-history-pick">
               <label for="checkin-delete-word">Type DELETE to confirm</label>
