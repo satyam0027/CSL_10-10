@@ -10,7 +10,9 @@ const routeMap = {
   result: require("../_routes/checkin/result"),
   report: require("../_routes/checkin/report"),
   history: require("../_routes/checkin/history"),
-  compare: require("../_routes/checkin/history").compare
+  compare: require("../_routes/checkin/history").compare,
+  mydata: require("../_routes/checkin/mydata"),
+  cleanup: require("../_routes/checkin/cleanup")
 };
 
 /**
@@ -75,7 +77,8 @@ module.exports = async function handler(req, res) {
     req.query = Object.assign({}, req.query || {}, { id: segments[1] });
   }
 
-  if ((key === "session" || key === "history" || key === "compare") && segments.length !== 1) {
+  const singleSegment = ["session", "history", "compare", "mydata", "cleanup"];
+  if (singleSegment.indexOf(key) !== -1 && segments.length !== 1) {
     return json(res, 404, { ok: false, error: "not_found", message: "Unknown checkin route." });
   }
 

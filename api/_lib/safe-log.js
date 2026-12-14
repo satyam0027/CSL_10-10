@@ -24,6 +24,12 @@ function safeLog(event, details) {
   delete safe.SESSION_SECRET;
   delete safe.OTP_PEPPER;
   delete safe.CSRF_SECRET;
+  // Check-in answers and scores must never reach Vercel logs.
+  Object.keys(safe).forEach(function (k) {
+    if (/^(answers?|option_value|scores?|domain_scores|score_display|responses?|band_label|band_key)$/i.test(k)) {
+      delete safe[k];
+    }
+  });
   Object.keys(safe).forEach(function (k) {
     if (/secret|password|token|pepper|api_?key|service_role|anon_key/i.test(k)) {
       delete safe[k];

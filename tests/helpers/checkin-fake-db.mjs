@@ -88,6 +88,12 @@ export function makeDb() {
     responses: [],
     scores: [],
     reports: [],
+    orders: [],
+    jobs: [],
+    analytics: [],
+    products: [],
+    removedFiles: [],
+    storageFailure: null,
     events: []
   };
 
@@ -96,6 +102,8 @@ export function makeDb() {
       if (f.op === "eq") return row[f.col] === f.val;
       if (f.op === "in") return f.val.indexOf(row[f.col]) !== -1;
       if (f.op === "is") return row[f.col] == null;
+      if (f.op === "lt") return row[f.col] != null && row[f.col] < f.val;
+      if (f.op === "gte") return row[f.col] != null && row[f.col] >= f.val;
       return true;
     });
   }
@@ -108,10 +116,13 @@ export function makeDb() {
     let action = "select";
     let payload = null;
     let onConflict = null;
+    let rangeFrom = null;
+    let rangeTo = null;
 
     const api = {
       select: function () {
-        action = action === "update" || action === "insert" ? action : "select";
+        action =
+          action === "update" || action === "insert" || action === "delete" ? action : "select";
         return api;
       },
       insert: function (row) {
@@ -135,6 +146,23 @@ export function makeDb() {
       },
       in: function (col, vals) {
         filters.push({ op: "in", col: col, val: vals });
+        return api;
+      },
+      lt: function (col, val) {
+        filters.push({ op: "lt", col: col, val: val });
+        return api;
+      },
+      gte: function (col, val) {
+        filters.push({ op: "gte", col: col, val: val });
+        return api;
+      },
+      range: function (from, to) {
+        rangeFrom = from;
+        rangeTo = to;
+        return api;
+      },
+      delete: function () {
+        action = "delete";
         return api;
       },
       is: function (col, val) {
@@ -176,6 +204,20 @@ export function makeDb() {
           state[name] = rows;
           return { data: [row], error: null };
         }
+        if (action === "delete") {
+          const removed = [];
+          state[name] = rows.filter(function (r) {
+            if (!matches(r, filters)) return true;
+            removed.push(r);
+            return false;
+          });
+          return {
+            data: removed.map(function (r) {
+              return { id: r.id };
+            }),
+            error: null
+          };
+        }
         if (action === "update") {
           const updated = [];
           state[name] = rows.map(function (r) {
@@ -210,6 +252,7 @@ export function makeDb() {
             return av > bv ? (orderAsc ? 1 : -1) : orderAsc ? -1 : 1;
           });
         }
+        if (rangeFrom != null) found = found.slice(rangeFrom, rangeTo + 1);
         if (limitN != null) found = found.slice(0, limitN);
         return { data: found, error: null };
       }
@@ -219,6 +262,26 @@ export function makeDb() {
 
   return {
     state: state,
+    storage: {
+      from: function (bucket) {
+        return {
+          remove: async function (keys) {
+            if (state.storageFailure) {
+              return { data: null, error: { message: state.storageFailure } };
+            }
+            keys.forEach(function (k) {
+              state.removedFiles.push(bucket + "/" + k);
+            });
+            return {
+              data: keys.map(function (k) {
+                return { name: k };
+              }),
+              error: null
+            };
+          }
+        };
+      }
+    },
     from: function (table) {
       const map = {
         questionnaire_versions: "versions",
@@ -231,11 +294,14 @@ export function makeDb() {
         assessment_scores: "scores",
         assessment_events: "events",
         reports: "reports",
+        orders_payments: "orders",
+        report_generation_jobs: "jobs",
+        checkin_analytics_events: "analytics",
         interpretation_templates: "empty",
         observation_rules: "empty",
         practices: "empty",
         learning_items: "empty",
-        products: "empty"
+        products: "products"
       };
       const key = map[table] || "empty";
       if (!state[key]) state[key] = [];

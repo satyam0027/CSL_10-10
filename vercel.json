@@ -7,6 +7,12 @@
       "includeFiles": "assets/{fonts/**,logo.png}"
     }
   },
+  "crons": [
+    {
+      "path": "/api/checkin/cleanup",
+      "schedule": "15 3 * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/checkin/result/:id",

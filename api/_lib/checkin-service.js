@@ -10,6 +10,7 @@ const {
   DEFAULT_OPTION_SCORES
 } = require("./checkin-scoring");
 const { buildPublicResult } = require("./checkin-result");
+const analytics = require("./checkin-analytics");
 const {
   DEFAULT_RETAKE_DAYS,
   resolveRetakeIntervalDays,
@@ -394,6 +395,16 @@ function createCheckinService(deps) {
     return data || [];
   }
 
+  // Anonymous analytics: event name, question number, anonymous id, timestamp.
+  // Never an answer, a score or free text. Best effort; never throws.
+  function track(eventName, attemptId, questionNumber) {
+    return analytics.recordEvent(db, env, {
+      eventName: eventName,
+      attemptId: attemptId,
+      questionNumber: questionNumber
+    });
+  }
+
   async function recordEvent(attemptId, userId, eventType, payload) {
     await db.from("assessment_events").insert({
       attempt_id: attemptId,
@@ -471,6 +482,7 @@ function createCheckinService(deps) {
       locale: catalog.locale,
       replace_guest_cookie: replaceGuestCookie
     });
+    await track("checkin_started", attempt.id, null);
 
     return {
       ok: true,
@@ -756,12 +768,9 @@ function createCheckinService(deps) {
         .from("assessment_attempts")
         .update({ current_question_number: nextQ, updated_at: stamp })
         .eq("id", attempt.id),
-      db.from("assessment_events").insert({
-        attempt_id: attempt.id,
-        user_id: attempt.user_id || null,
-        event_type: isSkipped ? "skip" : "answer",
-        payload: { question_number: questionNumber }
-      })
+      // Per-answer events go to the anonymous analytics table only (no user or
+      // attempt id), not to assessment_events.
+      track(isSkipped ? "question_skipped" : "question_answered", attempt.id, questionNumber)
     ]);
     if (results[0] && results[0].error) throw results[0].error;
     if (results[1] && results[1].error) throw results[1].error;
@@ -968,6 +977,7 @@ function createCheckinService(deps) {
       await recordEvent(attempt.id, attempt.user_id, "score", {
         scoring_version_id: scoringVersion.id
       });
+      await track("checkin_completed", attempt.id, null);
     }
 
     return {

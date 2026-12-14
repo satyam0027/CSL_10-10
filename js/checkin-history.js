@@ -187,5 +187,132 @@
     }
   }
 
+  // ---- Your data: download and delete (each behind a confirmation step) ----
+  var dataStatus = root.querySelector("[data-data-status]");
+  var csrfToken = "";
+
+  function setDataStatus(text) {
+    if (dataStatus) dataStatus.textContent = text || "";
+  }
+
+  function toggle(node, show) {
+    if (node) node.hidden = !show;
+  }
+
+  function q(name) {
+    return root.querySelector("[" + name + "]");
+  }
+
+  async function ensureCsrf() {
+    if (csrfToken) return csrfToken;
+    var response = await fetch("/api/csrf", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" }
+    });
+    var data = await response.json().catch(function () {
+      return {};
+    });
+    csrfToken = (data && (data.csrf_token || (data.data && data.data.csrf_token))) || "";
+    return csrfToken;
+  }
+
+  async function downloadData() {
+    setDataStatus("Preparing your file…");
+    try {
+      var response = await fetch("/api/checkin/mydata", {
+        method: "GET",
+        credentials: "same-origin",
+        headers: withDeviceHeader({ Accept: "application/json" })
+      });
+      if (!response.ok) {
+        setDataStatus("We could not prepare your file. Please try again.");
+        return;
+      }
+      var blob = await response.blob();
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement("a");
+      link.href = url;
+      link.download = "curesoullife-checkin-data.json";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(function () {
+        URL.revokeObjectURL(url);
+      }, 1000);
+      setDataStatus("Your file has been downloaded.");
+    } catch (_err) {
+      setDataStatus("We could not prepare your file. Please try again.");
+    }
+  }
+
+  async function deleteData() {
+    var word = q("data-delete-word");
+    if (!word || String(word.value || "").trim() !== "DELETE") {
+      setDataStatus("Please type DELETE to confirm.");
+      return;
+    }
+    setDataStatus("Deleting…");
+    try {
+      var token = await ensureCsrf();
+      var response = await fetch("/api/checkin/mydata", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: withDeviceHeader({
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          "x-csrf-token": token
+        }),
+        body: JSON.stringify({ action: "delete", confirm: "DELETE" })
+      });
+      var body = await response.json().catch(function () {
+        return {};
+      });
+      if (!response.ok || !body.ok) {
+        setDataStatus("We could not delete your data. Nothing was lost; please try again.");
+        return;
+      }
+      word.value = "";
+      toggle(q("data-delete-confirm"), false);
+      toggle(q("data-delete-step1"), true);
+      setDataStatus("Your check-in data has been deleted.");
+      load().then(function () {
+        setDataStatus("Your check-in data has been deleted.");
+      });
+    } catch (_err) {
+      setDataStatus("We could not delete your data. Please try again.");
+    }
+  }
+
+  function wire(name, handler) {
+    var node = q(name);
+    if (node) node.addEventListener("click", handler);
+  }
+
+  wire("data-download-open", function () {
+    toggle(q("data-download-step1"), false);
+    toggle(q("data-download-confirm"), true);
+    setDataStatus("");
+  });
+  wire("data-download-cancel", function () {
+    toggle(q("data-download-confirm"), false);
+    toggle(q("data-download-step1"), true);
+  });
+  wire("data-download-go", function () {
+    toggle(q("data-download-confirm"), false);
+    toggle(q("data-download-step1"), true);
+    downloadData();
+  });
+  wire("data-delete-open", function () {
+    toggle(q("data-delete-step1"), false);
+    toggle(q("data-delete-confirm"), true);
+    setDataStatus("");
+  });
+  wire("data-delete-cancel", function () {
+    toggle(q("data-delete-confirm"), false);
+    toggle(q("data-delete-step1"), true);
+  });
+  wire("data-delete-go", deleteData);
+
   load();
 })();

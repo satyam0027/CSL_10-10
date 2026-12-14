@@ -57,6 +57,9 @@ const PERMISSIONS = {
   "instructor:courses_assigned": ["staff", "admin"],
   "instructor:enrolment_progress": ["staff", "admin"],
 
+  // Check-in analytics: counts only (no individual answers or scores).
+  "checkin:analytics_read": ["staff", "admin"],
+
   "admin:console": ["admin"],
   "admin:owner": ["admin"],
   "admin:content": ["admin"],

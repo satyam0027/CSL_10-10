@@ -124,6 +124,36 @@
           <div data-compare-result role="status" aria-live="polite"></div>
         </section>
 
+        <section class="checkin-result-block" data-data-panel aria-labelledby="checkin-data-title">
+          <h2 id="checkin-data-title">Your data</h2>
+
+          <p>You can download a copy of everything your check-ins hold, or delete it.</p>
+
+          <div data-download-step1>
+            <button type="button" class="app-btn app-btn-quiet" data-download-open>Download my data</button>
+          </div>
+          <div data-download-confirm hidden>
+            <p>The file lists your answers and scores. Keep it somewhere private.</p>
+            <button type="button" class="app-btn" data-download-go>Download the file</button>
+            <button type="button" class="app-btn app-btn-quiet" data-download-cancel>Cancel</button>
+          </div>
+
+          <div data-delete-step1>
+            <button type="button" class="app-btn app-btn-quiet" data-delete-open>Delete my check-in data</button>
+          </div>
+          <div data-delete-confirm hidden>
+            <p>This removes your answers, your scores and any report file we hold for you. Payment records are kept for accounting. It cannot be undone.</p>
+            <p class="checkin-history-pick">
+              <label for="checkin-delete-word">Type DELETE to confirm</label>
+              <input id="checkin-delete-word" type="text" autocomplete="off" data-delete-word>
+            </p>
+            <button type="button" class="app-btn" data-delete-go>Permanently delete</button>
+            <button type="button" class="app-btn app-btn-quiet" data-delete-cancel>Cancel</button>
+          </div>
+
+          <p class="checkin-status" data-data-status role="status" aria-live="polite"></p>
+        </section>
+
         <p class="checkin-result-actions">
           <a class="app-btn app-btn-quiet" href="/app/assessment/">Back to the check-in</a>
         </p>
