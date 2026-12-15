@@ -65,6 +65,7 @@ test("buildHomeDashboard works without preferences", async () => {
         slug: "test-morning-breath",
         title: "Morning Breath (TEST)",
         duration_seconds: 600,
+        publication_status: "published",
         is_published: true,
         sort_order: 1
       }

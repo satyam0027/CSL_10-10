@@ -60,6 +60,11 @@ const PERMISSIONS = {
   // Check-in analytics: counts only (no individual answers or scores).
   "checkin:analytics_read": ["staff", "admin"],
 
+  // Part 6 practices CMS — no new roles; staff and admin only.
+  "practice:edit": ["staff", "admin"],
+  "practice:review": ["staff", "admin"],
+  "practice:publish": ["staff", "admin"],
+
   "admin:console": ["admin"],
   "admin:owner": ["admin"],
   "admin:content": ["admin"],

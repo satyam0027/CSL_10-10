@@ -15,6 +15,7 @@ function seed(store) {
         slug: "test-yoga-nidra-short",
         title: "Yoga Nidra Short (TEST)",
         duration_seconds: 100,
+        publication_status: "published",
         is_published: true
       }
     ]

@@ -85,6 +85,7 @@ test("admin settings can set featured announcement section module and map", asyn
         id: "p1",
         slug: "morning-breath",
         title: "Morning Breath",
+        publication_status: "published",
         is_published: true,
         sort_order: 1
       }

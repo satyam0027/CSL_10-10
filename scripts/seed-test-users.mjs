@@ -298,27 +298,86 @@ async function ensureRecommendationMap(admin, row) {
   return data;
 }
 
-async function seedSharedCatalog(admin) {
+/**
+ * Fake practice_media row so test-* practices can pass the Part 6 publish gate.
+ * streaming key is synthetic (no real file required for catalogue seed).
+ */
+function buildTestPracticeMediaRow(practiceId, approverUserId) {
+  const now = new Date().toISOString();
+  return {
+    practice_id: practiceId,
+    streaming_file_key: "practices/" + practiceId + "/v1/test-stream.mp3",
+    cover_image_key: null,
+    transcript_key: null,
+    master_file_key: null,
+    rights_note: "TEST synthetic rights confirmation (not production).",
+    rights_confirmed: true,
+    reviewer: approverUserId,
+    reviewed_at: now,
+    approved_by: approverUserId,
+    content_version: 1,
+    updated_at: now
+  };
+}
+
+/**
+ * Seed TEST practices as draft → practice_media → published.
+ * Requires Part 6 proposed migrations applied (publication_status + practice_media).
+ * Do not set is_published=true alone (sync trigger rejects that).
+ */
+async function seedTestPracticesPublished(admin, approverUserId) {
+  if (!approverUserId) {
+    throw new Error("seedTestPracticesPublished requires approverUserId (test admin public.users id)");
+  }
   const practices = [];
   for (const p of PRACTICE_SEEDS) {
-    practices.push(
-      await upsertBySlug(
-        admin,
-        "practices",
-        {
-          slug: p.slug,
-          title: p.title,
-          summary: "Synthetic TEST practice stub. No medical claims.",
-          duration_seconds: p.duration_seconds,
-          is_published: true,
-          sort_order: p.sort_order,
-          metadata: { seed: "part04", synthetic: true, tags: p.tags || [] },
-          updated_at: new Date().toISOString()
-        },
-        "slug"
-      )
+    const stamp = new Date().toISOString();
+    // 1) Upsert catalogue fields only — do not touch is_published / publication_status
+    // here. Changing one without the other on an existing published row trips the sync trigger.
+    const row = await upsertBySlug(
+      admin,
+      "practices",
+      {
+        slug: p.slug,
+        title: p.title,
+        summary: "Synthetic TEST practice stub. No medical claims.",
+        duration_seconds: p.duration_seconds,
+        access_level: "open",
+        language: "en",
+        sort_order: p.sort_order,
+        metadata: { seed: "part04", synthetic: true, tags: p.tags || [] },
+        updated_at: stamp
+      },
+      "slug"
     );
+
+    // 2) Media + rights + approval (fake streaming key) before any publish.
+    const { error: mediaErr } = await admin.from("practice_media").upsert(
+      buildTestPracticeMediaRow(row.id, approverUserId),
+      { onConflict: "practice_id" }
+    );
+    if (mediaErr) throw mediaErr;
+
+    // 3) Publish: set status and is_published together so a draft→published
+    // update is not rejected by the sync trigger (false+published mid-row).
+    const { data: published, error: pubErr } = await admin
+      .from("practices")
+      .update({
+        publication_status: "published",
+        is_published: true,
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", row.id)
+      .select("*")
+      .single();
+    if (pubErr) throw pubErr;
+    practices.push(published);
   }
+  return practices;
+}
+
+async function seedSharedCatalog(admin, approverUserId) {
+  const practices = await seedTestPracticesPublished(admin, approverUserId);
 
   const learningItems = [];
   for (const item of LEARNING_SEEDS) {
@@ -792,12 +851,24 @@ async function main() {
   });
   const store = createSupabaseAuthStore(admin);
 
-  // Shared catalogue first so all six personas reference the same rows.
-  const catalog = await seedSharedCatalog(admin);
-
+  // Ops accounts first so test.admin exists in public.users for practice_media.approved_by.
   const results = [];
-  const allAccounts = OPS_ACCOUNTS.concat(PERSONA_ACCOUNTS);
-  for (const account of allAccounts) {
+  for (const account of OPS_ACCOUNTS) {
+    const password = makePassword();
+    const row = await ensureAccount(admin, store, account, password);
+    results.push(row);
+  }
+  const adminRow = results.find(function (r) {
+    return r.key === "admin";
+  });
+  if (!adminRow || !adminRow.user_id) {
+    throw new Error("test admin account missing after seed");
+  }
+
+  // Shared catalogue so all six personas reference the same rows.
+  const catalog = await seedSharedCatalog(admin, adminRow.user_id);
+
+  for (const account of PERSONA_ACCOUNTS) {
     const password = makePassword();
     const row = await ensureAccount(admin, store, account, password);
     results.push(row);
@@ -887,7 +958,18 @@ async function main() {
   );
 }
 
-main().catch(function (err) {
-  console.error(String(err && err.message ? err.message : err));
-  process.exit(1);
-});
+export {
+  PRACTICE_SEEDS,
+  buildTestPracticeMediaRow,
+  seedTestPracticesPublished,
+  seedSharedCatalog
+};
+
+const isDirectRun =
+  process.argv[1] && path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1]);
+if (isDirectRun) {
+  main().catch(function (err) {
+    console.error(String(err && err.message ? err.message : err));
+    process.exit(1);
+  });
+}

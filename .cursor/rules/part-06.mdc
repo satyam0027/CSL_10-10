@@ -1,0 +1,17 @@
+---
+description: Part 6 Digital Practices Library rules
+alwaysApply: true
+---
+- Work only on branch feature/part-6-practices. Never touch main.
+- Never print, log or ask for secret keys. Secrets live only in .env.local and Vercel Preview.
+- Media goes in private Supabase Storage buckets behind a storage adapter. No AWS. No public media addresses.
+- Keep existing public URLs /guided-practices/<slug>.
+- No new roles. Use permissions.
+- Extend existing Part 3 and Part 4 content, progress and saved tables. Do not create copies.
+- A practice is Published only with audio uploaded, rights confirmed and reviewer approval.
+- Completion is 90 percent real listened time, kept as a setting.
+- Analytics hold no personal data and no search text.
+- Every API address with two or more segments after the group needs a vercel.json rewrite and a routing test. Add routes to existing catch-all files. Keep function count at 12 or fewer.
+- Show me every migration before applying. Apply to csl-test only.
+- Row security on and forced for every new table.
+- Explain every change in plain language.
