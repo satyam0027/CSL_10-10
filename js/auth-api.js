@@ -531,6 +531,34 @@
     return post("/api/admin/settings", body);
   }
 
+  async function adminPracticesList(includeFeatured) {
+    var url = "/api/admin/practices";
+    if (includeFeatured) url += "?include=featured";
+    var response = await fetch(url, {
+      method: "GET",
+      credentials: "include",
+      headers: { Accept: "application/json" }
+    });
+    return parseJson(response);
+  }
+
+  async function adminPracticeGet(practiceId) {
+    var response = await fetch(
+      "/api/admin/practices?id=" + encodeURIComponent(practiceId),
+      {
+        method: "GET",
+        credentials: "include",
+        headers: { Accept: "application/json" }
+      }
+    );
+    return parseJson(response);
+  }
+
+  function adminPracticesAction(action, payload) {
+    var body = Object.assign({}, payload || {}, { action: action });
+    return post("/api/admin/practices", body);
+  }
+
   return {
     ensureCsrf: ensureCsrf,
     getAuthFlags: getAuthFlags,
@@ -579,6 +607,9 @@
     adminMarketingExport: adminMarketingExport,
     adminSettingsOverview: adminSettingsOverview,
     adminSettingsAction: adminSettingsAction,
+    adminPracticesList: adminPracticesList,
+    adminPracticeGet: adminPracticeGet,
+    adminPracticesAction: adminPracticesAction,
     getOrCreateDeviceId: getOrCreateDeviceId,
     clearMemberClientState: clearMemberClientState
   };

@@ -627,6 +627,82 @@ function createMemoryAuthStore() {
         });
     },
 
+    async listPracticesAdmin(opts) {
+      const map = this._practices || (this._practices = new Map());
+      const limit = (opts && opts.limit) || 200;
+      return Array.from(map.values())
+        .sort(function (a, b) {
+          return (a.sort_order || 0) - (b.sort_order || 0) || String(a.title).localeCompare(String(b.title));
+        })
+        .slice(0, limit)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async createPractice(row) {
+      const map = this._practices || (this._practices = new Map());
+      const practice = Object.assign(
+        {
+          id: id(),
+          is_published: false,
+          publication_status: "draft",
+          publish_date: null,
+          sort_order: 0,
+          metadata: {},
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        },
+        row || {}
+      );
+      map.set(practice.id, practice);
+      return { ...practice };
+    },
+
+    async updatePractice(practiceId, patch) {
+      const map = this._practices || (this._practices = new Map());
+      const existing = map.get(practiceId);
+      if (!existing) throw new Error("practice_not_found");
+      const next = Object.assign({}, existing, patch || {}, {
+        updated_at: new Date().toISOString()
+      });
+      if (next.publication_status === "published") next.is_published = true;
+      if (
+        next.publication_status === "draft" ||
+        next.publication_status === "unpublished" ||
+        next.publication_status === "archived" ||
+        next.publication_status === "review"
+      ) {
+        if (next.publication_status !== "published") next.is_published = false;
+      }
+      map.set(practiceId, next);
+      return { ...next };
+    },
+
+    async getPracticeMedia(practiceId) {
+      const map = this._practiceMedia || (this._practiceMedia = new Map());
+      const row = map.get(practiceId);
+      return row ? { ...row } : null;
+    },
+
+    async upsertPracticeMedia(row) {
+      const map = this._practiceMedia || (this._practiceMedia = new Map());
+      const practiceId = row.practice_id;
+      const existing = map.get(practiceId) || {
+        id: id(),
+        practice_id: practiceId,
+        content_version: 1,
+        rights_confirmed: false,
+        created_at: new Date().toISOString()
+      };
+      const next = Object.assign({}, existing, row, {
+        practice_id: practiceId,
+        updated_at: new Date().toISOString()
+      });
+      map.set(practiceId, next);
+      return { ...next };
+    },
+
     async getLearningItemById(itemId) {
       const map = this._learningItems || (this._learningItems = new Map());
       const row = map.get(itemId);

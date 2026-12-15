@@ -663,6 +663,100 @@ function createSupabaseAuthStore(client) {
       return data || [];
     },
 
+    async listPracticesAdmin(opts) {
+      const limit = (opts && opts.limit) || 200;
+      const { data, error } = await client
+        .from("practices")
+        .select("*")
+        .order("sort_order", { ascending: true })
+        .order("title", { ascending: true })
+        .limit(limit);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async createPractice(row) {
+      const { data, error } = await client
+        .from("practices")
+        .insert({
+          slug: row.slug,
+          title: row.title,
+          summary: row.summary || null,
+          duration_seconds: row.duration_seconds != null ? row.duration_seconds : null,
+          category: row.category || null,
+          language: row.language || "en",
+          difficulty: row.difficulty || null,
+          access_level: row.access_level || "open",
+          publication_status: row.publication_status || "draft",
+          is_published: row.is_published === true,
+          publish_date: row.publish_date || null,
+          preparation: row.preparation || null,
+          precautions: row.precautions || null,
+          sort_order: row.sort_order != null ? row.sort_order : 0,
+          metadata: row.metadata || {},
+          updated_at: new Date().toISOString()
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async updatePractice(practiceId, patch) {
+      const payload = Object.assign({}, patch || {}, {
+        updated_at: new Date().toISOString()
+      });
+      const { data, error } = await client
+        .from("practices")
+        .update(payload)
+        .eq("id", practiceId)
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async getPracticeMedia(practiceId) {
+      const { data, error } = await client
+        .from("practice_media")
+        .select("*")
+        .eq("practice_id", practiceId)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async upsertPracticeMedia(row) {
+      const practiceId = row.practice_id;
+      const payload = {
+        practice_id: practiceId,
+        streaming_file_key:
+          row.streaming_file_key !== undefined ? row.streaming_file_key : undefined,
+        cover_image_key: row.cover_image_key !== undefined ? row.cover_image_key : undefined,
+        transcript_key: row.transcript_key !== undefined ? row.transcript_key : undefined,
+        master_file_key: row.master_file_key !== undefined ? row.master_file_key : undefined,
+        rights_note: row.rights_note !== undefined ? row.rights_note : undefined,
+        rights_confirmed:
+          row.rights_confirmed !== undefined ? !!row.rights_confirmed : undefined,
+        reviewer: row.reviewer !== undefined ? row.reviewer : undefined,
+        reviewed_at: row.reviewed_at !== undefined ? row.reviewed_at : undefined,
+        approved_by: row.approved_by !== undefined ? row.approved_by : undefined,
+        content_version:
+          row.content_version !== undefined ? Number(row.content_version) || 1 : undefined,
+        updated_at: new Date().toISOString()
+      };
+      Object.keys(payload).forEach(function (key) {
+        if (payload[key] === undefined) delete payload[key];
+      });
+      const { data, error } = await client
+        .from("practice_media")
+        .upsert(payload, { onConflict: "practice_id" })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
     async getLearningItemById(itemId) {
       const { data, error } = await client
         .from("learning_items")

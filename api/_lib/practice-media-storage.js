@@ -200,10 +200,104 @@ function isMediaReadyToPublish(media) {
   return !!(key && media.rights_confirmed === true && media.approved_by);
 }
 
+const KIND_MIME = {
+  audio: ["audio/mpeg", "audio/mp4", "audio/aac", "audio/wav", "audio/x-wav", "audio/ogg"],
+  cover: ["image/jpeg", "image/png", "image/webp"],
+  transcript: ["text/vtt", "text/plain"]
+};
+
+function normalizeMime(contentType) {
+  return String(contentType || "")
+    .split(";")[0]
+    .trim()
+    .toLowerCase();
+}
+
+function assertAllowedStreamUpload(kind, contentType, sizeBytes) {
+  const k = String(kind || "").trim();
+  const allowed = KIND_MIME[k];
+  if (!allowed) {
+    const err = new Error("invalid_upload_kind");
+    err.code = "invalid_upload_kind";
+    throw err;
+  }
+  const mime = normalizeMime(contentType);
+  if (allowed.indexOf(mime) === -1) {
+    const err = new Error("file_type_not_allowed");
+    err.code = "file_type_not_allowed";
+    err.message =
+      "That file type is not allowed for " +
+      k +
+      ". Use an allowed " +
+      k +
+      " format.";
+    throw err;
+  }
+  const size = Number(sizeBytes);
+  if (!Number.isFinite(size) || size <= 0) {
+    const err = new Error("invalid_file_size");
+    err.code = "invalid_file_size";
+    throw err;
+  }
+  if (size > STREAM_MAX_BYTES) {
+    const err = new Error("file_too_large");
+    err.code = "file_too_large";
+    err.message = "Files must be 50 MB or smaller.";
+    throw err;
+  }
+  return { kind: k, contentType: mime, sizeBytes: size };
+}
+
+/**
+ * Short-lived signed upload URL so the browser can PUT directly to the
+ * private stream bucket (avoids Vercel request size limits).
+ */
+async function createStreamingSignedUploadUrl(db, storageKey, options) {
+  await ensurePracticeBuckets(db);
+  const key = assertKey(storageKey);
+  const seconds = (options && options.expiresIn) || SIGNED_URL_SECONDS;
+  const { data, error } = await db.storage.from(STREAM_BUCKET).createSignedUploadUrl(key);
+  if (error) throw error;
+  return {
+    bucket: STREAM_BUCKET,
+    key: key,
+    path: data && data.path ? data.path : key,
+    token: data && data.token ? data.token : null,
+    upload_url: data && (data.signedUrl || data.signedURL) ? data.signedUrl || data.signedURL : null,
+    expires_in: seconds
+  };
+}
+
+/** Confirm an object exists in the stream bucket and return size/type when available. */
+async function getStreamObjectInfo(db, storageKey) {
+  const key = assertKey(storageKey);
+  const parts = key.split("/");
+  const filename = parts.pop();
+  const folder = parts.join("/");
+  const { data, error } = await db.storage.from(STREAM_BUCKET).list(folder || "", {
+    search: filename,
+    limit: 100
+  });
+  if (error) throw error;
+  const row = (data || []).find(function (item) {
+    return item && item.name === filename;
+  });
+  if (!row) return null;
+  const meta = row.metadata || {};
+  return {
+    key: key,
+    size: Number(meta.size != null ? meta.size : row.size) || null,
+    contentType: normalizeMime(meta.mimetype || meta.contentType || "")
+  };
+}
+
 module.exports = {
   STREAM_BUCKET,
   MASTER_BUCKET,
   SIGNED_URL_SECONDS,
+  STREAM_MAX_BYTES,
+  STREAM_MIME,
+  KIND_MIME,
   ensurePracticeBuckets,
   streamingKeyFor,
   masterKeyFor,
@@ -211,6 +305,10 @@ module.exports = {
   uploadMasterObject,
   createStreamingSignedUrl,
   createMasterSignedUrl,
+  createStreamingSignedUploadUrl,
+  getStreamObjectInfo,
+  assertAllowedStreamUpload,
+  normalizeMime,
   removeStreamObjects,
   removeMasterObjects,
   isMediaReadyToPublish
