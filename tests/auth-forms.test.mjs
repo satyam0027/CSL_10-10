@@ -11,6 +11,8 @@ import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const AuthReturn = require("../js/auth-return.js");
+globalThis.CSLAuthReturn = AuthReturn;
+const AuthForms = require("../js/auth-forms.js");
 
 describe("post-auth return destinations", () => {
   test("Join Free / missing return falls back to /app/", () => {
@@ -33,6 +35,37 @@ describe("post-auth return destinations", () => {
   test("no external redirects", () => {
     assert.equal(AuthReturn.sanitizeReturnPath("//evil.example"), "/app/");
     assert.equal(AuthReturn.sanitizeReturnPath("javascript:alert(1)"), "/app/");
+  });
+
+  test("login from the player returns to the same slug path", () => {
+    const playerPath = "/app/practices/player/?slug=test-yoga-nidra-short";
+    assert.equal(AuthForms.safePostAuthPath(playerPath), playerPath);
+    assert.equal(
+      AuthReturn.getReturnPathFromSearch(
+        "?return=" + encodeURIComponent(playerPath)
+      ),
+      playerPath
+    );
+  });
+
+  test("unsafe return values fall back or drop the unsafe part", () => {
+    assert.equal(AuthForms.safePostAuthPath("https://evil.example"), "/app/");
+    assert.equal(AuthForms.safePostAuthPath("//evil.example"), "/app/");
+    assert.equal(AuthForms.safePostAuthPath("/\\evil.example"), "/app/");
+    assert.equal(AuthForms.safePostAuthPath("/app/%5cevil"), "/app/");
+    assert.equal(AuthForms.safePostAuthPath("/app/../x"), "/app/");
+    assert.equal(
+      AuthForms.safePostAuthPath("/app/practices/player/?slug=ok&next=https://evil.example"),
+      "/app/practices/player/?slug=ok"
+    );
+    assert.equal(
+      AuthReturn.getReturnPathFromSearch("?return=" + encodeURIComponent("https://evil.example")),
+      "/app/"
+    );
+    assert.equal(
+      AuthReturn.getReturnPathFromSearch("?return=" + encodeURIComponent("//evil.example")),
+      "/app/"
+    );
   });
 });
 

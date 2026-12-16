@@ -57,6 +57,15 @@
     return "/app/login/index.html?return=" + encodeURIComponent(ret);
   }
 
+  function playErrorMessage(status) {
+    var code = Number(status) || 0;
+    if (code === 401) return "Please sign in again";
+    if (code === 403) return "This practice is not available for your account";
+    if (code === 404) return "This practice is not available.";
+    if (code === 429) return "Please wait a moment and try again";
+    return "Something went wrong. Please try again.";
+  }
+
   function pauseOtherAudio(current) {
     var nodes = document.querySelectorAll("audio");
     for (var i = 0; i < nodes.length; i += 1) {
@@ -142,9 +151,9 @@
     }
 
     async function sendAnalytics(name) {
-      if (!Auth || !Auth.postPracticePlay) return;
+      if (!Auth || !Auth.memberPracticePlayPost) return;
       try {
-        await Auth.postPracticePlay({ action: "event", slug: slug, event_name: name });
+        await Auth.memberPracticePlayPost({ action: "event", slug: slug, event_name: name });
       } catch (e) {
         /* analytics must never block listening */
       }
@@ -236,10 +245,10 @@
     }
 
     async function refreshLink(continuePlay) {
-      if (!Auth || !Auth.postPracticePlay) return false;
-      var result = await Auth.postPracticePlay({ action: "refresh", slug: slug });
+      if (!Auth || !Auth.memberPracticePlayPost) return false;
+      var result = await Auth.memberPracticePlayPost({ action: "refresh", slug: slug });
       if (!result.ok || !result.data || !result.data.play_url) {
-        showError("The listening link failed. Please try again.", true);
+        showError(playErrorMessage(result && result.status), true);
         return false;
       }
       showError("", false);
@@ -255,7 +264,7 @@
         if (ok) return;
       }
       if (audio) audio.pause();
-      showError("The listening link failed. Please try again.", true);
+      showError("Something went wrong. Please try again.", true);
     }
 
     async function loadPractice() {
@@ -263,8 +272,8 @@
         showError("This practice is not available.", false);
         return;
       }
-      if (!Auth || !Auth.getMe || !Auth.getPracticePlay) {
-        showError("Please sign in to listen.", false);
+      if (!Auth || !Auth.getMe || !Auth.memberPracticePlayGet) {
+        showError("Something went wrong. Please try again.", false);
         return;
       }
       if (Auth.ensureCsrf) await Auth.ensureCsrf();
@@ -275,17 +284,13 @@
         return;
       }
 
-      var result = await Auth.getPracticePlay(slug);
-      if (result.status === 401) {
-        window.location.replace(loginHref(slug));
-        return;
-      }
-      if (result.status === 404 || result.status === 403) {
-        showError("This practice is not available.", false);
-        return;
-      }
+      var result = await Auth.memberPracticePlayGet(slug);
       if (!result.ok || !result.data || !result.data.play_url) {
-        showError("The listening link failed. Please try again.", true);
+        var status = result && result.status;
+        showError(
+          playErrorMessage(status),
+          status !== 401 && status !== 403 && status !== 404
+        );
         return;
       }
 
@@ -469,13 +474,14 @@
     });
 
     loadPractice().catch(function () {
-      showError("The listening link failed. Please try again.", true);
+      showError("Something went wrong. Please try again.", true);
     });
   }
 
   return {
     boot: boot,
     countRealPlaybackDelta: countRealPlaybackDelta,
-    formatTime: formatTime
+    formatTime: formatTime,
+    playErrorMessage: playErrorMessage
   };
 });

@@ -66,10 +66,12 @@ describe("sanitizeReturnPath rejects unsafe values", () => {
     assert.equal(sanitizeReturnPath("/app/practices\\..\\login"), AUTH_RETURN_FALLBACK);
     assert.equal(sanitizeReturnPath("/app/%5c..%5c"), AUTH_RETURN_FALLBACK);
     assert.equal(sanitizeReturnPath("/app/%5Csecret"), AUTH_RETURN_FALLBACK);
+    assert.equal(sanitizeReturnPath("/\\evil.example"), AUTH_RETURN_FALLBACK);
   });
 
   test("rejects path traversal and empty values", () => {
     assert.equal(sanitizeReturnPath("/app/../login/"), AUTH_RETURN_FALLBACK);
+    assert.equal(sanitizeReturnPath("/app/../x"), AUTH_RETURN_FALLBACK);
     assert.equal(sanitizeReturnPath("/guided-practices/../../etc/passwd"), AUTH_RETURN_FALLBACK);
     assert.equal(sanitizeReturnPath(""), AUTH_RETURN_FALLBACK);
     assert.equal(sanitizeReturnPath(null), AUTH_RETURN_FALLBACK);
@@ -83,6 +85,10 @@ describe("sanitizeReturnPath rejects unsafe values", () => {
       "/app/practices/player/?slug=test-yoga-nidra-short"
     );
     assert.equal(sanitizeReturnPath("/app/practices/?next=https://evil.example"), "/app/practices/");
+    assert.equal(
+      sanitizeReturnPath("/app/practices/player/?slug=test-yoga-nidra-short&next=https://evil.example"),
+      "/app/practices/player/?slug=test-yoga-nidra-short"
+    );
     assert.equal(sanitizeReturnPath("/about/?next=/app/"), AUTH_RETURN_FALLBACK);
   });
 });

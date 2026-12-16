@@ -301,7 +301,7 @@
     return parseJson(response);
   }
 
-  async function getPracticePlay(slug) {
+  async function memberPracticePlayGet(slug) {
     var qs = new URLSearchParams();
     qs.set("slug", slug || "");
     var response = await fetch("/api/member/practice-play?" + qs.toString(), {
@@ -312,7 +312,7 @@
     return parseJson(response);
   }
 
-  async function postPracticePlay(payload) {
+  async function memberPracticePlayPost(payload) {
     var token = await ensureCsrf();
     var response = await fetch("/api/member/practice-play", {
       method: "POST",
@@ -659,8 +659,10 @@
     getMemberHome: getMemberHome,
     getMemberActivity: getMemberActivity,
     postMemberActivity: postMemberActivity,
-    getPracticePlay: getPracticePlay,
-    postPracticePlay: postPracticePlay,
+    memberPracticePlayGet: memberPracticePlayGet,
+    memberPracticePlayPost: memberPracticePlayPost,
+    getPracticePlay: memberPracticePlayGet,
+    postPracticePlay: memberPracticePlayPost,
     getNotifications: getNotifications,
     postNotifications: postNotifications,
     patchReminderPreferences: patchReminderPreferences,

@@ -58,16 +58,22 @@
       : AuthReturn.sanitizeReturnPath(null, fallback);
   }
 
-  function goAfterAuth(destination) {
+  function safePostAuthPath(destination) {
     var raw = String(destination || "/app/");
-    var pathOnly = raw.split("?")[0].split("#")[0];
     var safePath =
       AuthReturn && AuthReturn.sanitizeReturnPath
-        ? AuthReturn.sanitizeReturnPath(pathOnly)
+        ? AuthReturn.sanitizeReturnPath(raw)
         : "/app/";
     if (!safePath || safePath.charAt(0) !== "/" || safePath.charAt(1) === "/") {
       safePath = "/app/";
     }
+    return safePath;
+  }
+
+  function goAfterAuth(destination) {
+    var raw = String(destination || "/app/");
+    var pathOnly = raw.split("?")[0].split("#")[0];
+    var safePath = safePostAuthPath(raw);
 
     if (pathOnly === "/app/onboarding" || pathOnly === "/app/onboarding/") {
       var nested = "/app/";
@@ -835,6 +841,8 @@
   return {
     mount: mount,
     mountAll: mountAll,
-    resolveDestination: resolveDestination
+    resolveDestination: resolveDestination,
+    safePostAuthPath: safePostAuthPath,
+    goAfterAuth: goAfterAuth
   };
 });
