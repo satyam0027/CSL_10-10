@@ -42,7 +42,10 @@ body.app-body {
   padding-left: var(--app-safe-left);
   padding-right: var(--app-safe-right);
 }
-body.has-player-slot { --app-player-h: 96px; }
+body.has-player-slot {
+  --app-player-h: 96px;
+  --app-chrome-bottom: calc(var(--app-tabbar-h) + var(--app-player-h) + var(--app-actions-h) + var(--app-safe-bottom));
+}
 body.has-sticky-actions { --app-actions-h: 84px; }
 body.app-nav-lock { overflow: hidden; }
 
@@ -1189,6 +1192,22 @@ body.app-nav-lock { overflow: hidden; }
 }
 .aplay-live .aplay-tools {
   grid-template-columns: 1fr;
+}
+.app-player.is-resume .aplay-play,
+.app-player.is-resume .app-resume-title {
+  cursor: pointer;
+  text-decoration: none;
+}
+.app-player.is-resume .app-resume-title {
+  display: block;
+  min-height: 44px;
+  line-height: 44px;
+  color: var(--app-ink);
+}
+.app-player.is-resume .aplay-play:focus-visible,
+.app-player.is-resume .app-resume-title:focus-visible {
+  outline: 2px solid var(--app-forest);
+  outline-offset: 2px;
 }
 @media (min-width: 640px) {
   .aplay-live .aplay-tools {

@@ -142,6 +142,17 @@
     navigator.serviceWorker.register("/app/sw.js", { scope: "/" }).catch(function () {});
   }
 
+  (function loadPracticeMiniBar() {
+    if (document.querySelector("script[src='/js/practice-mini-bar.js'], script[data-practice-mini-bar]")) {
+      return;
+    }
+    var script = document.createElement("script");
+    script.src = "/js/practice-mini-bar.js";
+    script.defer = true;
+    script.setAttribute("data-practice-mini-bar-src", "");
+    document.body.appendChild(script);
+  })();
+
   var body = document.body;
   var sidebar = document.querySelector("[data-app-sidebar]");
   var backdrop = document.querySelector("[data-sidebar-backdrop]");

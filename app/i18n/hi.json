@@ -478,5 +478,10 @@
   "playerPage.title": "अभ्यास प्लेयर",
   "playerPage.durationLabel": "अवधि",
   "playerPage.preparation": "तैयारी",
-  "playerPage.precautions": "सावधानियाँ"
+  "playerPage.precautions": "सावधानियाँ",
+
+  "miniBar.region": "पिछला अभ्यास जारी रखें",
+  "miniBar.label": "पिछला अभ्यास जारी रखें",
+  "miniBar.play": "चलाएँ",
+  "miniBar.note": "सहेजी गई जगह से प्लेयर खुलता है। प्लेबैक अपने आप शुरू नहीं होता।"
 }

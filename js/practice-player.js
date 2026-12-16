@@ -89,6 +89,69 @@
     }
   }
 
+  function sleepDeadlineMs(minutes, nowMs) {
+    var mins = Number(minutes);
+    var now = Number(nowMs);
+    if (!Number.isFinite(mins) || mins <= 0) return 0;
+    if (!Number.isFinite(now)) now = Date.now();
+    return now + mins * 60 * 1000;
+  }
+
+  function sleepDeadlineReached(deadlineMs, nowMs) {
+    var deadline = Number(deadlineMs);
+    var now = Number(nowMs);
+    if (!deadline || !Number.isFinite(deadline)) return false;
+    if (!Number.isFinite(now)) now = Date.now();
+    return now >= deadline;
+  }
+
+  function seekBySeconds(current, delta, duration) {
+    var pos = Number(current) || 0;
+    var next = pos + (Number(delta) || 0);
+    if (next < 0) next = 0;
+    var total = Number(duration) || 0;
+    if (total > 0 && next > total) next = total;
+    return next;
+  }
+
+  function mediaSessionApi() {
+    if (typeof navigator === "undefined") return null;
+    if (!("mediaSession" in navigator) || !navigator.mediaSession) return null;
+    return navigator.mediaSession;
+  }
+
+  function mediaSessionArtwork(origin) {
+    var base = String(origin || "");
+    return [
+      { src: base + "/assets/app/icon-192.png", sizes: "192x192", type: "image/png" },
+      { src: base + "/assets/app/icon-512.png", sizes: "512x512", type: "image/png" }
+    ];
+  }
+
+  function rememberLastPractice(slug, title) {
+    var Mini = typeof window !== "undefined" ? window.CSLPracticeMiniBar : null;
+    if (Mini && Mini.rememberLastPractice) {
+      return Mini.rememberLastPractice(slug, title);
+    }
+    try {
+      var safeSlug = String(slug || "")
+        .trim()
+        .toLowerCase();
+      var safeTitle = String(title || "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 120);
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(safeSlug) || !safeTitle) return null;
+      localStorage.setItem(
+        "csl-practice-resume",
+        JSON.stringify({ slug: safeSlug, title: safeTitle })
+      );
+      return { slug: safeSlug, title: safeTitle };
+    } catch (e) {
+      return null;
+    }
+  }
+
   function boot() {
     var page = document.querySelector("[data-practice-player]");
     if (!page) return;
@@ -126,10 +189,13 @@
     var lastMediaTime = 0;
     var unsavedDelta = 0;
     var saveTimer = null;
-    var sleepTimer = null;
+    var sleepDeadline = 0;
+    var sleepWatch = null;
     var refreshUsed = false;
     var wasPlaying = false;
     var ready = false;
+    var pendingResume = 0;
+    var mediaSessionBound = false;
 
     function setStatus(text) {
       if (statusEl) statusEl.textContent = text || "";
@@ -219,10 +285,18 @@
     }
 
     function clearSleep() {
-      if (sleepTimer) {
-        window.clearTimeout(sleepTimer);
-        sleepTimer = null;
+      sleepDeadline = 0;
+      if (sleepWatch) {
+        window.clearInterval(sleepWatch);
+        sleepWatch = null;
       }
+    }
+
+    function checkSleepDeadline() {
+      if (!sleepDeadline) return;
+      if (!sleepDeadlineReached(sleepDeadline, Date.now())) return;
+      clearSleep();
+      if (audio && !audio.paused) audio.pause();
     }
 
     function applySleep() {
@@ -231,9 +305,136 @@
       if (value === "off" || value === "end") return;
       var minutes = Number(value);
       if (!minutes) return;
-      sleepTimer = window.setTimeout(function () {
-        if (audio && !audio.paused) audio.pause();
-      }, minutes * 60 * 1000);
+      sleepDeadline = sleepDeadlineMs(minutes, Date.now());
+      sleepWatch = window.setInterval(checkSleepDeadline, 1000);
+      checkSleepDeadline();
+    }
+
+    function currentDuration() {
+      return duration || (audio && audio.duration) || 0;
+    }
+
+    function updateMediaSession() {
+      var session = mediaSessionApi();
+      if (!session || !audio) return;
+      try {
+        session.playbackState = audio.paused || audio.ended ? "paused" : "playing";
+      } catch (e) {
+        /* unsupported */
+      }
+      if (!audio.paused && typeof session.setPositionState === "function") {
+        var total = currentDuration();
+        var pos = audio.currentTime || 0;
+        if (total > 0 && pos <= total) {
+          try {
+            session.setPositionState({
+              duration: total,
+              playbackRate: audio.playbackRate || 1,
+              position: pos
+            });
+          } catch (e) {
+            /* ignore invalid position */
+          }
+        }
+      }
+    }
+
+    function setMediaSessionMetadata(title) {
+      var session = mediaSessionApi();
+      if (!session || typeof MediaMetadata === "undefined") return;
+      var origin = "";
+      try {
+        origin = window.location.origin || "";
+      } catch (e) {
+        origin = "";
+      }
+      try {
+        session.metadata = new MediaMetadata({
+          title: title || "Practice",
+          artist: "CureSoulLife",
+          artwork: mediaSessionArtwork(origin)
+        });
+      } catch (e) {
+        /* unsupported */
+      }
+    }
+
+    function bindMediaSession() {
+      var session = mediaSessionApi();
+      if (!session || typeof session.setActionHandler !== "function") return;
+      function setHandler(name, handler) {
+        try {
+          session.setActionHandler(name, handler);
+        } catch (e) {
+          /* action not supported */
+        }
+      }
+      setHandler("play", function () {
+        if (!audio || !ready) return;
+        pauseOtherAudio(audio);
+        audio.play().catch(function () {
+          handleLinkFailure();
+        });
+      });
+      setHandler("pause", function () {
+        if (audio) audio.pause();
+      });
+      setHandler("seekbackward", function () {
+        if (!audio) return;
+        audio.currentTime = seekBySeconds(audio.currentTime, -15, currentDuration());
+        updateMediaSession();
+      });
+      setHandler("seekforward", function () {
+        if (!audio) return;
+        audio.currentTime = seekBySeconds(audio.currentTime, 15, currentDuration());
+        updateMediaSession();
+      });
+      setHandler("seekto", function (details) {
+        if (!audio || !details || details.seekTime == null) return;
+        var total = currentDuration();
+        var next = Number(details.seekTime) || 0;
+        if (next < 0) next = 0;
+        if (total > 0 && next > total) next = total;
+        audio.currentTime = next;
+        updateMediaSession();
+      });
+      mediaSessionBound = true;
+    }
+
+    function clearMediaSession() {
+      var session = mediaSessionApi();
+      if (!session) return;
+      ["play", "pause", "seekbackward", "seekforward", "seekto"].forEach(function (name) {
+        try {
+          if (typeof session.setActionHandler === "function") session.setActionHandler(name, null);
+        } catch (e) {
+          /* ignore */
+        }
+      });
+      try {
+        session.metadata = null;
+      } catch (e) {
+        /* ignore */
+      }
+      try {
+        session.playbackState = "none";
+      } catch (e) {
+        /* ignore */
+      }
+      mediaSessionBound = false;
+    }
+
+    function applyPendingResume() {
+      if (!audio || !(pendingResume > 0)) return;
+      try {
+        audio.currentTime = pendingResume;
+        lastMediaTime = pendingResume;
+      } catch (e) {
+        return;
+      }
+      pendingResume = 0;
+      paintTimes();
+      updateMediaSession();
     }
 
     async function attachLink(playUrl, keepPosition, continuePlay) {
@@ -329,7 +530,12 @@
       }
       if (resumeBtn) resumeBtn.hidden = !(resumePosition > 0);
       paintFav();
+      rememberLastPractice(slug, data.title || "Practice");
+      setMediaSessionMetadata(data.title || "Practice");
+      bindMediaSession();
+      pendingResume = resumePosition > 0 ? resumePosition : 0;
       await attachLink(data.play_url, false, false);
+      applyPendingResume();
       ready = true;
       showError("", false);
       setStatus("Ready when you are. Playback does not start on its own.");
@@ -348,15 +554,18 @@
         paintPlay();
         startSaveLoop();
         applySleep();
+        updateMediaSession();
         sendAnalytics("practice_play");
       });
       audio.addEventListener("playing", function () {
         paintPlay();
+        updateMediaSession();
       });
       audio.addEventListener("pause", function () {
         wasPlaying = false;
         paintPlay();
         stopSaveLoop();
+        updateMediaSession();
         if (!audio.ended) {
           saveProgress("pause", false);
           sendAnalytics("practice_pause");
@@ -372,7 +581,13 @@
         seeking = false;
         lastMediaTime = audio.currentTime || 0;
         paintTimes();
+        updateMediaSession();
         saveProgress("seek", false);
+      });
+      audio.addEventListener("loadedmetadata", function () {
+        applyPendingResume();
+        paintTimes();
+        updateMediaSession();
       });
       audio.addEventListener("timeupdate", function () {
         var delta = countRealPlaybackDelta(
@@ -384,12 +599,15 @@
         if (delta > 0) unsavedDelta += delta;
         lastMediaTime = audio.currentTime || 0;
         paintTimes();
+        checkSleepDeadline();
+        updateMediaSession();
       });
       audio.addEventListener("ended", function () {
         wasPlaying = false;
         paintPlay();
         stopSaveLoop();
         clearSleep();
+        updateMediaSession();
         saveProgress("ended", false);
         setStatus("This practice has ended.");
       });
@@ -417,14 +635,13 @@
     if (backBtn) {
       backBtn.addEventListener("click", function () {
         if (!audio) return;
-        audio.currentTime = Math.max(0, (audio.currentTime || 0) - 15);
+        audio.currentTime = seekBySeconds(audio.currentTime, -15, currentDuration());
       });
     }
     if (fwdBtn) {
       fwdBtn.addEventListener("click", function () {
         if (!audio) return;
-        var total = duration || audio.duration || 0;
-        audio.currentTime = Math.min(total || audio.currentTime + 15, (audio.currentTime || 0) + 15);
+        audio.currentTime = seekBySeconds(audio.currentTime, 15, currentDuration());
       });
     }
     if (seekEl) {
@@ -494,9 +711,18 @@
     });
     window.addEventListener("pagehide", function () {
       saveProgress("exit", true);
+      clearMediaSession();
+    });
+    window.addEventListener("pageshow", function () {
+      checkSleepDeadline();
+      if (!mediaSessionBound && ready) bindMediaSession();
+      updateMediaSession();
     });
     document.addEventListener("visibilitychange", function () {
+      /* Screen lock and tab hide must not pause playback. */
+      checkSleepDeadline();
       if (document.visibilityState === "hidden") saveProgress("exit", true);
+      else updateMediaSession();
     });
 
     loadPractice().catch(function () {
@@ -509,6 +735,11 @@
     countRealPlaybackDelta: countRealPlaybackDelta,
     formatTime: formatTime,
     playErrorMessage: playErrorMessage,
-    playbackButtonView: playbackButtonView
+    playbackButtonView: playbackButtonView,
+    sleepDeadlineMs: sleepDeadlineMs,
+    sleepDeadlineReached: sleepDeadlineReached,
+    seekBySeconds: seekBySeconds,
+    mediaSessionArtwork: mediaSessionArtwork,
+    rememberLastPractice: rememberLastPractice
   };
 });

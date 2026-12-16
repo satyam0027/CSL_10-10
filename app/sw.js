@@ -1,4 +1,4 @@
-const CACHE_VERSION = "csl-app-shell-v15";
+const CACHE_VERSION = "csl-app-shell-v16";
 const CACHE = CACHE_VERSION;
 const OFFLINE_HELP = "/app/offline.html";
 
@@ -20,6 +20,7 @@ const SHELL = [
   "/js/onboarding-suggestions.js",
   "/js/onboarding.js",
   "/js/account.js",
+  "/js/practice-mini-bar.js",
   "/css/auth-forms.css",
   "/css/onboarding.css",
   "/css/account.css",
@@ -74,6 +75,7 @@ function isAppShellAsset(pathname) {
   if (pathname === "/js/auth-return.js" || pathname === "/js/auth-api.js" || pathname === "/js/auth-forms.js") return true;
   if (pathname === "/js/onboarding-suggestions.js" || pathname === "/js/onboarding.js") return true;
   if (pathname === "/js/account.js") return true;
+  if (pathname === "/js/practice-mini-bar.js") return true;
   if (pathname === "/css/auth-forms.css" || pathname === "/css/onboarding.css" || pathname === "/css/account.css") return true;
   if (pathname === "/app/css/app.css" || pathname === "/app/js/app.js") return true;
   if (pathname.indexOf("/app/i18n/") === 0) return true;
@@ -98,6 +100,7 @@ function shouldHandle(pathname) {
   if (pathname === "/js/auth-return.js" || pathname === "/js/auth-api.js" || pathname === "/js/auth-forms.js") return true;
   if (pathname === "/js/onboarding-suggestions.js" || pathname === "/js/onboarding.js") return true;
   if (pathname === "/js/account.js") return true;
+  if (pathname === "/js/practice-mini-bar.js") return true;
   if (pathname === "/css/auth-forms.css" || pathname === "/css/onboarding.css" || pathname === "/css/account.css") return true;
   return false;
 }

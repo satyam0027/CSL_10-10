@@ -14,6 +14,7 @@
   var csrfToken = "";
   var DEVICE_KEY = "csl_device_id";
   var MEMBER_CACHE_PREFIX = "csl_member_";
+  var PRACTICE_RESUME_KEY = "csl-practice-resume";
 
   function readCookie(name) {
     if (typeof document === "undefined") return "";
@@ -69,6 +70,13 @@
         keys.forEach(function (k) {
           sessionStorage.removeItem(k);
         });
+      }
+    } catch (e) {
+      /* ignore */
+    }
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.removeItem(PRACTICE_RESUME_KEY);
       }
     } catch (e) {
       /* ignore */

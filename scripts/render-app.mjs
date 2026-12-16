@@ -1224,31 +1224,12 @@ function shellPage(route) {
   const hideChrome = isOffline || isAuth || isOnboarding;
   const bodyMods = [
     isPayments ? "has-sticky-actions" : "",
-    isPractices ? "has-player-slot" : "",
     isHome ? "app-home-page" : "",
     isAuth ? "app-auth-page" : "",
     isOnboarding ? "app-onboarding-page" : ""
   ].filter(Boolean).join(" ");
 
-  const player = isPractices
-    ? `
-    <div class="app-player" data-app-player data-i18n-aria="player.dockLabel" aria-label="Player preview dock. No playback.">
-      <div class="app-player-inner aplay-dock">
-        <p class="aplay-preview-pill" data-i18n="common.preview">Preview</p>
-        <div class="aplay-mini-art" role="img" data-i18n-aria="player.artworkAlt" aria-label="Abstract practice artwork. Not a photograph of the founder."></div>
-        <div class="aplay-dock-copy">
-          <p class="aplay-title" data-i18n="practices.yogaNidra">Yoga Nidra</p>
-          <p class="aplay-duration" data-i18n="player.noAudioLoaded">30 min · No audio loaded</p>
-        </div>
-        <div class="aplay-transport aplay-transport-compact" role="group" data-i18n-aria="player.transport" aria-label="Transport controls preview">
-          <button type="button" class="aplay-icon" disabled data-i18n-aria="player.backUnavailable" aria-label="Back unavailable">${playerIcons.back}</button>
-          <button type="button" class="aplay-play" disabled data-i18n-aria="player.playUnavailable" aria-label="Play unavailable">${playerIcons.play}</button>
-          <button type="button" class="aplay-icon" disabled data-i18n-aria="player.forwardUnavailable" aria-label="Forward unavailable">${playerIcons.forward}</button>
-        </div>
-        <button type="button" class="aplay-icon" disabled data-i18n-aria="player.collapseUnavailable" aria-label="Collapse unavailable">${playerIcons.collapse}</button>
-      </div>
-    </div>`
-    : "";
+  const player = "";
 
   const payActions = isPayments
     ? `

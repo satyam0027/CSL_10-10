@@ -482,5 +482,10 @@
   "playerPage.title": "Practice player",
   "playerPage.durationLabel": "Duration",
   "playerPage.preparation": "Preparation",
-  "playerPage.precautions": "Precautions"
+  "playerPage.precautions": "Precautions",
+
+  "miniBar.region": "Continue last practice",
+  "miniBar.label": "Continue last practice",
+  "miniBar.play": "Play",
+  "miniBar.note": "Opens the player at the saved position. Playback does not start on its own."
 }
