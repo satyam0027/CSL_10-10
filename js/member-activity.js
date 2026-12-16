@@ -46,12 +46,12 @@
     return g && g.CSLAuthApi ? g.CSLAuthApi : null;
   }
 
-  async function post(payload) {
+  async function post(payload, opts) {
     var api = Auth();
     if (!api || !api.postMemberActivity) {
       return { ok: false, status: 0, data: { ok: false, error: "unavailable" } };
     }
-    return api.postMemberActivity(payload);
+    return api.postMemberActivity(payload, opts);
   }
 
   async function get(view, params) {
@@ -74,12 +74,13 @@
     return post(body);
   }
 
-  function savePosition(fields) {
+  function savePosition(fields, opts) {
     return post(
       Object.assign({}, fields || {}, {
         action: "position",
         session_id: sessionId()
-      })
+      }),
+      opts
     );
   }
 

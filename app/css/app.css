@@ -1162,3 +1162,36 @@ body.app-nav-lock { overflow: hidden; }
 .checkin-result-actions { margin: 0; }
 .checkin-result-actions .app-btn { min-height: 48px; width: 100%; text-align: center; }
 .checkin-result-empty { margin: 0; color: var(--app-muted); }
+
+.player-page .player-notes h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.player-page .player-notes p {
+  margin: 0 0 16px;
+  color: var(--app-ink);
+  line-height: 1.5;
+}
+.player-error { color: var(--app-ink); }
+.aplay-live .aplay-icon,
+.aplay-live .aplay-play,
+.aplay-live .aplay-range,
+.aplay-live .aplay-tool select {
+  cursor: pointer;
+}
+.aplay-live .aplay-play {
+  width: 72px;
+  height: 72px;
+}
+.aplay-live .aplay-icon {
+  min-width: 52px;
+  font-weight: 700;
+}
+.aplay-live .aplay-tools {
+  grid-template-columns: 1fr;
+}
+@media (min-width: 640px) {
+  .aplay-live .aplay-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

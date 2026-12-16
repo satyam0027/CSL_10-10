@@ -13,6 +13,7 @@ const routeMap = {
   onboarding: require("../_routes/member/onboarding"),
   preferences: require("../_routes/member/preferences"),
   privacy: require("../_routes/member/privacy"),
+  "practice-play": require("../_routes/member/practice-play"),
   roles: require("../_routes/member/roles")
 };
 

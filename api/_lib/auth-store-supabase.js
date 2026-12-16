@@ -1819,6 +1819,30 @@ function createSupabaseAuthStore(client) {
       return data || null;
     },
 
+    async insertPracticeAnalyticsEvent(row) {
+      const { data, error } = await client
+        .from("practice_analytics_events")
+        .insert({
+          event_name: row.event_name,
+          practice_id: row.practice_id,
+          anon_id: row.anon_id
+        })
+        .select("id,event_name,practice_id,anon_id,created_at")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async listPracticeAnalyticsEvents() {
+      const { data, error } = await client
+        .from("practice_analytics_events")
+        .select("id,event_name,practice_id,anon_id,created_at")
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (error) throw error;
+      return data || [];
+    },
+
     async replacePrimaryEmail(userId, newEmail) {
       const { data: existing, error: existingError } = await client
         .from("verified_contacts")

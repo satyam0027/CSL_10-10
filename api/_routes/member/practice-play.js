@@ -1,0 +1,106 @@
+"use strict";
+
+const {
+  getRuntime,
+  guardMutation,
+  json,
+  readJsonBody,
+  sessionTokenFromReq,
+  sessionOptsFromReq,
+  maybeRenewSessionCookie,
+  hitApiRateLimit
+} = require("../../_lib/runtime");
+const { noStore, methodNotAllowed } = require("../../_lib/http");
+const { requireSignedIn } = require("../../_lib/authorize");
+const { createPracticePlayService } = require("../../_lib/practice-play-service");
+const storage = require("../../_lib/practice-media-storage");
+const { createClient } = require("@supabase/supabase-js");
+
+/**
+ * Single-segment member play route: /api/member/practice-play
+ * GET  ?slug=                 — signed streaming link
+ * POST { action: refresh }    — new link for the same practice
+ * POST { action: event }      — anonymous practice_play / pause / complete
+ * Cache-Control: no-store. Never logs the signed link, storage key, cookie or token.
+ */
+
+function storageClientFromEnv(env) {
+  if (!env || !env.supabaseUrl || !env.supabaseServiceRoleKey) return null;
+  return createClient(env.supabaseUrl, env.supabaseServiceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+}
+
+function slugFromReq(req, body) {
+  if (body && body.slug) return String(body.slug);
+  if (req.query && req.query.slug) return String(req.query.slug);
+  try {
+    const url = new URL(req.url || "/", "http://localhost");
+    return String(url.searchParams.get("slug") || "");
+  } catch (_err) {
+    return "";
+  }
+}
+
+function makeSigner(runtime) {
+  if (typeof runtime.createPracticeSignedUrl === "function") {
+    return runtime.createPracticeSignedUrl;
+  }
+  return async function signStream(storageKey, expiresIn) {
+    const db = storageClientFromEnv(runtime.env);
+    if (!db) {
+      const err = new Error("storage_unavailable");
+      err.code = "storage_unavailable";
+      throw err;
+    }
+    return storage.createStreamingSignedUrl(db, storageKey, expiresIn);
+  };
+}
+
+module.exports = async function handler(req, res) {
+  noStore(res);
+  const runtime = getRuntime();
+  if (!hitApiRateLimit(req, res, runtime)) return;
+
+  const { env, auth, store } = runtime;
+  const token = sessionTokenFromReq(req);
+  const resolved = await auth.resolveSession(token, sessionOptsFromReq(req));
+  maybeRenewSessionCookie(res, env, resolved, token);
+
+  const denied = requireSignedIn(resolved);
+  if (denied) return json(res, denied.status, denied.body);
+
+  const play = createPracticePlayService({
+    store: store,
+    env: env,
+    signStream: makeSigner(runtime),
+    refreshLimiters: runtime.playRefreshLimiters
+  });
+
+  if (req.method === "GET") {
+    const result = await play.issueLink(resolved.user, slugFromReq(req), { refresh: false });
+    return json(res, result.status, result.body);
+  }
+
+  if (req.method !== "POST") {
+    return methodNotAllowed(res, "GET, POST");
+  }
+  if (!guardMutation(req, res, env, ["POST"])) return;
+
+  const body = readJsonBody(req) || {};
+  const action = String(body.action || "").trim();
+  let result;
+  if (action === "refresh") {
+    result = await play.issueLink(resolved.user, slugFromReq(req, body), { refresh: true });
+  } else if (action === "event") {
+    result = await play.recordClientEvent(resolved.user, slugFromReq(req, body), body.event_name);
+  } else {
+    return json(res, 422, {
+      ok: false,
+      error: "validation",
+      fields: ["action"],
+      allowed: ["refresh", "event"]
+    });
+  }
+  return json(res, result.status, result.body);
+};

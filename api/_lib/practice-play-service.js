@@ -1,0 +1,263 @@
+"use strict";
+
+/**
+ * Secure practice playback (Part 6 Step 5).
+ *
+ * Signed-in members receive a short-lived streaming link. Storage keys,
+ * bucket names and master files never leave this module. Unpublished,
+ * draft, archived and unknown slugs share one 404.
+ */
+
+const crypto = require("crypto");
+const { access } = require("./access");
+const { buildMemberAccessContext } = require("./member-access-context");
+const storage = require("./practice-media-storage");
+const { createActivityService } = require("./activity-service");
+const { createRateLimiter } = require("./rate-limit");
+
+const PLAY_EVENTS = {
+  practice_open: true,
+  practice_play: true,
+  practice_pause: true,
+  practice_complete: true
+};
+
+const NOT_FOUND = {
+  ok: false,
+  error: "not_found",
+  message: "This practice is not available."
+};
+
+const NOT_AVAILABLE = {
+  ok: false,
+  error: "not_available",
+  message: "This practice is not available."
+};
+
+const LINK_FAILED = {
+  ok: false,
+  error: "link_failed",
+  message: "The listening link could not be created. Please try again."
+};
+
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i;
+
+function createRefreshLimiters() {
+  return {
+    window: createRateLimiter({ windowMs: 15 * 60 * 1000, max: 12 }),
+    minute: createRateLimiter({ windowMs: 60 * 1000, max: 3 })
+  };
+}
+
+const defaultRefreshLimiters = createRefreshLimiters();
+
+function normalizeSlug(raw) {
+  const slug = String(raw || "")
+    .trim()
+    .toLowerCase();
+  if (!slug || slug.length > 80 || !SLUG_RE.test(slug)) return "";
+  return slug;
+}
+
+function practiceAnonId(env, userId) {
+  const secret = env && env.sessionSecret ? String(env.sessionSecret) : "";
+  if (!secret || !userId) return null;
+  const key = crypto.createHmac("sha256", secret).update("practice-analytics-v1").digest();
+  return crypto.createHmac("sha256", key).update(String(userId)).digest("hex").slice(0, 32);
+}
+
+function isPublishedWithStream(practice, media) {
+  if (!practice) return false;
+  if (String(practice.publication_status || "") !== "published") return false;
+  const key = media && media.streaming_file_key != null ? String(media.streaming_file_key).trim() : "";
+  return !!key;
+}
+
+function publicPlayBody(fields) {
+  return {
+    ok: true,
+    slug: fields.slug,
+    title: fields.title,
+    category: fields.category,
+    duration_seconds: fields.duration_seconds,
+    preparation: fields.preparation,
+    precautions: fields.precautions,
+    play_url: fields.play_url,
+    expires_in: fields.expires_in,
+    resume_position_seconds: fields.resume_position_seconds,
+    playback_seconds: fields.playback_seconds,
+    completed: fields.completed,
+    saved: fields.saved,
+    completion_percent: fields.completion_percent
+  };
+}
+
+function createPracticePlayService(deps) {
+  const store = deps.store;
+  const env = deps.env || {};
+  const signStream = deps.signStream;
+  const refreshLimiters = deps.refreshLimiters || defaultRefreshLimiters;
+  const activity = createActivityService({ store: store });
+
+  async function recordAnalytics(userId, practiceId, eventName) {
+    if (!PLAY_EVENTS[eventName]) return false;
+    if (!store.insertPracticeAnalyticsEvent) return false;
+    const anonId = practiceAnonId(env, userId);
+    if (!anonId || !practiceId) return false;
+    try {
+      await store.insertPracticeAnalyticsEvent({
+        event_name: eventName,
+        practice_id: practiceId,
+        anon_id: anonId
+      });
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  async function loadPublishedPractice(slug) {
+    if (!store.getPracticeBySlug) return null;
+    const practice = await store.getPracticeBySlug(slug);
+    if (!practice) return null;
+    const media = store.getPracticeMedia ? await store.getPracticeMedia(practice.id) : null;
+    if (!isPublishedWithStream(practice, media)) return null;
+    return { practice: practice, media: media };
+  }
+
+  async function memberMayListen(user, practice) {
+    const member = await buildMemberAccessContext(store, user);
+    const decision = access(member, {
+      id: practice.id,
+      slug: practice.slug,
+      access_level: practice.access_level || "free_member",
+      product_sku:
+        practice.product_sku ||
+        (practice.metadata && practice.metadata.product_sku) ||
+        null
+    });
+    return decision;
+  }
+
+  async function issueLink(user, rawSlug, opts) {
+    const options = opts || {};
+    const slug = normalizeSlug(rawSlug);
+    if (!slug) {
+      return { ok: false, status: 404, body: NOT_FOUND };
+    }
+
+    if (options.refresh) {
+      const minute = refreshLimiters.minute.hit("play-refresh-min:" + user.id);
+      const windowHit = refreshLimiters.window.hit("play-refresh:" + user.id);
+      if (minute.limited || windowHit.limited) {
+        const retry = Math.max(minute.retryAfterSeconds || 1, windowHit.retryAfterSeconds || 1);
+        return {
+          ok: false,
+          status: 429,
+          body: {
+            ok: false,
+            error: "rate_limited",
+            message: "Please wait a moment before requesting a new listening link.",
+            retry_after_seconds: retry
+          }
+        };
+      }
+    }
+
+    const loaded = await loadPublishedPractice(slug);
+    if (!loaded) {
+      return { ok: false, status: 404, body: NOT_FOUND };
+    }
+
+    const decision = await memberMayListen(user, loaded.practice);
+    if (!decision.allowed) {
+      return { ok: false, status: 403, body: NOT_AVAILABLE };
+    }
+
+    const duration = Math.max(0, Math.floor(Number(loaded.practice.duration_seconds) || 0));
+    const expiresIn = storage.playbackSignedTtl(duration);
+    let signed;
+    try {
+      signed = await signStream(loaded.media.streaming_file_key, expiresIn);
+    } catch (_err) {
+      return { ok: false, status: 502, body: LINK_FAILED };
+    }
+    const playUrl = signed && signed.url ? String(signed.url) : "";
+    if (!playUrl) {
+      return { ok: false, status: 502, body: LINK_FAILED };
+    }
+
+    const state = await activity.getPracticeState(user.id, slug);
+    if (!options.refresh) {
+      await recordAnalytics(user.id, loaded.practice.id, "practice_open");
+    }
+
+    return {
+      ok: true,
+      status: 200,
+      body: publicPlayBody({
+        slug: loaded.practice.slug,
+        title: loaded.practice.title || "",
+        category: loaded.practice.category || "",
+        duration_seconds: duration,
+        preparation: loaded.practice.preparation || "",
+        precautions: loaded.practice.precautions || "",
+        play_url: playUrl,
+        expires_in: signed.expires_in || expiresIn,
+        resume_position_seconds:
+          state.progress && state.progress.position_seconds
+            ? Math.max(0, Math.floor(Number(state.progress.position_seconds) || 0))
+            : 0,
+        playback_seconds:
+          state.progress && state.progress.playback_seconds
+            ? Math.max(0, Math.floor(Number(state.progress.playback_seconds) || 0))
+            : 0,
+        completed: !!(state.progress && state.progress.completed),
+        saved: !!state.saved,
+        completion_percent: state.completion_percent
+      })
+    };
+  }
+
+  async function recordClientEvent(user, rawSlug, eventName) {
+    const slug = normalizeSlug(rawSlug);
+    const name = String(eventName || "").trim();
+    if (!slug || !PLAY_EVENTS[name] || name === "practice_open") {
+      return {
+        ok: false,
+        status: 422,
+        body: {
+          ok: false,
+          error: "validation",
+          fields: ["event_name"],
+          allowed: ["practice_play", "practice_pause", "practice_complete"]
+        }
+      };
+    }
+    const loaded = await loadPublishedPractice(slug);
+    if (!loaded) {
+      return { ok: false, status: 404, body: NOT_FOUND };
+    }
+    const decision = await memberMayListen(user, loaded.practice);
+    if (!decision.allowed) {
+      return { ok: false, status: 403, body: NOT_AVAILABLE };
+    }
+    await recordAnalytics(user.id, loaded.practice.id, name);
+    return { ok: true, status: 200, body: { ok: true } };
+  }
+
+  return {
+    issueLink: issueLink,
+    recordClientEvent: recordClientEvent,
+    practiceAnonId: practiceAnonId,
+    normalizeSlug: normalizeSlug
+  };
+}
+
+module.exports = {
+  createPracticePlayService,
+  createRefreshLimiters,
+  practiceAnonId,
+  PLAY_EVENTS,
+  NOT_FOUND
+};

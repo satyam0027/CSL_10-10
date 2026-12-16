@@ -78,13 +78,34 @@
       if (segments[i] === ".." || segments[i] === ".") return null;
     }
 
-    if (pathOnly === "/app") return "/app/";
-    return pathOnly;
+    if (pathOnly === "/app") pathOnly = "/app/";
+    return pathOnly + safeQuery(decoded);
+  }
+
+  function safeQuery(decoded) {
+    var qIndex = String(decoded || "").indexOf("?");
+    if (qIndex < 0) return "";
+    var raw = String(decoded).slice(qIndex + 1).split("#")[0];
+    if (!raw) return "";
+    var params = new URLSearchParams(raw);
+    var out = new URLSearchParams();
+    params.forEach(function (value, key) {
+      if (!/^[A-Za-z0-9_]+$/.test(key)) return;
+      if (!/^[A-Za-z0-9._~-]+$/.test(value) || value.length > 120) return;
+      out.set(key, value);
+    });
+    var encoded = out.toString();
+    return encoded ? "?" + encoded : "";
+  }
+
+  function pathOnlyOf(candidate) {
+    return String(candidate || "").split("?")[0];
   }
 
   function isAllowedReturnPath(raw) {
-    var path = normalizeCandidate(raw);
-    if (!path) return false;
+    var candidate = normalizeCandidate(raw);
+    if (!candidate) return false;
+    var path = pathOnlyOf(candidate);
     if (ALLOWED_EXACT[path]) return true;
     for (var i = 0; i < ALLOWED_PREFIXES.length; i += 1) {
       if (path === ALLOWED_PREFIXES[i].slice(0, -1)) return true;
@@ -160,7 +181,7 @@
   function currentPageReturnPath(loc, fallback) {
     var locationLike = loc || (typeof window !== "undefined" ? window.location : null);
     if (!locationLike) return null;
-    var path = locationLike.pathname || "";
+    var path = (locationLike.pathname || "") + (locationLike.search || "");
     if (!isAllowedReturnPath(path)) return null;
     return sanitizeReturnPath(path, fallback);
   }

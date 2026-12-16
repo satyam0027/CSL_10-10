@@ -83,7 +83,17 @@ function buildRuntime(overrides) {
       supabaseClients: overrides && overrides.supabaseClients
     });
 
-  return { env, store, auth, passwordAuth, ipLimiter, accountLimiter, apiLimiter };
+  return {
+    env,
+    store,
+    auth,
+    passwordAuth,
+    ipLimiter,
+    accountLimiter,
+    apiLimiter,
+    createPracticeSignedUrl: overrides && overrides.createPracticeSignedUrl,
+    playRefreshLimiters: overrides && overrides.playRefreshLimiters
+  };
 }
 
 function getRuntime() {

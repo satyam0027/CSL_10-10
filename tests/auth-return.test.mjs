@@ -76,8 +76,13 @@ describe("sanitizeReturnPath rejects unsafe values", () => {
     assert.equal(sanitizeReturnPath(undefined), AUTH_RETURN_FALLBACK);
   });
 
-  test("strips query and hash before allow-list check", () => {
-    assert.equal(sanitizeReturnPath("/app/practices/?x=1#y"), "/app/practices/");
+  test("keeps a safe query and strips hash before allow-list check", () => {
+    assert.equal(sanitizeReturnPath("/app/practices/?x=1#y"), "/app/practices/?x=1");
+    assert.equal(
+      sanitizeReturnPath("/app/practices/player/?slug=test-yoga-nidra-short"),
+      "/app/practices/player/?slug=test-yoga-nidra-short"
+    );
+    assert.equal(sanitizeReturnPath("/app/practices/?next=https://evil.example"), "/app/practices/");
     assert.equal(sanitizeReturnPath("/about/?next=/app/"), AUTH_RETURN_FALLBACK);
   });
 });
@@ -149,6 +154,10 @@ describe("link enhancement", () => {
 
   test("currentPageReturnPath only yields allow-listed pathnames", () => {
     assert.equal(currentPageReturnPath({ pathname: "/app/practices/", search: "" }), "/app/practices/");
+    assert.equal(
+      currentPageReturnPath({ pathname: "/app/practices/player/", search: "?slug=test-yoga-nidra-short" }),
+      "/app/practices/player/?slug=test-yoga-nidra-short"
+    );
     assert.equal(currentPageReturnPath({ pathname: "/about/", search: "" }), null);
   });
 });

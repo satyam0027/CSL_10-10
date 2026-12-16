@@ -1665,6 +1665,26 @@ function createMemoryAuthStore() {
       return row ? { ...row } : null;
     },
 
+    async insertPracticeAnalyticsEvent(row) {
+      const list = this._practiceAnalytics || (this._practiceAnalytics = []);
+      const saved = {
+        id: id(),
+        event_name: row.event_name,
+        practice_id: row.practice_id,
+        anon_id: row.anon_id,
+        created_at: new Date().toISOString()
+      };
+      list.push(saved);
+      return { ...saved };
+    },
+
+    async listPracticeAnalyticsEvents() {
+      const list = this._practiceAnalytics || (this._practiceAnalytics = []);
+      return list.map(function (row) {
+        return { ...row };
+      });
+    },
+
     /** test helpers */
     _dump() {
       return { users, contacts, profiles, challenges, sessions };

@@ -301,9 +301,20 @@
     return parseJson(response);
   }
 
-  async function postMemberActivity(payload) {
+  async function getPracticePlay(slug) {
+    var qs = new URLSearchParams();
+    qs.set("slug", slug || "");
+    var response = await fetch("/api/member/practice-play?" + qs.toString(), {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
+    });
+    return parseJson(response);
+  }
+
+  async function postPracticePlay(payload) {
     var token = await ensureCsrf();
-    var response = await fetch("/api/member/activity", {
+    var response = await fetch("/api/member/practice-play", {
       method: "POST",
       credentials: "same-origin",
       headers: withDeviceHeaders({
@@ -314,6 +325,38 @@
       body: JSON.stringify(payload || {})
     });
     if (response.status === 403) {
+      csrfToken = "";
+      token = await ensureCsrf();
+      response = await fetch("/api/member/practice-play", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: withDeviceHeaders({
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          "x-csrf-token": token
+        }),
+        body: JSON.stringify(payload || {})
+      });
+    }
+    return parseJson(response);
+  }
+
+  async function postMemberActivity(payload, opts) {
+    var keepalive = !!(opts && opts.keepalive);
+    var token = keepalive ? csrfToken || readCookie("csl_csrf") : await ensureCsrf();
+    if (!token) token = await ensureCsrf();
+    var response = await fetch("/api/member/activity", {
+      method: "POST",
+      credentials: "same-origin",
+      keepalive: keepalive,
+      headers: withDeviceHeaders({
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "x-csrf-token": token
+      }),
+      body: JSON.stringify(payload || {})
+    });
+    if (response.status === 403 && !keepalive) {
       csrfToken = "";
       token = await ensureCsrf();
       response = await fetch("/api/member/activity", {
@@ -616,6 +659,8 @@
     getMemberHome: getMemberHome,
     getMemberActivity: getMemberActivity,
     postMemberActivity: postMemberActivity,
+    getPracticePlay: getPracticePlay,
+    postPracticePlay: postPracticePlay,
     getNotifications: getNotifications,
     postNotifications: postNotifications,
     patchReminderPreferences: patchReminderPreferences,

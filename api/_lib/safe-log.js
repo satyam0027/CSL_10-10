@@ -6,6 +6,13 @@ function safeLog(event, details) {
   delete safe.otp;
   delete safe.code;
   delete safe.token;
+  delete safe.play_url;
+  delete safe.signedUrl;
+  delete safe.signed_url;
+  delete safe.storage_key;
+  delete safe.streaming_file_key;
+  delete safe.master_file_key;
+  delete safe.cookie;
   delete safe.email;
   delete safe.mobile;
   delete safe.contact;

@@ -473,5 +473,10 @@
   "onboarding.title": "स्वागत",
   "onboarding.heading": "स्वागत",
   "onboarding.blurb": "पहली बार जुड़ने के बाद छोड़ा जा सकने वाला सेटअप। सुझाव सामग्री टैग से हैं, AI से नहीं।",
-  "onboarding.loading": "स्वागत सेटअप लोड हो रहा है…"
+  "onboarding.loading": "स्वागत सेटअप लोड हो रहा है…",
+
+  "playerPage.title": "अभ्यास प्लेयर",
+  "playerPage.durationLabel": "अवधि",
+  "playerPage.preparation": "तैयारी",
+  "playerPage.precautions": "सावधानियाँ"
 }

@@ -477,5 +477,10 @@
   "onboarding.title": "Welcome",
   "onboarding.heading": "Welcome",
   "onboarding.blurb": "Skippable setup after your first signup. Suggestions use content tags, not AI.",
-  "onboarding.loading": "Loading welcome setup…"
+  "onboarding.loading": "Loading welcome setup…",
+
+  "playerPage.title": "Practice player",
+  "playerPage.durationLabel": "Duration",
+  "playerPage.preparation": "Preparation",
+  "playerPage.precautions": "Precautions"
 }

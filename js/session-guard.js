@@ -10,6 +10,7 @@
    * Public: first 10 guided practices + check-in Basic Result (no gate).
    */
   function isPrivatePath(pathname) {
+    if (/\/app\/practices\/player\b/.test(pathname)) return true;
     return /\/app\/(account|admin|payments|onboarding|progress|membership)\b/.test(
       pathname
     );

@@ -16,6 +16,9 @@
 const STREAM_BUCKET = "practice-audio-stream";
 const MASTER_BUCKET = "practice-audio-masters";
 const SIGNED_URL_SECONDS = 120;
+const PLAYBACK_MIN_SECONDS = 2 * 60 * 60;
+const PLAYBACK_MAX_SECONDS = 6 * 60 * 60;
+const PLAYBACK_MARGIN_SECONDS = 30 * 60;
 const STREAM_MAX_BYTES = 50 * 1024 * 1024;
 const MASTER_MAX_BYTES = 500 * 1024 * 1024;
 
@@ -146,6 +149,16 @@ async function uploadMasterObject(db, storageKey, body, contentType) {
     throw error;
   }
   return { ok: true, bucket: MASTER_BUCKET, key: key, reused: false };
+}
+
+/**
+ * Playback link lifetime: practice duration plus a 30-minute margin,
+ * never shorter than 2 hours and never longer than 6 hours.
+ */
+function playbackSignedTtl(durationSeconds) {
+  const duration = Math.max(0, Math.floor(Number(durationSeconds) || 0));
+  const withMargin = duration + PLAYBACK_MARGIN_SECONDS;
+  return Math.min(PLAYBACK_MAX_SECONDS, Math.max(PLAYBACK_MIN_SECONDS, withMargin));
 }
 
 /** Short-lived signed URL for streaming (or cover/transcript) objects only. */
@@ -295,6 +308,10 @@ module.exports = {
   STREAM_BUCKET,
   MASTER_BUCKET,
   SIGNED_URL_SECONDS,
+  PLAYBACK_MIN_SECONDS,
+  PLAYBACK_MAX_SECONDS,
+  PLAYBACK_MARGIN_SECONDS,
+  playbackSignedTtl,
   STREAM_MAX_BYTES,
   STREAM_MIME,
   KIND_MIME,
