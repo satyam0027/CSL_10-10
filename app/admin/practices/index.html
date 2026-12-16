@@ -124,15 +124,16 @@
         <section class="admin-upload-block" aria-labelledby="admin-upload-title">
           <h3 id="admin-upload-title">Media uploads</h3>
           <p class="app-note">Files go straight to private storage. Maximum 50 MB. Audio: mp3, m4a, aac, ogg, wav. Cover: jpeg, png, webp. Transcript: vtt or txt.</p>
+          <p class="app-note" data-upload-need-save>Save the practice first, then upload audio.</p>
           <div class="admin-upload-grid" data-perm-edit>
-            <label>Audio
-              <input type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/wav,audio/x-wav,.mp3,.m4a,.aac,.ogg,.wav" data-upload-kind="audio">
+            <label for="admin-upload-audio">Audio
+              <input id="admin-upload-audio" type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/wav,audio/x-wav,.mp3,.m4a,.aac,.ogg,.wav" data-upload-kind="audio" disabled>
             </label>
-            <label>Cover image
-              <input type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" data-upload-kind="cover">
+            <label for="admin-upload-cover">Cover image
+              <input id="admin-upload-cover" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" data-upload-kind="cover" disabled>
             </label>
-            <label>Transcript
-              <input type="file" accept="text/vtt,text/plain,.vtt,.txt" data-upload-kind="transcript">
+            <label for="admin-upload-transcript">Transcript
+              <input id="admin-upload-transcript" type="file" accept="text/vtt,text/plain,.vtt,.txt" data-upload-kind="transcript" disabled>
             </label>
           </div>
           <p class="app-note" data-upload-progress role="status"></p>

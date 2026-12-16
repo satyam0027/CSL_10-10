@@ -496,4 +496,36 @@ describe("admin practices HTTP routing", () => {
     const router = fs.readFileSync(path.join(root, "api/admin/[...path].js"), "utf8");
     assert.match(router, /practices:\s*require/);
   });
+
+  test("upload controls are labelled file inputs, stay usable after save, and keep signed upload flow", () => {
+    const html = fs.readFileSync(path.join(root, "app/admin/practices/index.html"), "utf8");
+    const js = fs.readFileSync(path.join(root, "js/admin-practices.js"), "utf8");
+    const css = fs.readFileSync(path.join(root, "css/admin-practices.css"), "utf8");
+
+    [
+      ["admin-upload-audio", "audio", "audio/mpeg"],
+      ["admin-upload-cover", "cover", "image/jpeg"],
+      ["admin-upload-transcript", "transcript", "text/vtt"]
+    ].forEach(([id, kind, acceptPart]) => {
+      assert.match(html, new RegExp('for="' + id + '"'));
+      assert.match(
+        html,
+        new RegExp(
+          'id="' + id + '"[^>]*type="file"|type="file"[^>]*id="' + id + '"'
+        )
+      );
+      assert.match(html, new RegExp('id="' + id + '"[^>]*data-upload-kind="' + kind + '"'));
+      assert.match(html, new RegExp('id="' + id + '"[^>]*accept="[^"]*' + acceptPart));
+      assert.match(html, new RegExp('id="' + id + '"[^>]*disabled'));
+    });
+
+    assert.match(html, /Save the practice first, then upload audio\./);
+    assert.doesNotMatch(html, /data-upload-kind="[^"]+"[^>]*hidden/);
+    assert.doesNotMatch(css, /input\[type="file"\][^{]*\{[^}]*display:\s*none/);
+    assert.match(js, /function syncUploadControls/);
+    assert.match(js, /input\.disabled = !saved/);
+    assert.match(js, /adminPracticesAction\("upload_url"/);
+    assert.match(js, /adminPracticesAction\("upload_confirm"/);
+    assert.match(js, /urlData\.upload_url/);
+  });
 });

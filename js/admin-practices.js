@@ -133,6 +133,17 @@
       reviewForm.rights_confirmed.checked = !!(practice.media && practice.media.rights_confirmed);
       reviewForm.rights_note.value = (practice.media && practice.media.rights_note) || "";
     }
+
+    syncUploadControls(root);
+  }
+
+  function syncUploadControls(root) {
+    var form = $(root, "[data-admin-practice-form]");
+    var saved = !!(form && form.practice_id && form.practice_id.value);
+    show($(root, "[data-upload-need-save]"), !saved);
+    $$ (root, "input[data-upload-kind]").forEach(function (input) {
+      input.disabled = !saved;
+    });
   }
 
   function renderList(root, practices, onEdit) {
@@ -215,7 +226,8 @@
     var form = $(root, "[data-admin-practice-form]");
     var practiceId = form.practice_id.value;
     if (!practiceId) {
-      setText(status, "Save the practice first, then upload media.");
+      syncUploadControls(root);
+      setText(status, "Save the practice first, then upload audio.");
       return;
     }
     setText(status, "Creating upload link…");

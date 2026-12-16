@@ -60,6 +60,11 @@
   width: 100%;
 }
 
+.admin-upload-grid input[type="file"]:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .admin-workflow-actions {
   margin-top: 16px;
   flex-wrap: wrap;
