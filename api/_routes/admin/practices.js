@@ -9,14 +9,15 @@ const {
   sessionOptsFromReq,
   maybeRenewSessionCookie,
   hitApiRateLimit,
-  clientIp
+  clientIp,
+  logDeviceMismatch
 } = require("../../_lib/runtime");
 const { noStore, methodNotAllowed } = require("../../_lib/http");
 const {
   actorFromResolved,
-  requireSignedIn,
   requirePermission
 } = require("../../_lib/authorize");
+const { mfaSessionFailure } = require("../../_lib/auth-service");
 const { createAdminPracticesService } = require("../../_lib/admin-practices-service");
 const { createRateLimiter } = require("../../_lib/rate-limit");
 const { createClient } = require("@supabase/supabase-js");
@@ -65,8 +66,13 @@ module.exports = async function handler(req, res) {
   const resolved = await auth.resolveSession(token, sessionOptsFromReq(req));
   maybeRenewSessionCookie(res, env, resolved, token);
 
-  const signedIn = requireSignedIn(resolved);
-  if (signedIn) return json(res, signedIn.status, signedIn.body);
+  if (!resolved.signed_in) {
+    if (resolved.reason === "device_mismatch") {
+      await logDeviceMismatch(req, runtime, "admin/practices");
+    }
+    const denied = mfaSessionFailure(resolved);
+    return json(res, denied.status, denied.body);
+  }
 
   const roleRows = store.listRoleGrants ? await store.listRoleGrants(resolved.user.id) : [];
   const actor = actorFromResolved(resolved, roleRows);

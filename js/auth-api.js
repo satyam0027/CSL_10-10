@@ -579,8 +579,8 @@
     if (includeFeatured) url += "?include=featured";
     var response = await fetch(url, {
       method: "GET",
-      credentials: "include",
-      headers: { Accept: "application/json" }
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
     });
     return parseJson(response);
   }
@@ -590,8 +590,8 @@
       "/api/admin/practices?id=" + encodeURIComponent(practiceId),
       {
         method: "GET",
-        credentials: "include",
-        headers: { Accept: "application/json" }
+        credentials: "same-origin",
+        headers: withDeviceHeaders({ Accept: "application/json" })
       }
     );
     return parseJson(response);

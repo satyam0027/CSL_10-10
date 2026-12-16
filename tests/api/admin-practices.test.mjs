@@ -25,7 +25,6 @@ const adminRouter = require("../../api/admin/[...path].js");
 const { resetRuntimeForTests } = require("../../api/_lib/runtime.js");
 const { issueCsrf, CSRF_COOKIE, CSRF_HEADER } = require("../../api/_lib/csrf.js");
 const { SESSION_COOKIE } = require("../../api/_lib/session-cookie.js");
-const { createAuthService } = require("../../api/_lib/auth-service.js");
 const { createRateLimiter } = require("../../api/_lib/rate-limit.js");
 const { totp } = require("../../api/_lib/totp.js");
 
@@ -231,19 +230,20 @@ describe("admin practices HTTP routing", () => {
       supportEmail: "curesoullife@gmail.com",
       supportUrl: "/contact"
     };
-    const auth = createAuthService({
+    const runtime = resetRuntimeForTests({
       store,
       env,
+      skipProductionAssert: true,
+      now: () => now,
+      randomDigits: () => "424242",
+      ipLimiter: createRateLimiter({ windowMs: 60000, max: 100 }),
+      accountLimiter: createRateLimiter({ windowMs: 60000, max: 100 }),
       deliverOtp: async (payload) => {
         lastCode = payload.code;
         return { ok: true };
-      },
-      ipLimiter: createRateLimiter({ windowMs: 60000, max: 100 }),
-      accountLimiter: createRateLimiter({ windowMs: 60000, max: 100 }),
-      now: () => now,
-      randomDigits: () => "424242"
+      }
     });
-    resetRuntimeForTests({ store, auth, env, skipProductionAssert: true });
+    const auth = runtime.auth;
 
     async function register(email) {
       const start = await auth.requestCode({ email, intent: "register", ip: "1.1.1.1" });
@@ -375,6 +375,115 @@ describe("admin practices HTTP routing", () => {
     );
     assert.equal(writeBody.ok, true, writeRes.body);
     assert.ok(writeBody.practice && writeBody.practice.slug === "http-practice");
+  });
+
+  test("staff admin list succeeds with matching device; omitted header is device_mismatch; no MFA is mfa_required", async () => {
+    const store = createMemoryAuthStore();
+    let lastCode = null;
+    let now = Date.UTC(2026, 11, 15, 12, 0, 0);
+    const env = {
+      otpPepper: "test-pepper",
+      sessionSecret: "test-session-secret-practices",
+      csrfSecret: "test-csrf-practices",
+      sessionDays: 60,
+      staffSessionHours: 8,
+      reauthMinutes: 15,
+      cookieSecure: false,
+      supportEmail: "curesoullife@gmail.com",
+      supportUrl: "/contact"
+    };
+    const runtime = resetRuntimeForTests({
+      store,
+      env,
+      skipProductionAssert: true,
+      now: () => now,
+      randomDigits: () => "424242",
+      ipLimiter: createRateLimiter({ windowMs: 60000, max: 100 }),
+      accountLimiter: createRateLimiter({ windowMs: 60000, max: 100 }),
+      deliverOtp: async (payload) => {
+        lastCode = payload.code;
+        return { ok: true };
+      }
+    });
+    const auth = runtime.auth;
+
+    const email = "admin.practices.device@curesoullife.test";
+    const start = await auth.requestCode({ email, intent: "register", ip: "1.1.1.1" });
+    await auth.verifyCode({
+      email,
+      intent: "register",
+      code: lastCode,
+      challenge_id: start.body.challenge_id,
+      display_name: "Admin",
+      ip: "1.1.1.1",
+      userAgent: "Mozilla/5.0",
+      clientDeviceId: "dev-admin"
+    });
+    const staffId = (await store.findVerifiedContactByEmail(email)).user_id;
+    await store.grantRole(staffId, "admin", "owner");
+    const login = await auth.requestCode({ email, intent: "login", ip: "1.1.1.1" });
+    const verified = await auth.verifyCode({
+      email,
+      intent: "login",
+      code: lastCode,
+      challenge_id: login.body.challenge_id,
+      ip: "1.1.1.1",
+      userAgent: "Mozilla/5.0",
+      clientDeviceId: "dev-admin"
+    });
+
+    function res() {
+      return {
+        statusCode: 200,
+        headers: {},
+        setHeader(k, v) {
+          this.headers[k.toLowerCase()] = v;
+        },
+        end(body) {
+          this.body = body;
+        }
+      };
+    }
+
+    function listReq(headers) {
+      return {
+        method: "GET",
+        url: "/api/admin/practices?include=featured",
+        query: { path: ["practices"], include: "featured" },
+        headers: Object.assign(
+          {
+            cookie: SESSION_COOKIE + "=" + verified.sessionToken,
+            "user-agent": "Mozilla/5.0"
+          },
+          headers || {}
+        )
+      };
+    }
+
+    const noMfa = res();
+    await adminRouter(listReq({ "x-csl-device-id": "dev-admin" }), noMfa);
+    assert.equal(noMfa.statusCode, 403, noMfa.body);
+    assert.equal(JSON.parse(noMfa.body).error, "mfa_required");
+
+    const enroll = await auth.startMfaEnrollment(verified.sessionToken, {
+      userAgent: "Mozilla/5.0",
+      clientDeviceId: "dev-admin"
+    });
+    await auth.confirmMfaEnrollment(
+      verified.sessionToken,
+      { secret: enroll.body.secret, code: totp(enroll.body.secret, now) },
+      { userAgent: "Mozilla/5.0", clientDeviceId: "dev-admin" }
+    );
+
+    const ok = res();
+    await adminRouter(listReq({ "x-csl-device-id": "dev-admin" }), ok);
+    assert.equal(ok.statusCode, 200, ok.body);
+    assert.equal(JSON.parse(ok.body).ok, true);
+
+    const missingDevice = res();
+    await adminRouter(listReq(), missingDevice);
+    assert.equal(missingDevice.statusCode, 401, missingDevice.body);
+    assert.equal(JSON.parse(missingDevice.body).error, "device_mismatch");
   });
 
   test("practices page and route file exist; no multi-segment rewrite required", () => {
