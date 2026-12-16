@@ -7,7 +7,9 @@ const {
   clientIp,
   readJsonBody,
   setSessionCookie,
-  hitApiRateLimit
+  hitApiRateLimit,
+  sessionOptsFromReq,
+  logSignInOk
 } = require("../../_lib/runtime");
 
 module.exports = async function handler(req, res) {
@@ -17,17 +19,18 @@ module.exports = async function handler(req, res) {
   if (!guardPost(req, res, env)) return;
 
   const body = readJsonBody(req);
+  const opts = sessionOptsFromReq(req);
   const result = await passwordAuth.signIn({
     email: body.email,
     password: body.password,
     ip: clientIp(req),
-    userAgent: req.headers && req.headers["user-agent"],
-    clientDeviceId:
-      (req.headers && (req.headers["x-csl-device-id"] || req.headers["X-CSL-Device-Id"])) || ""
+    userAgent: opts.userAgent,
+    clientDeviceId: opts.clientDeviceId
   });
 
   if (result.ok && result.sessionToken) {
     setSessionCookie(res, env, result.sessionToken, result.sessionExpiresAt);
+    logSignInOk(req, env);
     if (result.userId) {
       const { maybeAttachCheckinGuest } = require("../../_lib/checkin-attach");
       await maybeAttachCheckinGuest(req, env, result.userId);

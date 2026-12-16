@@ -23,6 +23,8 @@ const {
   appendSetCookie
 } = require("./session-cookie");
 const { deviceKey } = require("./device");
+const { safeLog } = require("./safe-log");
+const { hashSessionToken } = require("./crypto-hash");
 
 let singleton;
 
@@ -117,6 +119,53 @@ function sessionOptsFromReq(req) {
   };
 }
 
+function deviceHeaderPresent(req) {
+  const headers = (req && req.headers) || {};
+  return (
+    Object.prototype.hasOwnProperty.call(headers, "x-csl-device-id") ||
+    Object.prototype.hasOwnProperty.call(headers, "X-CSL-Device-Id")
+  );
+}
+
+function presentedDeviceKeyPrefix(env, opts) {
+  const options = opts || {};
+  return deviceKey(
+    env && env.otpPepper,
+    options.userAgent,
+    options.clientDeviceId
+  ).slice(0, 8);
+}
+
+function deviceDiagnosticFields(req, env, route) {
+  const opts = sessionOptsFromReq(req);
+  return {
+    route: route,
+    device_header_present: deviceHeaderPresent(req),
+    ua_length: String(opts.userAgent || "").length,
+    presented_key_prefix: presentedDeviceKeyPrefix(env, opts)
+  };
+}
+
+function logSignInOk(req, env) {
+  safeLog("sign_in_ok", deviceDiagnosticFields(req, env, "sign-in"));
+}
+
+async function logDeviceMismatch(req, runtime, route) {
+  const env = runtime && runtime.env;
+  const store = runtime && runtime.store;
+  const fields = deviceDiagnosticFields(req, env, route);
+  let stored = "";
+  const token = sessionTokenFromReq(req);
+  if (token && store && store.findSessionByTokenHash && env && env.sessionSecret) {
+    const session = await store.findSessionByTokenHash(
+      hashSessionToken(env.sessionSecret, token)
+    );
+    stored = session && session.device_key ? String(session.device_key) : "";
+  }
+  fields.stored_key_prefix = stored.slice(0, 8);
+  safeLog("device_mismatch", fields);
+}
+
 async function resolveRequestSession(req, auth) {
   return auth.resolveSession(sessionTokenFromReq(req), sessionOptsFromReq(req));
 }
@@ -191,6 +240,9 @@ module.exports = {
   requireCsrf,
   sessionTokenFromReq,
   sessionOptsFromReq,
+  deviceHeaderPresent,
+  logSignInOk,
+  logDeviceMismatch,
   resolveRequestSession,
   setSessionCookie,
   maybeRenewSessionCookie,

@@ -5,7 +5,8 @@ const {
   json,
   sessionTokenFromReq,
   sessionOptsFromReq,
-  maybeRenewSessionCookie
+  maybeRenewSessionCookie,
+  logDeviceMismatch
 } = require("../../_lib/runtime");
 const { noStore, methodNotAllowed } = require("../../_lib/http");
 
@@ -15,12 +16,16 @@ module.exports = async function handler(req, res) {
     return methodNotAllowed(res, "GET");
   }
 
-  const { env, auth } = getRuntime();
+  const runtime = getRuntime();
+  const { env, auth } = runtime;
   const token = sessionTokenFromReq(req);
   const resolved = await auth.resolveSession(token, sessionOptsFromReq(req));
   maybeRenewSessionCookie(res, env, resolved, token);
 
   if (!resolved.signed_in) {
+    if (resolved.reason === "device_mismatch") {
+      await logDeviceMismatch(req, runtime, "me");
+    }
     return json(res, resolved.reason === "suspended" ? 403 : 401, {
       ok: false,
       signed_in: false,

@@ -487,7 +487,6 @@ function createAuthModule(deps) {
     }
 
     const sessioned = await issueAppSession(member.user, member.profile, input, "login");
-    safeLog("sign_in_ok", { session_kind: sessioned.body.session_kind });
     return sessioned;
   }
 

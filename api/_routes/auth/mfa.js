@@ -7,7 +7,8 @@ const {
   sessionTokenFromReq,
   sessionOptsFromReq,
   maybeRenewSessionCookie,
-  hitApiRateLimit
+  hitApiRateLimit,
+  logDeviceMismatch
 } = require("../../_lib/runtime");
 const { noStore, methodNotAllowed } = require("../../_lib/http");
 const { requireSignedIn } = require("../../_lib/authorize");
@@ -24,6 +25,9 @@ module.exports = async function handler(req, res) {
   const opts = sessionOptsFromReq(req);
   const resolved = await auth.resolveSession(token, opts);
   maybeRenewSessionCookie(res, env, resolved, token);
+  if (!resolved.signed_in && resolved.reason === "device_mismatch") {
+    await logDeviceMismatch(req, runtime, "mfa");
+  }
 
   if (req.method === "GET") {
     const denied = requireSignedIn(resolved);
