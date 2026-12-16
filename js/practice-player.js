@@ -30,6 +30,22 @@
     return delta;
   }
 
+  var PLAY_ICON =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7.5v9l8-4.5-8-4.5z" fill="currentColor"/></svg>';
+  var PAUSE_ICON =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h3.2v10H8zm4.8 0H16v10h-3.2z" fill="currentColor"/></svg>';
+
+  function playbackButtonView(media) {
+    var playing = !!(media && media.paused === false && media.ended !== true);
+    return {
+      playing: playing,
+      icon: playing ? "pause" : "play",
+      label: playing ? "Pause" : "Play",
+      pressed: playing,
+      markup: playing ? PAUSE_ICON : PLAY_ICON
+    };
+  }
+
   function formatTime(sec) {
     var s = Math.max(0, Math.floor(Number(sec) || 0));
     var m = Math.floor(s / 60);
@@ -139,9 +155,11 @@
 
     function paintPlay() {
       if (!playBtn) return;
-      var playing = !!(audio && !audio.paused && !audio.ended);
-      playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
-      playBtn.setAttribute("data-playing", playing ? "true" : "false");
+      var view = playbackButtonView(audio);
+      playBtn.setAttribute("aria-label", view.label);
+      playBtn.setAttribute("aria-pressed", view.pressed ? "true" : "false");
+      playBtn.setAttribute("data-playing", view.playing ? "true" : "false");
+      playBtn.innerHTML = view.markup;
     }
 
     function paintFav() {
@@ -332,6 +350,9 @@
         applySleep();
         sendAnalytics("practice_play");
       });
+      audio.addEventListener("playing", function () {
+        paintPlay();
+      });
       audio.addEventListener("pause", function () {
         wasPlaying = false;
         paintPlay();
@@ -340,6 +361,9 @@
           saveProgress("pause", false);
           sendAnalytics("practice_pause");
         }
+      });
+      audio.addEventListener("waiting", function () {
+        paintPlay();
       });
       audio.addEventListener("seeking", function () {
         seeking = true;
@@ -370,9 +394,11 @@
         setStatus("This practice has ended.");
       });
       audio.addEventListener("error", function () {
+        paintPlay();
         if (!ready) return;
         handleLinkFailure();
       });
+      paintPlay();
     }
 
     if (playBtn) {
@@ -482,6 +508,7 @@
     boot: boot,
     countRealPlaybackDelta: countRealPlaybackDelta,
     formatTime: formatTime,
-    playErrorMessage: playErrorMessage
+    playErrorMessage: playErrorMessage,
+    playbackButtonView: playbackButtonView
   };
 });
