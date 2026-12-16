@@ -443,6 +443,43 @@
     return post("/api/member/email", Object.assign({ action: "verify_new" }, payload || {}));
   }
 
+  function mfaSessionPlain(error) {
+    if (error === "missing") return "You are not signed in. Log in again in this tab.";
+    if (error === "invalid") return "Your sign-in could not be verified. Log in again in this tab.";
+    if (error === "revoked") return "This sign-in was ended. Log in again in this tab.";
+    if (error === "expired") return "Your session has expired. Log in again in this tab.";
+    if (error === "device_mismatch") {
+      return "Your session does not match this browser. Log in again in this tab.";
+    }
+    if (error === "suspended") {
+      return "This account is suspended. Contact support for help signing in again.";
+    }
+    if (error === "closed") return "This account is closed.";
+    return "";
+  }
+
+  function withMfaResult(result, failPrefix) {
+    var data = (result && result.data) || {};
+    var error = data.error || "";
+    var plain = mfaSessionPlain(error);
+    var out = {
+      ok: !!(result && result.ok && data.ok !== false),
+      status: result && result.status,
+      data: data,
+      secret: data.secret,
+      otpauth_url: data.otpauth_url,
+      mfa_enrolled: data.mfa_enrolled,
+      mfa_verified: data.mfa_verified
+    };
+    if (plain) {
+      out.error = error;
+      out.message = failPrefix + " " + plain;
+    } else if (data.message) {
+      out.message = data.message;
+    }
+    return out;
+  }
+
   async function mfaStatus() {
     var response = await fetch("/api/auth/mfa", {
       method: "GET",
@@ -452,16 +489,22 @@
     return parseJson(response);
   }
 
-  function mfaEnrollStart() {
-    return post("/api/auth/mfa", { action: "enroll_start" });
+  async function mfaEnrollStart() {
+    var result = await post("/api/auth/mfa", { action: "enroll_start" });
+    return withMfaResult(result, "Enrollment failed.");
   }
 
-  function mfaEnrollConfirm(payload) {
-    return post("/api/auth/mfa", Object.assign({ action: "enroll_confirm" }, payload || {}));
+  async function mfaEnrollConfirm(payload) {
+    var result = await post(
+      "/api/auth/mfa",
+      Object.assign({ action: "enroll_confirm" }, payload || {})
+    );
+    return withMfaResult(result, "Could not confirm enrollment.");
   }
 
-  function mfaVerify(payload) {
-    return post("/api/auth/mfa", Object.assign({ action: "verify" }, payload || {}));
+  async function mfaVerify(payload) {
+    var result = await post("/api/auth/mfa", Object.assign({ action: "verify" }, payload || {}));
+    return withMfaResult(result, "Could not verify the code.");
   }
 
   async function listRoles() {

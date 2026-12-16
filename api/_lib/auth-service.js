@@ -30,6 +30,25 @@ const OTP_TTL_MS = 5 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const EMAIL_CHANGE_TTL_MS = 60 * 60 * 1000;
+const MFA_SESSION_FAILURES = {
+  missing: true,
+  invalid: true,
+  revoked: true,
+  expired: true,
+  device_mismatch: true,
+  suspended: true,
+  closed: true
+};
+
+/** Session failure JSON for MFA. Never includes tokens, cookies, or hashes. */
+function mfaSessionFailure(resolved) {
+  const reason = resolved && resolved.reason;
+  const error = MFA_SESSION_FAILURES[reason] ? reason : "invalid";
+  const body = { ok: false, error: error };
+  if (resolved && resolved.message) body.message = resolved.message;
+  if (error === "suspended" && resolved && resolved.support) body.support = resolved.support;
+  return { ok: false, status: 401, body: body };
+}
 
 function supportPayload(env) {
   return {
@@ -951,7 +970,7 @@ function createAuthService(deps) {
   async function startMfaEnrollment(rawToken, opts) {
     const resolved = await resolveSession(rawToken, opts);
     if (!resolved.signed_in) {
-      return { ok: false, status: 401, body: { ok: false, error: "unauthorized" } };
+      return mfaSessionFailure(resolved);
     }
     const roleRows = store.listRoleGrants ? await store.listRoleGrants(resolved.user.id) : [];
     if (!requiresMfa(roleRows)) {
@@ -980,7 +999,7 @@ function createAuthService(deps) {
   async function confirmMfaEnrollment(rawToken, input, opts) {
     const resolved = await resolveSession(rawToken, opts);
     if (!resolved.signed_in) {
-      return { ok: false, status: 401, body: { ok: false, error: "unauthorized" } };
+      return mfaSessionFailure(resolved);
     }
     const roleRows = store.listRoleGrants ? await store.listRoleGrants(resolved.user.id) : [];
     if (!requiresMfa(roleRows)) {
@@ -1006,7 +1025,7 @@ function createAuthService(deps) {
   async function verifyMfaTotp(rawToken, input, opts) {
     const resolved = await resolveSession(rawToken, opts);
     if (!resolved.signed_in) {
-      return { ok: false, status: 401, body: { ok: false, error: "unauthorized" } };
+      return mfaSessionFailure(resolved);
     }
     const row = store.getMfaSecret ? await store.getMfaSecret(resolved.user.id) : null;
     if (!row) {
@@ -1137,6 +1156,7 @@ function createAuthService(deps) {
     startMfaEnrollment,
     confirmMfaEnrollment,
     verifyMfaTotp,
+    mfaSessionFailure,
     testPasswordLogin,
     hasRecentReauth,
     sessionTtlMs,
@@ -1148,6 +1168,7 @@ function createAuthService(deps) {
 
 module.exports = {
   createAuthService,
+  mfaSessionFailure,
   OTP_TTL_MS,
   RESEND_COOLDOWN_MS,
   MAX_ATTEMPTS

@@ -13,6 +13,7 @@ const { noStore, methodNotAllowed } = require("../../_lib/http");
 const { requireSignedIn } = require("../../_lib/authorize");
 const { requiresMfa, normalizeGrants } = require("../../_lib/roles");
 const { readJsonBody } = require("../../_lib/http");
+const { mfaSessionFailure } = require("../../_lib/auth-service");
 
 module.exports = async function handler(req, res) {
   noStore(res);
@@ -51,6 +52,13 @@ module.exports = async function handler(req, res) {
 
   const body = readJsonBody(req);
   const action = String(body.action || "").trim();
+
+  if (action === "enroll_start" || action === "enroll_confirm" || action === "verify") {
+    if (!resolved.signed_in) {
+      const denied = mfaSessionFailure(resolved);
+      return json(res, denied.status, denied.body);
+    }
+  }
 
   if (action === "enroll_start") {
     const result = await auth.startMfaEnrollment(token, opts);
