@@ -842,6 +842,12 @@ function createSupabaseAuthStore(client) {
         approved_by: row.approved_by !== undefined ? row.approved_by : undefined,
         content_version:
           row.content_version !== undefined ? Number(row.content_version) || 1 : undefined,
+        streaming_file_bytes:
+          row.streaming_file_bytes !== undefined
+            ? row.streaming_file_bytes == null
+              ? null
+              : Number(row.streaming_file_bytes)
+            : undefined,
         updated_at: new Date().toISOString()
       };
       Object.keys(payload).forEach(function (key) {

@@ -48,29 +48,45 @@
   function mediaLabel(media) {
     if (!media) return "No media";
     if (media.media_ready) return "Ready";
-    if (media.has_streaming) return "Audio uploaded";
-    return "No audio";
+    if (media.has_streaming) return "Streaming file uploaded";
+    return "No streaming file";
   }
 
-  function readAudioDuration(file) {
+  var STREAM_MAX_BYTES = 50 * 1024 * 1024;
+
+  function mimeFromFile(file, kind) {
+    if (file && file.type) return file.type;
+    var name = String((file && file.name) || "").toLowerCase();
+    if (kind === "video" && name.slice(-4) === ".mp4") return "video/mp4";
+    if (kind === "transcript" && name.slice(-4) === ".vtt") return "text/vtt";
+    if (kind === "transcript" && name.slice(-4) === ".txt") return "text/plain";
+    if (kind === "audio" && name.slice(-4) === ".mp3") return "audio/mpeg";
+    if (kind === "audio" && name.slice(-4) === ".m4a") return "audio/mp4";
+    if (kind === "cover" && (name.slice(-4) === ".jpg" || name.slice(-5) === ".jpeg")) return "image/jpeg";
+    if (kind === "cover" && name.slice(-4) === ".png") return "image/png";
+    if (kind === "cover" && name.slice(-5) === ".webp") return "image/webp";
+    return "application/octet-stream";
+  }
+
+  function readMediaDuration(file, kind) {
     return new Promise(function (resolve) {
-      if (!file || file.type.indexOf("audio/") !== 0) {
+      if (!file || (kind !== "audio" && kind !== "video")) {
         resolve(null);
         return;
       }
       var url = URL.createObjectURL(file);
-      var audio = document.createElement("audio");
-      audio.preload = "metadata";
-      audio.onloadedmetadata = function () {
-        var seconds = Math.round(audio.duration);
+      var el = document.createElement(kind === "video" ? "video" : "audio");
+      el.preload = "metadata";
+      el.onloadedmetadata = function () {
+        var seconds = Math.round(el.duration);
         URL.revokeObjectURL(url);
         resolve(Number.isFinite(seconds) && seconds > 0 ? seconds : null);
       };
-      audio.onerror = function () {
+      el.onerror = function () {
         URL.revokeObjectURL(url);
         resolve(null);
       };
-      audio.src = url;
+      el.src = url;
     });
   }
 
@@ -98,6 +114,10 @@
     form.language.value = practice.language || "hi";
     form.difficulty.value = practice.difficulty || "beginner";
     form.access_level.value = practice.access_level || "free_member";
+    if (form.media_kind) {
+      form.media_kind.value = practice.content_type === "video" ? "video" : "audio";
+      form.media_kind.disabled = !!practice.content_type_locked;
+    }
     form.duration_seconds.value =
       practice.duration_seconds != null ? practice.duration_seconds : "";
     form.tags.value = (practice.tags || []).join(", ");
@@ -113,12 +133,16 @@
     if (flags) {
       var m = practice.media || {};
       flags.innerHTML =
-        "<li>Audio: " +
+        "<li>Type: " +
+        escapeHtml(practice.content_type === "video" ? "video" : "audio") +
+        "</li><li>Streaming file: " +
         escapeHtml(m.has_streaming ? "yes" : "no") +
         "</li><li>Cover: " +
         escapeHtml(m.has_cover ? "yes" : "no") +
-        "</li><li>Transcript: " +
+        "</li><li>Transcript or captions: " +
         escapeHtml(m.has_transcript ? "yes" : "no") +
+        "</li><li>Captions (.vtt): " +
+        escapeHtml(m.has_captions ? "yes" : "no") +
         "</li><li>Rights confirmed: " +
         escapeHtml(m.rights_confirmed ? "yes" : "no") +
         "</li><li>Approved: " +
@@ -141,9 +165,25 @@
     var form = $(root, "[data-admin-practice-form]");
     var saved = !!(form && form.practice_id && form.practice_id.value);
     show($(root, "[data-upload-need-save]"), !saved);
+    var kind = form && form.media_kind ? String(form.media_kind.value || "audio") : "audio";
     $$ (root, "input[data-upload-kind]").forEach(function (input) {
-      input.disabled = !saved;
+      var uploadKind = input.getAttribute("data-upload-kind");
+      var hide = (uploadKind === "audio" && kind === "video") || (uploadKind === "video" && kind !== "video");
+      input.disabled = !saved || hide;
+      var label = input.closest("label");
+      if (label) label.hidden = hide;
     });
+    var transcript = $(root, "#admin-upload-transcript");
+    if (transcript) {
+      transcript.setAttribute(
+        "accept",
+        kind === "video" ? "text/vtt,.vtt" : "text/vtt,text/plain,.vtt,.txt"
+      );
+    }
+    var transcriptLabel = $(root, 'label[for="admin-upload-transcript"]');
+    if (transcriptLabel && transcriptLabel.childNodes[0]) {
+      transcriptLabel.childNodes[0].nodeValue = kind === "video" ? "Captions (.vtt required)" : "Transcript";
+    }
   }
 
   function renderList(root, practices, onEdit) {
@@ -202,6 +242,7 @@
         language: "hi",
         difficulty: "beginner",
         access_level: "free_member",
+        content_type: "audio",
         publication_status: "draft",
         tags: [],
         media: {}
@@ -227,16 +268,21 @@
     var practiceId = form.practice_id.value;
     if (!practiceId) {
       syncUploadControls(root);
-      setText(status, "Save the practice first, then upload audio.");
+      setText(status, "Save the practice first, then upload media.");
+      return;
+    }
+    if (file.size > STREAM_MAX_BYTES) {
+      setText(status, "Files must be 50 MB or smaller.");
       return;
     }
     setText(status, "Creating upload link…");
-    var duration = kind === "audio" ? await readAudioDuration(file) : null;
+    var duration = kind === "audio" || kind === "video" ? await readMediaDuration(file, kind) : null;
+    var mime = mimeFromFile(file, kind);
     var urlRes = await AuthApi.adminPracticesAction("upload_url", {
       practice_id: practiceId,
       kind: kind,
       filename: file.name,
-      content_type: file.type || "application/octet-stream",
+      content_type: mime,
       size_bytes: file.size
     });
     var urlData = (urlRes && urlRes.data) || urlRes || {};
@@ -249,7 +295,7 @@
     var put = await fetch(urlData.upload_url, {
       method: "PUT",
       headers: {
-        "Content-Type": file.type || "application/octet-stream"
+        "Content-Type": mime
       },
       body: file
     });
@@ -263,7 +309,7 @@
       practice_id: practiceId,
       kind: kind,
       storage_key: urlData.storage_key,
-      content_type: file.type || "application/octet-stream",
+      content_type: mime,
       size_bytes: file.size,
       duration_seconds: duration,
       content_version: urlData.content_version
@@ -277,7 +323,7 @@
     setText(
       status,
       confData.replaced
-        ? "Audio replaced. Old file kept. Review and rights must be confirmed again."
+        ? "Streaming file replaced. Old file kept. Review and rights must be confirmed again."
         : "Upload saved."
     );
   }
@@ -385,6 +431,11 @@
     }
 
     var form = $(root, "[data-admin-practice-form]");
+    if (form && form.media_kind) {
+      form.media_kind.addEventListener("change", function () {
+        syncUploadControls(root);
+      });
+    }
     if (form) {
       form.addEventListener("submit", async function (ev) {
         ev.preventDefault();
@@ -398,6 +449,7 @@
           language: data.get("language"),
           difficulty: data.get("difficulty"),
           access_level: data.get("access_level"),
+          media_kind: data.get("media_kind") || (form.media_kind && form.media_kind.value) || "audio",
           duration_seconds: data.get("duration_seconds")
             ? Number(data.get("duration_seconds"))
             : null,

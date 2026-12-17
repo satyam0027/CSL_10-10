@@ -1176,6 +1176,25 @@ body.app-nav-lock { overflow: hidden; }
   line-height: 1.5;
 }
 .player-error { color: var(--app-ink); }
+.aplay-video-stage {
+  width: 100%;
+  margin: 0 0 16px;
+  background: var(--app-deep);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.aplay-video-stage[hidden] { display: none; }
+.aplay-video-stage video {
+  display: block;
+  width: 100%;
+  max-height: min(70vh, 480px);
+  background: var(--app-deep);
+}
+.aplay-video-stage video::cue {
+  background: color-mix(in srgb, var(--app-deep) 82%, transparent);
+  color: var(--app-bg);
+  font-size: 16px;
+}
 .aplay-live .aplay-icon,
 .aplay-live .aplay-play,
 .aplay-live .aplay-range,

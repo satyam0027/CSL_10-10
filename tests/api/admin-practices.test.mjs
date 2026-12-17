@@ -519,7 +519,12 @@ describe("admin practices HTTP routing", () => {
       assert.match(html, new RegExp('id="' + id + '"[^>]*disabled'));
     });
 
-    assert.match(html, /Save the practice first, then upload audio\./);
+    assert.match(html, /Save the practice first, then upload media\./);
+    assert.match(html, /id="admin-upload-video"/);
+    assert.match(html, /data-upload-kind="video"/);
+    assert.match(html, /accept="video\/mp4,\.mp4"/);
+    assert.match(html, /name="media_kind"/);
+    assert.match(js, /content_type_locked/);
     assert.doesNotMatch(html, /data-upload-kind="[^"]+"[^>]*hidden/);
     assert.doesNotMatch(css, /input\[type="file"\][^{]*\{[^}]*display:\s*none/);
     assert.match(js, /function syncUploadControls/);

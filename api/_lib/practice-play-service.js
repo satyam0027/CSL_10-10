@@ -79,11 +79,14 @@ function publicPlayBody(fields) {
     slug: fields.slug,
     title: fields.title,
     category: fields.category,
+    language: fields.language,
     duration_seconds: fields.duration_seconds,
     preparation: fields.preparation,
     precautions: fields.precautions,
     play_url: fields.play_url,
     expires_in: fields.expires_in,
+    media_kind: fields.media_kind,
+    captions_url: fields.captions_url,
     resume_position_seconds: fields.resume_position_seconds,
     playback_seconds: fields.playback_seconds,
     completed: fields.completed,
@@ -96,6 +99,7 @@ function createPracticePlayService(deps) {
   const store = deps.store;
   const env = deps.env || {};
   const signStream = deps.signStream;
+  const downloadCaptions = deps.downloadCaptions;
   const refreshLimiters = deps.refreshLimiters || defaultRefreshLimiters;
   const activity = createActivityService({ store: store });
 
@@ -187,6 +191,14 @@ function createPracticePlayService(deps) {
       return { ok: false, status: 502, body: LINK_FAILED };
     }
 
+    const mediaKind = storage.practiceContentType(loaded.practice);
+    const captionKey =
+      loaded.media && loaded.media.transcript_key ? String(loaded.media.transcript_key).trim() : "";
+    const captionsUrl =
+      storage.isVttCaptionKey(captionKey)
+        ? "/api/member/practice-play?slug=" + encodeURIComponent(slug) + "&captions=1"
+        : null;
+
     const state = await activity.getPracticeState(user.id, slug);
     if (!options.refresh) {
       await recordAnalytics(user.id, loaded.practice.id, "practice_open");
@@ -199,11 +211,14 @@ function createPracticePlayService(deps) {
         slug: loaded.practice.slug,
         title: loaded.practice.title || "",
         category: loaded.practice.category || "",
+        language: loaded.practice.language || "hi",
         duration_seconds: duration,
         preparation: loaded.practice.preparation || "",
         precautions: loaded.practice.precautions || "",
         play_url: playUrl,
         expires_in: signed.expires_in || expiresIn,
+        media_kind: mediaKind,
+        captions_url: captionsUrl,
         resume_position_seconds:
           state.progress && state.progress.position_seconds
             ? Math.max(0, Math.floor(Number(state.progress.position_seconds) || 0))
@@ -246,8 +261,42 @@ function createPracticePlayService(deps) {
     return { ok: true, status: 200, body: { ok: true } };
   }
 
+  async function issueCaptions(user, rawSlug) {
+    const slug = normalizeSlug(rawSlug);
+    if (!slug) {
+      return { ok: false, status: 404, body: NOT_FOUND };
+    }
+    const loaded = await loadPublishedPractice(slug);
+    if (!loaded) {
+      return { ok: false, status: 404, body: NOT_FOUND };
+    }
+    const decision = await memberMayListen(user, loaded.practice);
+    if (!decision.allowed) {
+      return { ok: false, status: 403, body: NOT_AVAILABLE };
+    }
+    const captionKey =
+      loaded.media && loaded.media.transcript_key ? String(loaded.media.transcript_key).trim() : "";
+    if (!storage.isVttCaptionKey(captionKey)) {
+      return { ok: false, status: 404, body: NOT_FOUND };
+    }
+    if (typeof downloadCaptions !== "function") {
+      return { ok: false, status: 502, body: LINK_FAILED };
+    }
+    let text;
+    try {
+      text = await downloadCaptions(captionKey);
+    } catch (_err) {
+      return { ok: false, status: 502, body: LINK_FAILED };
+    }
+    if (!storage.isWebVttText(text)) {
+      return { ok: false, status: 404, body: NOT_FOUND };
+    }
+    return { ok: true, status: 200, text: String(text) };
+  }
+
   return {
     issueLink: issueLink,
+    issueCaptions: issueCaptions,
     recordClientEvent: recordClientEvent,
     practiceAnonId: practiceAnonId,
     normalizeSlug: normalizeSlug

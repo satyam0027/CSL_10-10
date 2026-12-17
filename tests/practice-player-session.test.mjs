@@ -91,8 +91,8 @@ describe("lock-screen media session", () => {
     assert.match(src, /setHandler\("seekbackward"/);
     assert.match(src, /setHandler\("seekforward"/);
     assert.match(src, /setHandler\("seekto"/);
-    assert.match(src, /seekBySeconds\(audio\.currentTime, -15/);
-    assert.match(src, /seekBySeconds\(audio\.currentTime, 15/);
+    assert.match(src, /seekBySeconds\(media\.currentTime, -15/);
+    assert.match(src, /seekBySeconds\(media\.currentTime, 15/);
     assert.match(src, /setPositionState/);
     assert.match(src, /clearMediaSession/);
     assert.match(src, /"mediaSession" in navigator/);

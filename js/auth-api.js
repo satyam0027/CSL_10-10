@@ -329,6 +329,24 @@
     return parseJson(response);
   }
 
+  async function memberPracticeCaptionsGet(slug) {
+    var qs = new URLSearchParams();
+    qs.set("slug", slug || "");
+    qs.set("captions", "1");
+    var response = await fetch("/api/member/practice-play?" + qs.toString(), {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "text/vtt" })
+    });
+    var text = "";
+    try {
+      text = await response.text();
+    } catch (e) {
+      text = "";
+    }
+    return { ok: response.ok, status: response.status, text: text };
+  }
+
   async function memberPracticePlayPost(payload) {
     var token = await ensureCsrf();
     var response = await fetch("/api/member/practice-play", {
@@ -678,6 +696,7 @@
     postMemberActivity: postMemberActivity,
     getMemberPractices: getMemberPractices,
     memberPracticePlayGet: memberPracticePlayGet,
+    memberPracticeCaptionsGet: memberPracticeCaptionsGet,
     memberPracticePlayPost: memberPracticePlayPost,
     getPracticePlay: memberPracticePlayGet,
     postPracticePlay: memberPracticePlayPost,

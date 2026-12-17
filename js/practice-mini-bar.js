@@ -139,7 +139,7 @@
 
   function pausePageAudio() {
     if (typeof document === "undefined") return;
-    var nodes = document.querySelectorAll("audio");
+    var nodes = document.querySelectorAll("audio, video");
     for (var i = 0; i < nodes.length; i += 1) {
       if (!nodes[i].paused) nodes[i].pause();
     }

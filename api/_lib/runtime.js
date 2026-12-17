@@ -92,6 +92,7 @@ function buildRuntime(overrides) {
     accountLimiter,
     apiLimiter,
     createPracticeSignedUrl: overrides && overrides.createPracticeSignedUrl,
+    downloadPracticeCaptionText: overrides && overrides.downloadPracticeCaptionText,
     playRefreshLimiters: overrides && overrides.playRefreshLimiters
   };
 }

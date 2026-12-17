@@ -11,6 +11,7 @@ const {
   hitApiRateLimit
 } = require("../../_lib/runtime");
 const { noStore, methodNotAllowed } = require("../../_lib/http");
+const { applySecurityHeaders } = require("../../_lib/security-headers");
 const { requireSignedIn } = require("../../_lib/authorize");
 const { createPracticePlayService } = require("../../_lib/practice-play-service");
 const storage = require("../../_lib/practice-media-storage");
@@ -19,6 +20,7 @@ const { createClient } = require("@supabase/supabase-js");
 /**
  * Single-segment member play route: /api/member/practice-play
  * GET  ?slug=                 — signed streaming link
+ * GET  ?slug=&captions=1      — private WebVTT captions for the signed-in member
  * POST { action: refresh }    — new link for the same practice
  * POST { action: event }      — anonymous practice_play / pause / complete
  * Cache-Control: no-store. Never logs the signed link, storage key, cookie or token.
@@ -42,6 +44,25 @@ function slugFromReq(req, body) {
   }
 }
 
+function captionsRequested(req) {
+  const q = req.query && req.query.captions;
+  if (q === "1" || q === "true") return true;
+  try {
+    const url = new URL(req.url || "/", "http://localhost");
+    const flag = url.searchParams.get("captions");
+    return flag === "1" || flag === "true";
+  } catch (_err) {
+    return false;
+  }
+}
+
+function textVtt(res, status, body) {
+  applySecurityHeaders(res);
+  res.statusCode = status;
+  res.setHeader("Content-Type", "text/vtt; charset=utf-8");
+  res.end(body);
+}
+
 function makeSigner(runtime) {
   if (typeof runtime.createPracticeSignedUrl === "function") {
     return runtime.createPracticeSignedUrl;
@@ -54,6 +75,21 @@ function makeSigner(runtime) {
       throw err;
     }
     return storage.createStreamingSignedUrl(db, storageKey, expiresIn);
+  };
+}
+
+function makeCaptionLoader(runtime) {
+  if (typeof runtime.downloadPracticeCaptionText === "function") {
+    return runtime.downloadPracticeCaptionText;
+  }
+  return async function downloadCaption(storageKey) {
+    const db = storageClientFromEnv(runtime.env);
+    if (!db) {
+      const err = new Error("storage_unavailable");
+      err.code = "storage_unavailable";
+      throw err;
+    }
+    return storage.downloadStreamText(db, storageKey);
   };
 }
 
@@ -74,10 +110,16 @@ module.exports = async function handler(req, res) {
     store: store,
     env: env,
     signStream: makeSigner(runtime),
+    downloadCaptions: makeCaptionLoader(runtime),
     refreshLimiters: runtime.playRefreshLimiters
   });
 
   if (req.method === "GET") {
+    if (captionsRequested(req)) {
+      const captions = await play.issueCaptions(resolved.user, slugFromReq(req));
+      if (!captions.ok) return json(res, captions.status, captions.body);
+      return textVtt(res, captions.status, captions.text);
+    }
     const result = await play.issueLink(resolved.user, slugFromReq(req), { refresh: false });
     return json(res, result.status, result.body);
   }

@@ -9,7 +9,7 @@
  * alone creates short-lived signed links.
  *
  * Buckets (created by proposed migration part06_practice_storage_buckets):
- *   practice-audio-stream  — streaming audio, covers, transcripts
+ *   practice-audio-stream  — streaming audio, video, covers, transcripts/captions
  *   practice-audio-masters — master files only (never for browser play)
  */
 
@@ -33,7 +33,8 @@ const STREAM_MIME = [
   "image/png",
   "image/webp",
   "text/vtt",
-  "text/plain"
+  "text/plain",
+  "video/mp4"
 ];
 
 const MASTER_MIME = [
@@ -213,8 +214,56 @@ function isMediaReadyToPublish(media) {
   return !!(key && media.rights_confirmed === true && media.approved_by);
 }
 
+function keyExtension(storageKey) {
+  const name = String(storageKey || "")
+    .trim()
+    .toLowerCase()
+    .split("/")
+    .pop();
+  const dot = name.lastIndexOf(".");
+  if (dot < 0 || dot === name.length - 1) return "";
+  return name.slice(dot + 1);
+}
+
+function practiceContentType(practice) {
+  const meta = practice && practice.metadata && typeof practice.metadata === "object" ? practice.metadata : {};
+  return String(meta.content_type || "").toLowerCase() === "video" ? "video" : "audio";
+}
+
+function isVttCaptionKey(storageKey) {
+  return keyExtension(storageKey) === "vtt";
+}
+
+function isMp4VideoKey(storageKey) {
+  return keyExtension(storageKey) === "mp4";
+}
+
+function streamingFileMatchesType(practice, media) {
+  const key = media && media.streaming_file_key != null ? String(media.streaming_file_key).trim() : "";
+  if (!key) return false;
+  if (practiceContentType(practice) === "video") return isMp4VideoKey(key);
+  return !isMp4VideoKey(key);
+}
+
+function hasRequiredCaptions(practice, media) {
+  if (practiceContentType(practice) !== "video") return true;
+  const key = media && media.transcript_key != null ? String(media.transcript_key).trim() : "";
+  return isVttCaptionKey(key);
+}
+
+/** Type-specific publish gate used by the CMS. Database still checks streaming + rights + approval. */
+function isPracticeReadyToPublish(practice, media) {
+  if (!isMediaReadyToPublish(media)) return false;
+  return streamingFileMatchesType(practice, media) && hasRequiredCaptions(practice, media);
+}
+
+function isWebVttText(text) {
+  return /^\uFEFF?WEBVTT(\s|$)/.test(String(text || ""));
+}
+
 const KIND_MIME = {
   audio: ["audio/mpeg", "audio/mp4", "audio/aac", "audio/wav", "audio/x-wav", "audio/ogg"],
+  video: ["video/mp4"],
   cover: ["image/jpeg", "image/png", "image/webp"],
   transcript: ["text/vtt", "text/plain"]
 };
@@ -239,11 +288,13 @@ function assertAllowedStreamUpload(kind, contentType, sizeBytes) {
     const err = new Error("file_type_not_allowed");
     err.code = "file_type_not_allowed";
     err.message =
-      "That file type is not allowed for " +
-      k +
-      ". Use an allowed " +
-      k +
-      " format.";
+      k === "video"
+        ? "Video practices need an MP4 file."
+        : "That file type is not allowed for " +
+          k +
+          ". Use an allowed " +
+          k +
+          " format.";
     throw err;
   }
   const size = Number(sizeBytes);
@@ -304,6 +355,30 @@ async function getStreamObjectInfo(db, storageKey) {
   };
 }
 
+const CAPTION_MAX_BYTES = 1024 * 1024;
+
+/** Download a private stream object as UTF-8 text. Used for caption files only. */
+async function downloadStreamText(db, storageKey) {
+  const key = assertKey(storageKey);
+  const { data, error } = await db.storage.from(STREAM_BUCKET).download(key);
+  if (error) throw error;
+  if (!data) return null;
+  let text = "";
+  if (typeof data.text === "function") {
+    text = await data.text();
+  } else if (Buffer.isBuffer(data)) {
+    text = data.toString("utf8");
+  } else {
+    text = String(data);
+  }
+  if (Buffer.byteLength(text, "utf8") > CAPTION_MAX_BYTES) {
+    const err = new Error("caption_too_large");
+    err.code = "caption_too_large";
+    throw err;
+  }
+  return text;
+}
+
 module.exports = {
   STREAM_BUCKET,
   MASTER_BUCKET,
@@ -324,9 +399,19 @@ module.exports = {
   createMasterSignedUrl,
   createStreamingSignedUploadUrl,
   getStreamObjectInfo,
+  downloadStreamText,
+  CAPTION_MAX_BYTES,
   assertAllowedStreamUpload,
   normalizeMime,
   removeStreamObjects,
   removeMasterObjects,
-  isMediaReadyToPublish
+  isMediaReadyToPublish,
+  isPracticeReadyToPublish,
+  practiceContentType,
+  isVttCaptionKey,
+  isMp4VideoKey,
+  streamingFileMatchesType,
+  hasRequiredCaptions,
+  isWebVttText,
+  keyExtension
 };

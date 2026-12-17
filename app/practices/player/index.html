@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title data-i18n-page-title="playerPage.title">Practice player · CureSoulLife App</title>
-  <meta name="description" content="Listen to a CureSoulLife guided practice after signing in. Playback never starts on its own.">
+  <meta name="description" content="Play a CureSoulLife guided practice after signing in. Playback never starts on its own.">
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#041719">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -117,6 +117,12 @@
 
       <section class="aplay aplay-live" aria-labelledby="player-controls-title">
         <h2 id="player-controls-title" class="visually-hidden">Player</h2>
+        <div class="aplay-video-stage" data-player-video-stage hidden>
+          <video data-player-video preload="none" playsinline>
+            <track kind="captions" srclang="hi" label="Hindi" data-player-captions default>
+          </video>
+        </div>
+        <p class="app-note" data-player-captions-note hidden></p>
         <audio data-player-audio preload="none"></audio>
         <div class="aplay-seek">
           <label class="visually-hidden" for="practice-player-seek">Practice position</label>

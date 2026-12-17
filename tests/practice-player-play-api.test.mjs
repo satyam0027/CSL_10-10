@@ -67,12 +67,14 @@ describe("player practice-play API helpers", () => {
       return {
         ok: true,
         status: 200,
-        json: async () => ({ ok: true, play_url: "https://example.test/listen" })
+        json: async () => ({ ok: true, play_url: "https://example.test/listen" }),
+        text: async () => "WEBVTT\n"
       };
     };
 
     const deviceId = AuthApi.getOrCreateDeviceId();
     await AuthApi.memberPracticePlayGet("zz-test-practice");
+    await AuthApi.memberPracticeCaptionsGet("zz-test-practice");
     await AuthApi.memberPracticePlayPost({ action: "refresh", slug: "zz-test-practice" });
     await AuthApi.memberPracticePlayPost({
       action: "event",
@@ -80,24 +82,32 @@ describe("player practice-play API helpers", () => {
       event_name: "practice_play"
     });
 
-    assert.equal(seen.length, 3);
+    assert.equal(seen.length, 4);
     assert.equal(seen[0].url, "/api/member/practice-play?slug=zz-test-practice");
     assert.equal(seen[0].method, "GET");
     assert.equal(seen[0].credentials, "same-origin");
     assert.equal(seen[0].device, deviceId);
-    assert.equal(seen[1].url, "/api/member/practice-play");
-    assert.equal(seen[1].method, "POST");
+    assert.equal(seen[1].url, "/api/member/practice-play?slug=zz-test-practice&captions=1");
+    assert.equal(seen[1].method, "GET");
     assert.equal(seen[1].credentials, "same-origin");
     assert.equal(seen[1].device, deviceId);
-    assert.ok(seen[1].csrf);
+    assert.equal(seen[2].url, "/api/member/practice-play");
     assert.equal(seen[2].method, "POST");
     assert.equal(seen[2].credentials, "same-origin");
     assert.equal(seen[2].device, deviceId);
     assert.ok(seen[2].csrf);
+    assert.equal(seen[3].method, "POST");
+    assert.equal(seen[3].credentials, "same-origin");
+    assert.equal(seen[3].device, deviceId);
+    assert.ok(seen[3].csrf);
 
     const playerSrc = fs.readFileSync(path.join(root, "js/practice-player.js"), "utf8");
+    const apiSrc = fs.readFileSync(path.join(root, "js/auth-api.js"), "utf8");
     assert.match(playerSrc, /memberPracticePlayGet/);
     assert.match(playerSrc, /memberPracticePlayPost/);
+    assert.match(playerSrc, /memberPracticeCaptionsGet/);
+    assert.match(apiSrc, /credentials:\s*"same-origin"/);
+    assert.match(apiSrc, /withDeviceHeaders/);
     assert.doesNotMatch(playerSrc, /\bfetch\s*\(/);
   });
 

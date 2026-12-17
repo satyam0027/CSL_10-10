@@ -1,6 +1,6 @@
 /**
  * Member practice player. Loads a short-lived signed link from /api.
- * No autoplay. Real listened time only — seeking does not count as listening.
+ * No autoplay. Real listened or watched time only — seeking does not count.
  */
 (function (root, factory) {
   var api = factory();
@@ -82,8 +82,8 @@
     return "Something went wrong. Please try again.";
   }
 
-  function pauseOtherAudio(current) {
-    var nodes = document.querySelectorAll("audio");
+  function pauseOtherMedia(current) {
+    var nodes = document.querySelectorAll("audio, video");
     for (var i = 0; i < nodes.length; i += 1) {
       if (nodes[i] !== current && !nodes[i].paused) nodes[i].pause();
     }
@@ -126,6 +126,19 @@
       { src: base + "/assets/app/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: base + "/assets/app/icon-512.png", sizes: "512x512", type: "image/png" }
     ];
+  }
+
+  function captionLanguage(raw) {
+    return String(raw || "")
+      .trim()
+      .toLowerCase()
+      .indexOf("hi") === 0
+      ? "hi"
+      : "en";
+  }
+
+  function captionLabel(lang) {
+    return captionLanguage(lang) === "hi" ? "Hindi" : "English";
   }
 
   function rememberLastPractice(slug, title) {
@@ -180,6 +193,14 @@
     var speedEl = page.querySelector("[data-player-speed]");
     var favBtn = page.querySelector("[data-player-favourite]");
     var audio = page.querySelector("[data-player-audio]");
+    var video = page.querySelector("[data-player-video]");
+    var videoStage = page.querySelector("[data-player-video-stage]");
+    var captionsTrack = page.querySelector("[data-player-captions]");
+    var captionsNoteEl = page.querySelector("[data-player-captions-note]");
+    var media = audio;
+    var mediaKind = "audio";
+    var captionBlobUrl = "";
+    var lastCaptionData = null;
 
     var duration = 0;
     var resumePosition = 0;
@@ -209,8 +230,8 @@
     }
 
     function paintTimes() {
-      var pos = audio ? audio.currentTime || 0 : 0;
-      var total = duration || (audio && audio.duration) || 0;
+      var pos = media ? media.currentTime || 0 : 0;
+      var total = duration || (media && media.duration) || 0;
       if (elapsedEl) elapsedEl.textContent = formatTime(pos);
       if (remainingEl) remainingEl.textContent = "-" + formatTime(Math.max(0, total - pos));
       if (seekEl && total > 0) {
@@ -221,7 +242,7 @@
 
     function paintPlay() {
       if (!playBtn) return;
-      var view = playbackButtonView(audio);
+      var view = playbackButtonView(media);
       playBtn.setAttribute("aria-label", view.label);
       playBtn.setAttribute("aria-pressed", view.pressed ? "true" : "false");
       playBtn.setAttribute("data-playing", view.playing ? "true" : "false");
@@ -247,7 +268,7 @@
       if (!Activity || !Activity.savePosition || !slug) return null;
       var delta = unsavedDelta;
       unsavedDelta = 0;
-      var pos = audio ? Math.floor(audio.currentTime || 0) : 0;
+      var pos = media ? Math.floor(media.currentTime || 0) : 0;
       try {
         var result = await Activity.savePosition(
           {
@@ -273,7 +294,7 @@
     function startSaveLoop() {
       stopSaveLoop();
       saveTimer = window.setInterval(function () {
-        if (audio && !audio.paused) saveProgress("interval", false);
+        if (media && !media.paused) saveProgress("interval", false);
       }, SAVE_EVERY_MS);
     }
 
@@ -296,7 +317,7 @@
       if (!sleepDeadline) return;
       if (!sleepDeadlineReached(sleepDeadline, Date.now())) return;
       clearSleep();
-      if (audio && !audio.paused) audio.pause();
+      if (media && !media.paused) media.pause();
     }
 
     function applySleep() {
@@ -311,25 +332,25 @@
     }
 
     function currentDuration() {
-      return duration || (audio && audio.duration) || 0;
+      return duration || (media && media.duration) || 0;
     }
 
     function updateMediaSession() {
       var session = mediaSessionApi();
-      if (!session || !audio) return;
+      if (!session || !media) return;
       try {
-        session.playbackState = audio.paused || audio.ended ? "paused" : "playing";
+        session.playbackState = media.paused || media.ended ? "paused" : "playing";
       } catch (e) {
         /* unsupported */
       }
-      if (!audio.paused && typeof session.setPositionState === "function") {
+      if (!media.paused && typeof session.setPositionState === "function") {
         var total = currentDuration();
-        var pos = audio.currentTime || 0;
+        var pos = media.currentTime || 0;
         if (total > 0 && pos <= total) {
           try {
             session.setPositionState({
               duration: total,
-              playbackRate: audio.playbackRate || 1,
+              playbackRate: media.playbackRate || 1,
               position: pos
             });
           } catch (e) {
@@ -370,32 +391,32 @@
         }
       }
       setHandler("play", function () {
-        if (!audio || !ready) return;
-        pauseOtherAudio(audio);
-        audio.play().catch(function () {
+        if (!media || !ready) return;
+        pauseOtherMedia(media);
+        media.play().catch(function () {
           handleLinkFailure();
         });
       });
       setHandler("pause", function () {
-        if (audio) audio.pause();
+        if (media) media.pause();
       });
       setHandler("seekbackward", function () {
-        if (!audio) return;
-        audio.currentTime = seekBySeconds(audio.currentTime, -15, currentDuration());
+        if (!media) return;
+        media.currentTime = seekBySeconds(media.currentTime, -15, currentDuration());
         updateMediaSession();
       });
       setHandler("seekforward", function () {
-        if (!audio) return;
-        audio.currentTime = seekBySeconds(audio.currentTime, 15, currentDuration());
+        if (!media) return;
+        media.currentTime = seekBySeconds(media.currentTime, 15, currentDuration());
         updateMediaSession();
       });
       setHandler("seekto", function (details) {
-        if (!audio || !details || details.seekTime == null) return;
+        if (!media || !details || details.seekTime == null) return;
         var total = currentDuration();
         var next = Number(details.seekTime) || 0;
         if (next < 0) next = 0;
         if (total > 0 && next > total) next = total;
-        audio.currentTime = next;
+        media.currentTime = next;
         updateMediaSession();
       });
       mediaSessionBound = true;
@@ -425,9 +446,9 @@
     }
 
     function applyPendingResume() {
-      if (!audio || !(pendingResume > 0)) return;
+      if (!media || !(pendingResume > 0)) return;
       try {
-        audio.currentTime = pendingResume;
+        media.currentTime = pendingResume;
         lastMediaTime = pendingResume;
       } catch (e) {
         return;
@@ -437,26 +458,113 @@
       updateMediaSession();
     }
 
+    function prepareMediaElement(el) {
+      if (!el) return;
+      el.preload = "none";
+      el.removeAttribute("autoplay");
+      el.controls = false;
+      if (el.tagName === "VIDEO") el.setAttribute("playsinline", "");
+    }
+
+    function showCaptionNote(on) {
+      if (!captionsNoteEl) return;
+      captionsNoteEl.hidden = !on;
+      captionsNoteEl.textContent = on ? "Captions could not load" : "";
+    }
+
+    function revokeCaptionBlob() {
+      if (!captionBlobUrl) return;
+      try {
+        URL.revokeObjectURL(captionBlobUrl);
+      } catch (e) {
+        /* ignore */
+      }
+      captionBlobUrl = "";
+    }
+
+    function applyCaptionTrackMeta(language) {
+      if (!captionsTrack) return;
+      var lang = captionLanguage(language);
+      captionsTrack.srclang = lang;
+      captionsTrack.label = captionLabel(lang);
+    }
+
+    async function loadCaptions(data) {
+      lastCaptionData = data || lastCaptionData;
+      revokeCaptionBlob();
+      showCaptionNote(false);
+      if (captionsTrack) captionsTrack.removeAttribute("src");
+      applyCaptionTrackMeta(lastCaptionData && lastCaptionData.language);
+      if (!lastCaptionData || !lastCaptionData.captions_url) return;
+      if (!Auth || !Auth.memberPracticeCaptionsGet) {
+        showCaptionNote(true);
+        return;
+      }
+      try {
+        var result = await Auth.memberPracticeCaptionsGet(slug);
+        if (!result || !result.ok || !result.text) {
+          showCaptionNote(true);
+          return;
+        }
+        var blob = new Blob([result.text], { type: "text/vtt" });
+        captionBlobUrl = URL.createObjectURL(blob);
+        if (captionsTrack) {
+          captionsTrack.src = captionBlobUrl;
+          captionsTrack.default = true;
+        }
+      } catch (e) {
+        showCaptionNote(true);
+      }
+    }
+
+    function applyMediaKind(kind) {
+      mediaKind = kind === "video" ? "video" : "audio";
+      if (audio && audio !== media) {
+        audio.pause();
+        audio.removeAttribute("src");
+      }
+      if (video && video !== media) {
+        video.pause();
+        video.removeAttribute("src");
+      }
+      if (mediaKind === "video" && video) {
+        if (audio) {
+          audio.pause();
+          audio.removeAttribute("src");
+        }
+        media = video;
+        if (videoStage) videoStage.hidden = false;
+        video.hidden = false;
+      } else {
+        if (video) {
+          video.pause();
+          video.removeAttribute("src");
+          video.hidden = true;
+        }
+        if (videoStage) videoStage.hidden = true;
+        media = audio;
+      }
+    }
+
     async function attachLink(playUrl, keepPosition, continuePlay) {
-      if (!audio) return;
-      var pos = keepPosition ? audio.currentTime || lastMediaTime || 0 : 0;
-      audio.pause();
-      audio.removeAttribute("autoplay");
-      audio.preload = "none";
-      audio.src = playUrl;
+      if (!media) return;
+      var pos = keepPosition ? media.currentTime || lastMediaTime || 0 : 0;
+      media.pause();
+      prepareMediaElement(media);
+      media.src = playUrl;
       lastMediaTime = pos;
       if (pos > 0) {
         try {
-          audio.currentTime = pos;
+          media.currentTime = pos;
         } catch (e) {
           /* wait until metadata */
         }
       }
       paintTimes();
       if (continuePlay) {
-        pauseOtherAudio(audio);
+        pauseOtherMedia(media);
         try {
-          await audio.play();
+          await media.play();
         } catch (e) {
           setStatus("Press play to continue.");
         }
@@ -472,17 +580,18 @@
       }
       showError("", false);
       await attachLink(result.data.play_url, true, continuePlay);
+      loadCaptions(result.data);
       return true;
     }
 
     async function handleLinkFailure() {
-      var continuePlay = wasPlaying || (audio && !audio.paused);
+      var continuePlay = wasPlaying || (media && !media.paused);
       if (!refreshUsed) {
         refreshUsed = true;
         var ok = await refreshLink(continuePlay);
         if (ok) return;
       }
-      if (audio) audio.pause();
+      if (media) media.pause();
       showError("Something went wrong. Please try again.", true);
     }
 
@@ -534,75 +643,86 @@
       setMediaSessionMetadata(data.title || "Practice");
       bindMediaSession();
       pendingResume = resumePosition > 0 ? resumePosition : 0;
+      applyMediaKind(data.media_kind);
+      applyCaptionTrackMeta(data.language);
       await attachLink(data.play_url, false, false);
       applyPendingResume();
       ready = true;
       showError("", false);
       setStatus("Ready when you are. Playback does not start on its own.");
+      loadCaptions(data);
       void completionPercent;
     }
 
-    if (audio) {
-      audio.preload = "none";
-      audio.removeAttribute("autoplay");
-      audio.controls = false;
+    function bindMediaElement(el) {
+      if (!el) return;
+      prepareMediaElement(el);
 
-      audio.addEventListener("play", function () {
-        pauseOtherAudio(audio);
+      el.addEventListener("play", function () {
+        media = el;
+        pauseOtherMedia(el);
         wasPlaying = true;
-        lastMediaTime = audio.currentTime || 0;
+        lastMediaTime = el.currentTime || 0;
         paintPlay();
         startSaveLoop();
         applySleep();
         updateMediaSession();
         sendAnalytics("practice_play");
       });
-      audio.addEventListener("playing", function () {
+      el.addEventListener("playing", function () {
+        if (media !== el) return;
         paintPlay();
         updateMediaSession();
       });
-      audio.addEventListener("pause", function () {
+      el.addEventListener("pause", function () {
+        if (media !== el) return;
         wasPlaying = false;
         paintPlay();
         stopSaveLoop();
         updateMediaSession();
-        if (!audio.ended) {
+        if (!el.ended) {
           saveProgress("pause", false);
           sendAnalytics("practice_pause");
         }
       });
-      audio.addEventListener("waiting", function () {
+      el.addEventListener("waiting", function () {
+        if (media !== el) return;
         paintPlay();
       });
-      audio.addEventListener("seeking", function () {
+      el.addEventListener("seeking", function () {
+        if (media !== el) return;
         seeking = true;
       });
-      audio.addEventListener("seeked", function () {
+      el.addEventListener("seeked", function () {
+        if (media !== el) return;
         seeking = false;
-        lastMediaTime = audio.currentTime || 0;
+        lastMediaTime = el.currentTime || 0;
         paintTimes();
         updateMediaSession();
         saveProgress("seek", false);
       });
-      audio.addEventListener("loadedmetadata", function () {
+      el.addEventListener("loadedmetadata", function () {
+        if (media !== el) return;
         applyPendingResume();
         paintTimes();
         updateMediaSession();
       });
-      audio.addEventListener("timeupdate", function () {
+      el.addEventListener("timeupdate", function () {
+        if (media !== el) return;
         var delta = countRealPlaybackDelta(
           lastMediaTime,
-          audio.currentTime,
+          el.currentTime,
           seeking,
-          !audio.paused
+          !el.paused
         );
         if (delta > 0) unsavedDelta += delta;
-        lastMediaTime = audio.currentTime || 0;
+        lastMediaTime = el.currentTime || 0;
         paintTimes();
         checkSleepDeadline();
         updateMediaSession();
       });
-      audio.addEventListener("ended", function () {
+      el.addEventListener("ended", function () {
+        if (media !== el) return;
         wasPlaying = false;
         paintPlay();
         stopSaveLoop();
@@ -611,62 +731,66 @@
         saveProgress("ended", false);
         setStatus("This practice has ended.");
       });
-      audio.addEventListener("error", function () {
+      el.addEventListener("error", function () {
+        if (media !== el) return;
         paintPlay();
         if (!ready) return;
         handleLinkFailure();
       });
-      paintPlay();
     }
+
+    bindMediaElement(audio);
+    bindMediaElement(video);
+    paintPlay();
 
     if (playBtn) {
       playBtn.addEventListener("click", function () {
-        if (!audio || !ready) return;
-        if (audio.paused) {
-          pauseOtherAudio(audio);
-          audio.play().catch(function () {
+        if (!media || !ready) return;
+        if (media.paused) {
+          pauseOtherMedia(media);
+          media.play().catch(function () {
             handleLinkFailure();
           });
         } else {
-          audio.pause();
+          media.pause();
         }
       });
     }
     if (backBtn) {
       backBtn.addEventListener("click", function () {
-        if (!audio) return;
-        audio.currentTime = seekBySeconds(audio.currentTime, -15, currentDuration());
+        if (!media) return;
+        media.currentTime = seekBySeconds(media.currentTime, -15, currentDuration());
       });
     }
     if (fwdBtn) {
       fwdBtn.addEventListener("click", function () {
-        if (!audio) return;
-        audio.currentTime = seekBySeconds(audio.currentTime, 15, currentDuration());
+        if (!media) return;
+        media.currentTime = seekBySeconds(media.currentTime, 15, currentDuration());
       });
     }
     if (seekEl) {
       seekEl.addEventListener("input", function () {
-        if (!audio) return;
+        if (!media) return;
         seeking = true;
-        audio.currentTime = Number(seekEl.value) || 0;
+        media.currentTime = Number(seekEl.value) || 0;
       });
     }
     if (resumeBtn) {
       resumeBtn.addEventListener("click", function () {
-        if (!audio || !ready) return;
-        audio.currentTime = resumePosition;
+        if (!media || !ready) return;
+        media.currentTime = resumePosition;
         lastMediaTime = resumePosition;
         paintTimes();
-        pauseOtherAudio(audio);
-        audio.play().catch(function () {
+        pauseOtherMedia(media);
+        media.play().catch(function () {
           handleLinkFailure();
         });
       });
     }
     if (startBtn) {
       startBtn.addEventListener("click", function () {
-        if (!audio || !ready) return;
-        audio.currentTime = 0;
+        if (!media || !ready) return;
+        media.currentTime = 0;
         lastMediaTime = 0;
         paintTimes();
         if (Activity && Activity.restart) {
@@ -680,6 +804,7 @@
         var rate = Number(speedEl.value) || 1;
         if (SPEEDS.indexOf(rate) === -1) rate = 1;
         if (audio) audio.playbackRate = rate;
+        if (video) video.playbackRate = rate;
       });
     }
     if (favBtn) {
@@ -705,13 +830,14 @@
     }
 
     window.addEventListener("offline", function () {
-      wasPlaying = !!(audio && !audio.paused);
-      if (audio) audio.pause();
+      wasPlaying = !!(media && !media.paused);
+      if (media) media.pause();
       showError("The connection was lost. Please try again.", true);
     });
     window.addEventListener("pagehide", function () {
       saveProgress("exit", true);
       clearMediaSession();
+      revokeCaptionBlob();
     });
     window.addEventListener("pageshow", function () {
       checkSleepDeadline();
@@ -740,6 +866,8 @@
     sleepDeadlineReached: sleepDeadlineReached,
     seekBySeconds: seekBySeconds,
     mediaSessionArtwork: mediaSessionArtwork,
-    rememberLastPractice: rememberLastPractice
+    rememberLastPractice: rememberLastPractice,
+    captionLanguage: captionLanguage,
+    captionLabel: captionLabel
   };
 });

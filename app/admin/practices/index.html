@@ -33,7 +33,7 @@
   <main id="admin-main" class="admin-main" tabindex="-1">
     <p class="app-eyebrow">Admin console</p>
     <h1>Practices</h1>
-    <p class="app-lede">Create and edit guided practices, upload audio, review rights, and publish when ready. Public pages stay Coming Soon until publish is allowed.</p>
+    <p class="app-lede">Create and edit guided practices, upload audio or video, review rights, and publish when ready. Public pages stay Coming Soon until publish is allowed.</p>
 
     <div class="admin-gate" data-admin-gate>
       <p class="app-note" data-admin-gate-msg>Sign in with a staff account that can edit practices.</p>
@@ -107,8 +107,14 @@
             </label>
             <label>Access level
               <select name="access_level">
-                <option value="free_member">Free member (audio needs login)</option>
+                <option value="free_member">Free member (playback needs login)</option>
                 <option value="open">Open</option>
+              </select>
+            </label>
+            <label>Content type
+              <select name="media_kind">
+                <option value="audio">Audio</option>
+                <option value="video">Video</option>
               </select>
             </label>
             <label>Duration (seconds)<input name="duration_seconds" type="number" min="0" step="1"></label>
@@ -123,11 +129,14 @@
 
         <section class="admin-upload-block" aria-labelledby="admin-upload-title">
           <h3 id="admin-upload-title">Media uploads</h3>
-          <p class="app-note">Files go straight to private storage. Maximum 50 MB. Audio: mp3, m4a, aac, ogg, wav. Cover: jpeg, png, webp. Transcript: vtt or txt.</p>
-          <p class="app-note" data-upload-need-save>Save the practice first, then upload audio.</p>
+          <p class="app-note">Files go straight to private storage. Maximum 50 MB. Audio: mp3, m4a, aac, ogg, wav. Video: mp4. Cover: jpeg, png, webp. Audio transcript: vtt or txt. Video captions: vtt, required before publish.</p>
+          <p class="app-note" data-upload-need-save>Save the practice first, then upload media.</p>
           <div class="admin-upload-grid" data-perm-edit>
-            <label for="admin-upload-audio">Audio
+            <label for="admin-upload-audio" data-upload-audio-label>Audio
               <input id="admin-upload-audio" type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/wav,audio/x-wav,.mp3,.m4a,.aac,.ogg,.wav" data-upload-kind="audio" disabled>
+            </label>
+            <label for="admin-upload-video" data-upload-video-label>Video
+              <input id="admin-upload-video" type="file" accept="video/mp4,.mp4" data-upload-kind="video" disabled>
             </label>
             <label for="admin-upload-cover">Cover image
               <input id="admin-upload-cover" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" data-upload-kind="cover" disabled>
@@ -146,7 +155,7 @@
             <div class="admin-fields">
               <label class="admin-field-wide">
                 <input name="rights_confirmed" type="checkbox" value="true">
-                Rights confirmed for this audio
+                Rights confirmed for this media
               </label>
               <label class="admin-field-wide">Rights note<textarea name="rights_note" rows="2" maxlength="2000"></textarea></label>
             </div>

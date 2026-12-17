@@ -64,26 +64,58 @@ function findReviewMarkers(practice) {
   return missing;
 }
 
-function mediaSummary(media) {
+function mediaSummary(media, practice) {
   const row = media || null;
   const streaming = !!(row && row.streaming_file_key && String(row.streaming_file_key).trim());
+  const transcriptKey = row && row.transcript_key ? String(row.transcript_key).trim() : "";
   return {
     has_streaming: streaming,
     has_cover: !!(row && row.cover_image_key && String(row.cover_image_key).trim()),
-    has_transcript: !!(row && row.transcript_key && String(row.transcript_key).trim()),
+    has_transcript: !!transcriptKey,
+    has_captions: storage.isVttCaptionKey(transcriptKey),
     rights_confirmed: !!(row && row.rights_confirmed),
     rights_note: row && row.rights_note ? String(row.rights_note) : null,
     reviewer: row && row.reviewer ? row.reviewer : null,
     reviewed_at: row && row.reviewed_at ? row.reviewed_at : null,
     approved_by: row && row.approved_by ? row.approved_by : null,
     content_version: row && row.content_version ? Number(row.content_version) : 1,
-    media_ready: storage.isMediaReadyToPublish(row)
+    streaming_file_bytes:
+      row && row.streaming_file_bytes != null ? Number(row.streaming_file_bytes) : null,
+    media_ready: storage.isPracticeReadyToPublish(practice, row)
   };
+}
+
+function contentTypeLocked(practice, media) {
+  const streaming = !!(media && media.streaming_file_key && String(media.streaming_file_key).trim());
+  const published =
+    !!(practice && (practice.is_published || String(practice.publication_status || "") === "published"));
+  return streaming || published;
+}
+
+function publishMediaGaps(practice, media) {
+  const missing = [];
+  const type = storage.practiceContentType(practice);
+  const streaming = media && media.streaming_file_key && String(media.streaming_file_key).trim();
+  if (!streaming) {
+    missing.push(type === "video" ? "streaming MP4 file" : "streaming audio file");
+    return missing;
+  }
+  if (type === "video") {
+    if (!storage.isMp4VideoKey(media.streaming_file_key)) {
+      missing.push("streaming MP4 file");
+    }
+    if (!storage.hasRequiredCaptions(practice, media)) {
+      missing.push("caption file (.vtt)");
+    }
+  } else if (storage.isMp4VideoKey(media.streaming_file_key)) {
+    missing.push("streaming audio file");
+  }
+  return missing;
 }
 
 function publicPracticeRow(practice, media, includeKeys) {
   const meta = practice.metadata && typeof practice.metadata === "object" ? practice.metadata : {};
-  const summary = mediaSummary(media);
+  const summary = mediaSummary(media, practice);
   const row = {
     id: practice.id,
     slug: practice.slug,
@@ -98,6 +130,8 @@ function publicPracticeRow(practice, media, includeKeys) {
     preparation: practice.preparation || null,
     precautions: practice.precautions || null,
     tags: Array.isArray(meta.tags) ? meta.tags.slice() : [],
+    content_type: storage.practiceContentType(practice),
+    content_type_locked: contentTypeLocked(practice, media),
     publication_status: practice.publication_status || (practice.is_published ? "published" : "draft"),
     is_published: !!practice.is_published,
     publish_date: practice.publish_date || null,
@@ -182,6 +216,18 @@ function sanitizePracticeFields(input, existing) {
         ? existingMeta.tags
         : [];
 
+  let rawType = String(existingMeta.content_type || "audio")
+    .trim()
+    .toLowerCase();
+  if (input && input.media_kind != null) {
+    rawType = String(input.media_kind).trim().toLowerCase();
+  } else if (input && (input.content_type === "audio" || input.content_type === "video")) {
+    rawType = String(input.content_type).trim().toLowerCase();
+  }
+  if (rawType !== "audio" && rawType !== "video") {
+    return { error: deny(400, "invalid_content_type", "Content type must be audio or video.") };
+  }
+
   const fields = {
     title: title,
     slug: slug,
@@ -213,7 +259,7 @@ function sanitizePracticeFields(input, existing) {
         : existing
           ? existing.precautions
           : null,
-    metadata: Object.assign({}, existingMeta, { tags: tags })
+    metadata: Object.assign({}, existingMeta, { tags: tags, content_type: rawType })
   };
   return { fields: fields };
 }
@@ -299,17 +345,57 @@ function createAdminPracticesService(deps) {
         return deny(409, "slug_taken", "That slug is already in use. Choose another.");
       }
     }
+    const media = store.getPracticeMedia ? await store.getPracticeMedia(id) : null;
+    const nextType = storage.practiceContentType({ metadata: parsed.fields.metadata });
+    const prevType = storage.practiceContentType(existing);
+    if (contentTypeLocked(existing, media) && nextType !== prevType) {
+      return deny(
+        400,
+        "content_type_locked",
+        "Content type cannot be changed after a file is uploaded. Create a new practice instead."
+      );
+    }
     const row = await store.updatePractice(id, parsed.fields);
     await auditAction(actor, "practice_edit", id, { slug: row.slug });
-    const media = store.getPracticeMedia ? await store.getPracticeMedia(id) : null;
-    return ok({ ok: true, practice: publicPracticeRow(row, media, true) });
+    const refreshedMedia = store.getPracticeMedia ? await store.getPracticeMedia(id) : media;
+    return ok({ ok: true, practice: publicPracticeRow(row, refreshedMedia, true) });
   }
 
   function filenameForKind(kind, filename) {
     const raw = String(filename || "file").replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 80);
     if (kind === "audio") return raw || "audio.mp3";
+    if (kind === "video") return raw || "video.mp4";
     if (kind === "cover") return raw || "cover.jpg";
     return raw || "transcript.vtt";
+  }
+
+  function isStreamingKind(kind) {
+    return kind === "audio" || kind === "video";
+  }
+
+  function uploadKindAllowed(practice, kind, filename) {
+    const type = storage.practiceContentType(practice);
+    if (kind === "audio" && type !== "audio") {
+      return deny(
+        400,
+        "content_type_mismatch",
+        "This practice is set to video. Upload an MP4 streaming file."
+      );
+    }
+    if (kind === "video" && type !== "video") {
+      return deny(
+        400,
+        "content_type_mismatch",
+        "This practice is set to audio. Upload an audio streaming file."
+      );
+    }
+    if (kind === "transcript" && type === "video") {
+      const name = String(filename || "").toLowerCase();
+      if (name && !name.endsWith(".vtt")) {
+        return deny(400, "captions_required", "Video practices need a .vtt caption file.");
+      }
+    }
+    return null;
   }
 
   async function createUploadUrl(actor, input) {
@@ -331,13 +417,18 @@ function createAdminPracticesService(deps) {
       return deny(400, err.code || "invalid_upload", err.message || "Upload request is not valid.");
     }
 
+    const kindDenied = uploadKindAllowed(practice, checked.kind, input && input.filename);
+    if (kindDenied) return kindDenied;
+
     const media = (store.getPracticeMedia && (await store.getPracticeMedia(practiceId))) || {
       content_version: 1
     };
     let version = Number(media.content_version) || 1;
-    const replacingAudio =
-      checked.kind === "audio" && media.streaming_file_key && String(media.streaming_file_key).trim();
-    if (replacingAudio) version += 1;
+    const replacingStream =
+      isStreamingKind(checked.kind) &&
+      media.streaming_file_key &&
+      String(media.streaming_file_key).trim();
+    if (replacingStream) version += 1;
 
     const key = storageApi.streamingKeyFor(
       practiceId,
@@ -358,7 +449,7 @@ function createAdminPracticesService(deps) {
     await auditAction(actor, "practice_upload_url", practiceId, {
       kind: checked.kind,
       content_version: version,
-      replace: !!replacingAudio
+      replace: !!replacingStream
     });
 
     return ok({
@@ -370,7 +461,7 @@ function createAdminPracticesService(deps) {
       token: signed.token || null,
       expires_in: signed.expires_in || storageApi.SIGNED_URL_SECONDS,
       content_version: version,
-      replace: !!replacingAudio
+      replace: !!replacingStream
     });
   }
 
@@ -389,6 +480,19 @@ function createAdminPracticesService(deps) {
       );
     } catch (err) {
       return deny(400, err.code || "invalid_upload", err.message || "Upload confirmation is not valid.");
+    }
+
+    const kindDenied = uploadKindAllowed(practice, checked.kind, storageKey);
+    if (kindDenied) return kindDenied;
+    if (
+      checked.kind === "transcript" &&
+      storage.practiceContentType(practice) === "video" &&
+      checked.contentType !== "text/vtt"
+    ) {
+      return deny(400, "captions_required", "Video practices need a .vtt caption file.");
+    }
+    if (checked.kind === "video" && !storage.isMp4VideoKey(storageKey)) {
+      return deny(400, "file_type_not_allowed", "Video practices need an MP4 file.");
     }
 
     let info = null;
@@ -415,25 +519,30 @@ function createAdminPracticesService(deps) {
 
     const existing = (store.getPracticeMedia && (await store.getPracticeMedia(practiceId))) || null;
     const prevKey = existing && existing.streaming_file_key;
-    const replacingAudio =
-      checked.kind === "audio" && prevKey && String(prevKey).trim() && prevKey !== storageKey;
+    const replacingStream =
+      isStreamingKind(checked.kind) && prevKey && String(prevKey).trim() && prevKey !== storageKey;
 
     const patch = {
       practice_id: practiceId,
-      content_version: replacingAudio
+      content_version: replacingStream
         ? (Number(existing.content_version) || 1) + 1
         : Number((existing && existing.content_version) || (input && input.content_version) || 1)
     };
-    if (checked.kind === "audio") {
+    if (isStreamingKind(checked.kind)) {
       patch.streaming_file_key = storageKey;
+      const storedBytes =
+        info.size != null && Number.isFinite(Number(info.size))
+          ? Math.round(Number(info.size))
+          : Math.round(Number(checked.sizeBytes));
+      patch.streaming_file_bytes = storedBytes >= 0 ? storedBytes : null;
       if (input && input.duration_seconds != null) {
         const dur = Number(input.duration_seconds);
         if (Number.isFinite(dur) && dur >= 0) {
           await store.updatePractice(practiceId, { duration_seconds: Math.round(dur) });
         }
       }
-      // Replacing audio clears prior approval — staff must review again.
-      if (replacingAudio) {
+      // Replacing the streaming file clears prior approval — staff must review again.
+      if (replacingStream) {
         patch.approved_by = null;
         patch.rights_confirmed = false;
       }
@@ -444,17 +553,22 @@ function createAdminPracticesService(deps) {
     }
 
     const media = await store.upsertPracticeMedia(Object.assign({}, existing || {}, patch));
-    await auditAction(actor, replacingAudio ? "practice_audio_replace" : "practice_upload_confirm", practiceId, {
-      kind: checked.kind,
-      content_version: media.content_version,
-      replaced: !!replacingAudio
-    });
+    await auditAction(
+      actor,
+      replacingStream ? "practice_audio_replace" : "practice_upload_confirm",
+      practiceId,
+      {
+        kind: checked.kind,
+        content_version: media.content_version,
+        replaced: !!replacingStream
+      }
+    );
 
     const refreshed = await store.getPracticeById(practiceId);
     return ok({
       ok: true,
       practice: publicPracticeRow(refreshed, media, true),
-      replaced: !!replacingAudio
+      replaced: !!replacingStream
     });
   }
 
@@ -478,12 +592,9 @@ function createAdminPracticesService(deps) {
       );
     }
     const media = store.getPracticeMedia ? await store.getPracticeMedia(id) : null;
-    if (!media || !media.streaming_file_key || !String(media.streaming_file_key).trim()) {
-      return deny(
-        400,
-        "streaming_required",
-        "Upload the streaming audio before submitting for review."
-      );
+    const gaps = publishMediaGaps(practice, media);
+    if (gaps.length) {
+      return deny(400, "streaming_required", "Upload the required media before submitting for review: " + gaps.join("; ") + ".");
     }
     const row = await store.updatePractice(id, { publication_status: "review" });
     await auditAction(actor, "practice_submit_review", id, {});
@@ -527,16 +638,13 @@ function createAdminPracticesService(deps) {
     if (!practice) return deny(404, "not_found", "That practice was not found.");
     let media = store.getPracticeMedia ? await store.getPracticeMedia(id) : null;
 
-    const missing = [];
-    if (!media || !media.streaming_file_key || !String(media.streaming_file_key).trim()) {
-      missing.push("streaming audio file");
-    }
+    const missing = publishMediaGaps(practice, media);
     if (!media || media.rights_confirmed !== true) {
       missing.push("rights confirmation");
     }
     if (!media || !media.approved_by) {
-      // Set approved_by now if rights are confirmed and reviewer path allows publish perm.
-      if (media && media.rights_confirmed === true) {
+      // Set approved_by now if rights are confirmed, media gaps are clear, and publish is allowed.
+      if (media && media.rights_confirmed === true && publishMediaGaps(practice, media).length === 0) {
         media = await store.upsertPracticeMedia(
           Object.assign({}, media, {
             practice_id: id,
@@ -564,11 +672,11 @@ function createAdminPracticesService(deps) {
       );
     }
 
-    if (!storageApi.isMediaReadyToPublish(media)) {
+    if (!storageApi.isPracticeReadyToPublish(practice, media)) {
       return deny(
         400,
         "publish_blocked",
-        "Cannot publish yet. Streaming audio, rights confirmation and approval are all required."
+        "Cannot publish yet. The streaming file, required captions, rights confirmation and approval are all required."
       );
     }
 
@@ -680,6 +788,7 @@ function createAdminPracticesService(deps) {
     listFeatured,
     findReviewMarkers,
     mediaSummary,
+    publishMediaGaps,
     REVIEW_MARKER,
     STATUSES,
     hasPermission
