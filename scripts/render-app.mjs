@@ -519,53 +519,52 @@ function pageBody(route, base) {
       return dashboardBody(base);
     case "practices/index.html":
       return `
-    ${accessRulesNote()}
-    <section class="app-panel app-practice-session" data-practice-session data-practice-key="test-yoga-nidra-short" data-duration-seconds="1200" aria-labelledby="session-title">
-      <div class="app-access-meta">
-        <span class="app-pill app-pill-free" data-i18n="common.free">Free</span>
-        <span class="app-pill" data-session-pill>Ready</span>
-      </div>
-      <h2 id="session-title" data-i18n="practices.sessionTitle">Yoga Nidra Short</h2>
-      <p class="app-lede" data-i18n="practices.sessionBlurb">Session timer counts real listening time. Audio files arrive later — no autoplay and nothing is downloaded on this page.</p>
-      <p class="app-note" data-session-status role="status"></p>
-      <div class="aplay" data-session-player>
-        <div class="aplay-seek">
-          <label class="visually-hidden" for="session-seek" data-i18n="practices.seekLabel">Session position</label>
-          <input id="session-seek" class="aplay-range" type="range" min="0" max="100" value="0" data-session-seek readonly>
-          <div class="aplay-times"><span data-session-time>0:00</span><span data-session-end>20:00</span></div>
-        </div>
-        <div class="aplay-transport" role="group" data-i18n-aria="player.transport" aria-label="Session transport">
-          <button type="button" class="aplay-play" data-session-play data-i18n-aria="practices.playPause" aria-label="Play or pause">${playerIcons.play}</button>
-        </div>
-        <div class="app-card-actions">
-          <button type="button" class="app-btn" data-session-resume hidden data-i18n="practices.resume">Resume</button>
-          <button type="button" class="app-btn app-btn-quiet" data-session-restart hidden data-i18n="practices.restart">Restart</button>
-          <button type="button" class="app-btn app-btn-quiet" data-session-save data-i18n="practices.save">Save</button>
-          <button type="button" class="app-btn app-btn-quiet" data-session-remove hidden data-i18n="practices.remove">Remove</button>
-        </div>
-      </div>
-    </section>
-    <section class="app-panel" aria-labelledby="recent-practices-title">
-      <h2 id="recent-practices-title" data-i18n="practices.recentlyViewed">Recently Viewed</h2>
-      <div data-practice-recent></div>
-    </section>
-    <section class="app-panel" aria-labelledby="saved-practices-title">
-      <h2 id="saved-practices-title" data-i18n="practices.saved">Saved</h2>
-      <div data-practice-saved></div>
-    </section>
-    <section class="app-panel" aria-labelledby="history-practices-title">
-      <h2 id="history-practices-title" data-i18n="practices.history">Practice History</h2>
-      <div data-practice-history></div>
-    </section>
-    ${playerPreviewLayout()}
-    <section class="app-list" aria-labelledby="practice-list-title">
+    <section class="app-list app-practice-library" data-practice-library aria-labelledby="practice-list-title">
       <h2 id="practice-list-title" data-i18n="practices.library">Practice library</h2>
-      <div class="app-access-grid">
-        ${accessCard({ title: "Yoga Nidra", titleKey: "practices.yogaNidra", copy: "30 min audio for rest. Free when published.", copyKey: "practices.yogaNidraCopy", kind: "soon", cta: "Start Coming Soon", ctaKey: "common.startComingSoon", contentLangs: ["en"] })}
-        ${accessCard({ title: "Deep Sleep Meditation", titleKey: "practices.deepSleep", copy: "30 min audio. Free when published.", copyKey: "practices.deepSleepCopy", kind: "soon", contentLangs: ["en"] })}
-        ${accessCard({ title: "Overthinking Reset", titleKey: "practices.overthinking", copy: "20 min audio. Free when published.", copyKey: "practices.overthinkingCopy", kind: "soon", contentLangs: ["en", "hi"] })}
-        ${accessCard({ title: "Daily Yoga", titleKey: "practices.dailyYoga", copy: "Video practice. Free when published. Not downloaded on this page.", copyKey: "practices.dailyYogaCopy", kind: "soon", contentLangs: ["en"] })}
+      <form class="app-library-filters" data-library-filters role="search" onsubmit="return false;">
+        <div class="app-library-field app-library-search">
+          <label for="library-search" data-i18n="practices.searchLabel">Search practices</label>
+          <input id="library-search" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="practices.searchPlaceholder" placeholder="Title, description or category">
+        </div>
+        <div class="app-library-field">
+          <label for="library-category" data-i18n="practices.filterCategory">Category</label>
+          <select id="library-category"><option value="" data-i18n="practices.filterAll">All</option></select>
+        </div>
+        <div class="app-library-field">
+          <label for="library-length" data-i18n="practices.filterLength">Length</label>
+          <select id="library-length">
+            <option value="" data-i18n="practices.filterAll">All</option>
+            <option value="under10" data-i18n="practices.lengthUnder10">Under 10 min</option>
+            <option value="10to20" data-i18n="practices.length10to20">10–20 min</option>
+            <option value="20plus" data-i18n="practices.length20plus">20+ min</option>
+          </select>
+        </div>
+        <div class="app-library-field">
+          <label for="library-difficulty" data-i18n="practices.filterDifficulty">Difficulty</label>
+          <select id="library-difficulty">
+            <option value="" data-i18n="practices.filterAll">All</option>
+            <option value="beginner" data-i18n="practices.difficultyBeginner">Beginner</option>
+            <option value="intermediate" data-i18n="practices.difficultyIntermediate">Intermediate</option>
+            <option value="advanced" data-i18n="practices.difficultyAdvanced">Advanced</option>
+          </select>
+        </div>
+        <div class="app-library-field">
+          <label for="library-language" data-i18n="practices.filterLanguage">Language</label>
+          <select id="library-language"><option value="" data-i18n="practices.filterAll">All</option></select>
+        </div>
+      </form>
+      <p class="app-note" data-library-live role="status" aria-live="polite"></p>
+      <p class="app-note" data-library-loading data-i18n="practices.loading">Loading practices…</p>
+      <div class="app-panel" data-library-empty hidden><p data-i18n="practices.emptyPublished">No practices are published yet.</p></div>
+      <div class="app-panel" data-library-filtered hidden>
+        <p data-i18n="practices.noFilterResults">No practices match these filters.</p>
+        <button type="button" class="app-btn" data-library-clear data-i18n="practices.clearFilters">Clear filters</button>
       </div>
+      <div class="app-panel" data-library-error hidden>
+        <p data-i18n="practices.loadError">The practice library could not load.</p>
+        <button type="button" class="app-btn" data-library-retry data-i18n="practices.retry">Try again</button>
+      </div>
+      <div class="app-access-grid" data-library-grid hidden></div>
     </section>`;
     case "learn/index.html":
       return `
@@ -1302,7 +1301,7 @@ ${isAuth ? `  <link rel="stylesheet" href="/css/auth-forms.css">\n` : ""}${isOnb
   <script src="/js/auth-return.js" defer></script>
   <script src="/js/auth-api.js" defer></script>
   <script src="/js/member-activity.js" defer></script>
-${needsSessionGuard ? `  <script src="/js/session-guard.js" defer></script>\n` : ""}${isAuth ? `  <script src="/js/auth-forms.js" defer></script>\n` : ""}${isOnboarding ? `  <script src="/js/onboarding-suggestions.js" defer></script>\n  <script src="/js/onboarding.js" defer></script>\n` : ""}${isAccount ? `  <script src="/js/account.js" defer></script>\n` : ""}${isPractices ? `  <script src="/js/practice-session.js" defer></script>\n` : ""}${isProgress ? `  <script src="/js/progress-page.js" defer></script>\n` : ""}${route.file === "assessment/index.html" ? `  <script src="/js/checkin-flow.js" defer></script>\n` : ""}${isCheckinResult ? `  <script src="/js/checkin-result.js" defer></script>\n` : ""}  <script src="${base}js/app.js" defer></script>
+${needsSessionGuard ? `  <script src="/js/session-guard.js" defer></script>\n` : ""}${isAuth ? `  <script src="/js/auth-forms.js" defer></script>\n` : ""}${isOnboarding ? `  <script src="/js/onboarding-suggestions.js" defer></script>\n  <script src="/js/onboarding.js" defer></script>\n` : ""}${isAccount ? `  <script src="/js/account.js" defer></script>\n` : ""}${isPractices ? `  <script src="/js/practice-library.js" defer></script>\n` : ""}${isProgress ? `  <script src="/js/progress-page.js" defer></script>\n` : ""}${route.file === "assessment/index.html" ? `  <script src="/js/checkin-flow.js" defer></script>\n` : ""}${isCheckinResult ? `  <script src="/js/checkin-result.js" defer></script>\n` : ""}  <script src="${base}js/app.js" defer></script>
 </body>
 </html>
 `;

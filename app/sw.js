@@ -1,4 +1,4 @@
-const CACHE_VERSION = "csl-app-shell-v16";
+const CACHE_VERSION = "csl-app-shell-v17";
 const CACHE = CACHE_VERSION;
 const OFFLINE_HELP = "/app/offline.html";
 
@@ -21,6 +21,7 @@ const SHELL = [
   "/js/onboarding.js",
   "/js/account.js",
   "/js/practice-mini-bar.js",
+  "/js/practice-library.js",
   "/css/auth-forms.css",
   "/css/onboarding.css",
   "/css/account.css",

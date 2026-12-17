@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title data-i18n-page-title="practices.title">Practices · CureSoulLife App</title>
-  <meta name="description" content="CureSoulLife member shell. Coming Soon areas only. No personal data is stored on this page.">
+  <meta name="description" content="CureSoulLife member practice library. Published practices only. Audio is not loaded on this page.">
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#041719">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -100,287 +100,82 @@
       <p class="app-eyebrow" data-i18n="shell.eyebrow">Member shell · Coming Soon</p>
       <h1 data-i18n="practices.heading">Practices</h1>
       <p class="app-lede" data-i18n="practices.blurb">Audio-first practices for rest, grounding and clearer attention. Free content never shows a payment screen. Audio is not downloaded on this page.</p>
-      
-    <aside class="app-rules" data-i18n-aria="rules.title" aria-label="Access rules">
-    <h2 class="visually-hidden" data-i18n="rules.title">Access rules</h2>
-    <ul>
-      <li data-i18n="rules.1">Free content never shows a payment screen.</li>
-      <li data-i18n="rules.2">Paid items show details and total fee before payment.</li>
-      <li data-i18n="rules.3">Owned items show Continue Learning or Access Program.</li>
-      <li data-i18n="rules.4">Free membership never becomes paid automatically.</li>
-      <li data-i18n="rules.5">Buying is never compulsory.</li>
-    </ul>
-  </aside>
-    <section class="app-panel app-practice-session" data-practice-session data-practice-key="test-yoga-nidra-short" data-duration-seconds="1200" aria-labelledby="session-title">
-      <div class="app-access-meta">
-        <span class="app-pill app-pill-free" data-i18n="common.free">Free</span>
-        <span class="app-pill" data-session-pill>Ready</span>
-      </div>
-      <h2 id="session-title" data-i18n="practices.sessionTitle">Yoga Nidra Short</h2>
-      <p class="app-lede" data-i18n="practices.sessionBlurb">Session timer counts real listening time. Audio files arrive later — no autoplay and nothing is downloaded on this page.</p>
-      <p class="app-note" data-session-status role="status"></p>
-      <div class="aplay" data-session-player>
-        <div class="aplay-seek">
-          <label class="visually-hidden" for="session-seek" data-i18n="practices.seekLabel">Session position</label>
-          <input id="session-seek" class="aplay-range" type="range" min="0" max="100" value="0" data-session-seek readonly>
-          <div class="aplay-times"><span data-session-time>0:00</span><span data-session-end>20:00</span></div>
-        </div>
-        <div class="aplay-transport" role="group" data-i18n-aria="player.transport" aria-label="Session transport">
-          <button type="button" class="aplay-play" data-session-play data-i18n-aria="practices.playPause" aria-label="Play or pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7.5v9l8-4.5-8-4.5z" fill="currentColor"/></svg></button>
-        </div>
-        <div class="app-card-actions">
-          <button type="button" class="app-btn" data-session-resume hidden data-i18n="practices.resume">Resume</button>
-          <button type="button" class="app-btn app-btn-quiet" data-session-restart hidden data-i18n="practices.restart">Restart</button>
-          <button type="button" class="app-btn app-btn-quiet" data-session-save data-i18n="practices.save">Save</button>
-          <button type="button" class="app-btn app-btn-quiet" data-session-remove hidden data-i18n="practices.remove">Remove</button>
-        </div>
-      </div>
-    </section>
-    <section class="app-panel" aria-labelledby="recent-practices-title">
-      <h2 id="recent-practices-title" data-i18n="practices.recentlyViewed">Recently Viewed</h2>
-      <div data-practice-recent></div>
-    </section>
-    <section class="app-panel" aria-labelledby="saved-practices-title">
-      <h2 id="saved-practices-title" data-i18n="practices.saved">Saved</h2>
-      <div data-practice-saved></div>
-    </section>
-    <section class="app-panel" aria-labelledby="history-practices-title">
-      <h2 id="history-practices-title" data-i18n="practices.history">Practice History</h2>
-      <div data-practice-history></div>
-    </section>
-    
-    <section class="app-player-preview" aria-labelledby="player-preview-title">
-      <div class="app-access-meta"><span class="app-pill app-pill-soon" data-i18n="common.preview">Preview</span><span class="app-pill app-pill-free" data-i18n="common.noPlayback">No playback</span></div>
-      <h2 id="player-preview-title" data-i18n="player.layoutTitle">Player layout</h2>
-      <p class="app-note" data-i18n="player.layoutNote">Visual layout only. Controls are disabled. There is no audio element, no autoplay, and no founder photograph.</p>
-      <div class="aplay-board">
-        <div class="aplay" data-preview-state="idle" aria-disabled="true">
-    <div class="aplay-top">
-      <button type="button" class="aplay-icon" disabled data-i18n-aria="player.collapse" aria-label="Collapse player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <p class="aplay-preview-pill" data-i18n="player.pillIdle">Preview · Idle</p>
-      <button type="button" class="aplay-icon" disabled data-i18n-aria="player.favourite" aria-label="Save or favourite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19s-7-4.4-7-9.2A3.9 3.9 0 0 1 12 7a3.9 3.9 0 0 1 7 2.8C19 14.6 12 19 12 19z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
-    </div>
-    <div class="aplay-art" role="img" data-i18n-aria="player.artworkAlt" aria-label="Abstract practice artwork. Not a photograph of the founder.">
-    <svg viewBox="0 0 160 160" aria-hidden="true">
-      <rect width="160" height="160" rx="20" fill="#12362D"/>
-      <circle cx="80" cy="78" r="36" fill="none" stroke="#E8C782" stroke-width="2"/>
-      <path d="M48 112c10-18 24-28 32-28s22 10 32 28" fill="none" stroke="#789587" stroke-width="2" stroke-linecap="round"/>
-      <circle cx="80" cy="70" r="10" fill="none" stroke="#F7F3E8" stroke-width="1.6"/>
-    </svg>
-  </div>
-    <div class="aplay-copy">
-      
-      <div class="aplay-copy-text">
-        <h3 class="aplay-title" data-i18n="practices.yogaNidra">Yoga Nidra</h3>
-        <p class="aplay-duration" data-i18n="player.durationAudio">Duration 30 min · Audio</p>
-        <p class="app-content-lang"><span data-i18n="contentLang.label">Content language</span>: <span data-i18n="contentLang.en">English</span></p>
-      </div>
-    </div>
-    <div class="aplay-seek">
-      <label class="visually-hidden" for="aplay-seek-idle" data-i18n="player.seekIdle">Seek preview at start. Not playing.</label>
-      <input id="aplay-seek-idle" class="aplay-range" type="range" min="0" max="100" value="0" disabled data-i18n-aria="player.seekIdle" aria-valuetext="Seek preview at start. Not playing.">
-      <div class="aplay-times"><span>0:00</span><span>30:00</span></div>
-    </div>
-    <div class="aplay-transport" role="group" data-i18n-aria="player.transport" aria-label="Transport controls preview">
-      <button type="button" class="aplay-icon" disabled data-i18n-aria="player.back" aria-label="Back 15 seconds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 7.5v9L5.5 12 11 7.5zM18.5 7.5v9L13 12l5.5-4.5z" fill="currentColor"/></svg></button>
-      <button type="button" class="aplay-play" disabled data-i18n-aria="player.playUnavailable" aria-label="Play unavailable"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7.5v9l8-4.5-8-4.5z" fill="currentColor"/></svg></button>
-      <button type="button" class="aplay-icon" disabled data-i18n-aria="player.forward" aria-label="Forward 15 seconds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 7.5v9L18.5 12 13 7.5zM5.5 7.5v9L11 12 5.5 7.5z" fill="currentColor"/></svg></button>
-    </div>
-    <div class="aplay-tools">
-      <label class="aplay-tool"><span data-i18n="player.timer">Timer</span>
-        <select disabled data-i18n-aria="player.timerPreview" aria-label="Timer preview"><option data-i18n="player.off">Off</option><option>10 min</option><option>20 min</option><option selected>30 min</option></select>
-      </label>
-      <label class="aplay-tool"><span data-i18n="player.speed">Speed</span>
-        <select disabled data-i18n-aria="player.speedPreview" aria-label="Speed preview"><option>0.75×</option><option selected>1×</option><option>1.25×</option><option>1.5×</option></select>
-      </label>
-      <label class="aplay-tool"><span data-i18n="player.audio">Audio</span>
-        <select disabled data-i18n-aria="player.audioPreview" aria-label="Audio route preview"><option selected data-i18n="player.speaker">Speaker</option><option data-i18n="player.headphones">Headphones</option></select>
-      </label>
-    </div>
-    <p class="aplay-footnote" data-i18n="player.footnote">Preview only. No audio file, no autoplay, no playback.</p>
-  </div>
-        <div class="aplay" data-preview-state="resume" aria-disabled="true">
-    <div class="aplay-top">
-      <button type="button" class="aplay-icon" disabled data-i18n-aria="player.collapse" aria-label="Collapse player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <p class="aplay-preview-pill" data-i18n="player.pillResume">Preview · Resume</p>
-      <button type="button" class="aplay-icon" disabled data-i18n-aria="player.favourite" aria-label="Save or favourite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19s-7-4.4-7-9.2A3.9 3.9 0 0 1 12 7a3.9 3.9 0 0 1 7 2.8C19 14.6 12 19 12 19z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
-    </div>
-    <div class="aplay-art" role="img" data-i18n-aria="player.artworkAlt" aria-label="Abstract practice artwork. Not a photograph of the founder.">
-    <svg viewBox="0 0 160 160" aria-hidden="true">
-      <rect width="160" height="160" rx="20" fill="#12362D"/>
-      <circle cx="80" cy="78" r="36" fill="none" stroke="#E8C782" stroke-width="2"/>
-      <path d="M48 112c10-18 24-28 32-28s22 10 32 28" fill="none" stroke="#789587" stroke-width="2" stroke-linecap="round"/>
-      <circle cx="80" cy="70" r="10" fill="none" stroke="#F7F3E8" stroke-width="1.6"/>
-    </svg>
-  </div>
-    <div class="aplay-copy">
-      
-      <div class="aplay-copy-text">
-        <h3 class="aplay-title" data-i18n="practices.yogaNidra">Yoga Nidra</h3>
-        <p class="aplay-duration" data-i18n="player.durationAudio">Duration 30 min · Audio</p>
-        <p class="app-content-lang"><span data-i18n="contentLang.label">Content language</span>: <span data-i18n="contentLang.en">English</span></p>
-      </div>
-    </div>
-    <div class="aplay-seek">
-      <label class="visually-hidden" for="aplay-seek-resume" data-i18n="player.seekResume">Seek preview mid-session. Not playing.</label>
-      <input id="aplay-seek-resume" class="aplay-range" type="range" min="0" max="100" value="42" disabled data-i18n-aria="player.seekResume" aria-valuetext="Seek preview mid-session. Not playing.">
-      <div class="aplay-times"><span>12:40</span><span>30:00</span></div>
-    </div>
-    <div class="aplay-transport" role="group" data-i18n-aria="player.transport" aria-label="Transport controls preview">
-      <button type="button" class="aplay-icon" disabled data-i18n-aria="player.back" aria-label="Back 15 seconds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 7.5v9L5.5 12 11 7.5zM18.5 7.5v9L13 12l5.5-4.5z" fill="currentColor"/></svg></button>
-      <button type="button" class="aplay-play" disabled data-i18n-aria="player.playUnavailable" aria-label="Play unavailable"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7.5v9l8-4.5-8-4.5z" fill="currentColor"/></svg></button>
-      <button type="button" class="aplay-icon" disabled data-i18n-aria="player.forward" aria-label="Forward 15 seconds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 7.5v9L18.5 12 13 7.5zM5.5 7.5v9L11 12 5.5 7.5z" fill="currentColor"/></svg></button>
-    </div>
-    <div class="aplay-tools">
-      <label class="aplay-tool"><span data-i18n="player.timer">Timer</span>
-        <select disabled data-i18n-aria="player.timerPreview" aria-label="Timer preview"><option data-i18n="player.off">Off</option><option>10 min</option><option>20 min</option><option selected>30 min</option></select>
-      </label>
-      <label class="aplay-tool"><span data-i18n="player.speed">Speed</span>
-        <select disabled data-i18n-aria="player.speedPreview" aria-label="Speed preview"><option>0.75×</option><option selected>1×</option><option>1.25×</option><option>1.5×</option></select>
-      </label>
-      <label class="aplay-tool"><span data-i18n="player.audio">Audio</span>
-        <select disabled data-i18n-aria="player.audioPreview" aria-label="Audio route preview"><option selected data-i18n="player.speaker">Speaker</option><option data-i18n="player.headphones">Headphones</option></select>
-      </label>
-    </div>
-    <p class="aplay-footnote" data-i18n="player.footnote">Preview only. No audio file, no autoplay, no playback.</p>
-  </div>
-        <div class="aplay" data-preview-state="complete" aria-disabled="true">
-    <div class="aplay-top">
-      <button type="button" class="aplay-icon" disabled data-i18n-aria="player.collapse" aria-label="Collapse player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <p class="aplay-preview-pill" data-i18n="player.pillComplete">Preview · Completed</p>
-      <button type="button" class="aplay-icon" disabled data-i18n-aria="player.favourite" aria-label="Save or favourite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19s-7-4.4-7-9.2A3.9 3.9 0 0 1 12 7a3.9 3.9 0 0 1 7 2.8C19 14.6 12 19 12 19z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
-    </div>
-    <div class="aplay-art" role="img" data-i18n-aria="player.artworkAlt" aria-label="Abstract practice artwork. Not a photograph of the founder.">
-    <svg viewBox="0 0 160 160" aria-hidden="true">
-      <rect width="160" height="160" rx="20" fill="#12362D"/>
-      <circle cx="80" cy="78" r="36" fill="none" stroke="#E8C782" stroke-width="2"/>
-      <path d="M48 112c10-18 24-28 32-28s22 10 32 28" fill="none" stroke="#789587" stroke-width="2" stroke-linecap="round"/>
-      <circle cx="80" cy="70" r="10" fill="none" stroke="#F7F3E8" stroke-width="1.6"/>
-    </svg>
-  </div>
-    <div class="aplay-copy">
-      
-      <div class="aplay-copy-text">
-        <h3 class="aplay-title" data-i18n="practices.yogaNidra">Yoga Nidra</h3>
-        <p class="aplay-duration" data-i18n="player.durationAudio">Duration 30 min · Audio</p>
-        <p class="app-content-lang"><span data-i18n="contentLang.label">Content language</span>: <span data-i18n="contentLang.en">English</span></p>
-      </div>
-    </div>
-    <div class="aplay-seek">
-      <label class="visually-hidden" for="aplay-seek-complete" data-i18n="player.seekComplete">Seek preview at end. Not playing.</label>
-      <input id="aplay-seek-complete" class="aplay-range" type="range" min="0" max="100" value="100" disabled data-i18n-aria="player.seekComplete" aria-valuetext="Seek preview at end. Not playing.">
-      <div class="aplay-times"><span>30:00</span><span>30:00</span></div>
-    </div>
-    <div class="aplay-transport" role="group" data-i18n-aria="player.transport" aria-label="Transport controls preview">
-      <button type="button" class="aplay-icon" disabled data-i18n-aria="player.back" aria-label="Back 15 seconds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 7.5v9L5.5 12 11 7.5zM18.5 7.5v9L13 12l5.5-4.5z" fill="currentColor"/></svg></button>
-      <button type="button" class="aplay-play" disabled data-i18n-aria="player.pauseUnavailable" aria-label="Pause unavailable"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h3v10H8V7zm5 0h3v10h-3V7z" fill="currentColor"/></svg></button>
-      <button type="button" class="aplay-icon" disabled data-i18n-aria="player.forward" aria-label="Forward 15 seconds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 7.5v9L18.5 12 13 7.5zM5.5 7.5v9L11 12 5.5 7.5z" fill="currentColor"/></svg></button>
-    </div>
-    <div class="aplay-tools">
-      <label class="aplay-tool"><span data-i18n="player.timer">Timer</span>
-        <select disabled data-i18n-aria="player.timerPreview" aria-label="Timer preview"><option data-i18n="player.off">Off</option><option>10 min</option><option>20 min</option><option selected>30 min</option></select>
-      </label>
-      <label class="aplay-tool"><span data-i18n="player.speed">Speed</span>
-        <select disabled data-i18n-aria="player.speedPreview" aria-label="Speed preview"><option>0.75×</option><option selected>1×</option><option>1.25×</option><option>1.5×</option></select>
-      </label>
-      <label class="aplay-tool"><span data-i18n="player.audio">Audio</span>
-        <select disabled data-i18n-aria="player.audioPreview" aria-label="Audio route preview"><option selected data-i18n="player.speaker">Speaker</option><option data-i18n="player.headphones">Headphones</option></select>
-      </label>
-    </div>
-    <p class="aplay-footnote" data-i18n="player.footnote">Preview only. No audio file, no autoplay, no playback.</p>
-  </div>
-      </div>
-      <h3 class="aplay-subhead" data-i18n="player.collapsedChrome">Collapsed chrome</h3>
-      <div class="aplay is-collapsed" data-preview-state="resume" aria-disabled="true">
-    <div class="aplay-top">
-      <button type="button" class="aplay-icon" disabled data-i18n-aria="player.collapse" aria-label="Collapse player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <p class="aplay-preview-pill" data-i18n="player.pillResume">Preview · Resume</p>
-      <button type="button" class="aplay-icon" disabled data-i18n-aria="player.favourite" aria-label="Save or favourite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19s-7-4.4-7-9.2A3.9 3.9 0 0 1 12 7a3.9 3.9 0 0 1 7 2.8C19 14.6 12 19 12 19z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
-    </div>
-    
-    <div class="aplay-copy">
-      <div class="aplay-mini-art" aria-hidden="true"></div>
-      <div class="aplay-copy-text">
-        <h3 class="aplay-title" data-i18n="practices.yogaNidra">Yoga Nidra</h3>
-        <p class="aplay-duration" data-i18n="player.durationAudio">Duration 30 min · Audio</p>
-        <p class="app-content-lang"><span data-i18n="contentLang.label">Content language</span>: <span data-i18n="contentLang.en">English</span></p>
-      </div>
-    </div>
-    <div class="aplay-seek">
-      <label class="visually-hidden" for="aplay-seek-resume-c" data-i18n="player.seekResume">Seek preview mid-session. Not playing.</label>
-      <input id="aplay-seek-resume-c" class="aplay-range" type="range" min="0" max="100" value="42" disabled data-i18n-aria="player.seekResume" aria-valuetext="Seek preview mid-session. Not playing.">
-      <div class="aplay-times"><span>12:40</span><span>30:00</span></div>
-    </div>
-    <div class="aplay-transport" role="group" data-i18n-aria="player.transport" aria-label="Transport controls preview">
-      <button type="button" class="aplay-icon" disabled data-i18n-aria="player.back" aria-label="Back 15 seconds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 7.5v9L5.5 12 11 7.5zM18.5 7.5v9L13 12l5.5-4.5z" fill="currentColor"/></svg></button>
-      <button type="button" class="aplay-play" disabled data-i18n-aria="player.playUnavailable" aria-label="Play unavailable"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7.5v9l8-4.5-8-4.5z" fill="currentColor"/></svg></button>
-      <button type="button" class="aplay-icon" disabled data-i18n-aria="player.forward" aria-label="Forward 15 seconds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 7.5v9L18.5 12 13 7.5zM5.5 7.5v9L11 12 5.5 7.5z" fill="currentColor"/></svg></button>
-    </div>
-    <div class="aplay-tools">
-      <label class="aplay-tool"><span data-i18n="player.timer">Timer</span>
-        <select disabled data-i18n-aria="player.timerPreview" aria-label="Timer preview"><option data-i18n="player.off">Off</option><option>10 min</option><option>20 min</option><option selected>30 min</option></select>
-      </label>
-      <label class="aplay-tool"><span data-i18n="player.speed">Speed</span>
-        <select disabled data-i18n-aria="player.speedPreview" aria-label="Speed preview"><option>0.75×</option><option selected>1×</option><option>1.25×</option><option>1.5×</option></select>
-      </label>
-      <label class="aplay-tool"><span data-i18n="player.audio">Audio</span>
-        <select disabled data-i18n-aria="player.audioPreview" aria-label="Audio route preview"><option selected data-i18n="player.speaker">Speaker</option><option data-i18n="player.headphones">Headphones</option></select>
-      </label>
-    </div>
-    <p class="aplay-footnote" data-i18n="player.footnote">Preview only. No audio file, no autoplay, no playback.</p>
-  </div>
-    </section>
-    <section class="app-list" aria-labelledby="practice-list-title">
+
+    <section class="app-list app-practice-library" data-practice-library aria-labelledby="practice-list-title">
       <h2 id="practice-list-title" data-i18n="practices.library">Practice library</h2>
-      <div class="app-access-grid">
-        <article class="app-access-card" data-access="soon">
-    <div class="app-access-meta"><span class="app-pill app-pill-soon" data-i18n="common.comingSoon">Coming Soon</span><span class="app-pill app-pill-free" data-i18n="common.free">Free</span></div>
-    <h3 data-i18n="practices.yogaNidra">Yoga Nidra</h3>
-    <p data-i18n="practices.yogaNidraCopy">30 min audio for rest. Free when published.</p>
-    <p class="app-content-lang"><span data-i18n="contentLang.label">Content language</span>: <span data-i18n="contentLang.en">English</span></p>
-    
-    
-    
-    
-    <p class="app-note" data-i18n="common.freeNeverPayScreen">Free content never shows a payment screen.</p>
-    <div class="app-card-actions"><button type="button" class="app-btn app-btn-quiet" disabled data-i18n="common.startComingSoon">Start Coming Soon</button></div>
-  </article>
-        <article class="app-access-card" data-access="soon">
-    <div class="app-access-meta"><span class="app-pill app-pill-soon" data-i18n="common.comingSoon">Coming Soon</span><span class="app-pill app-pill-free" data-i18n="common.free">Free</span></div>
-    <h3 data-i18n="practices.deepSleep">Deep Sleep Meditation</h3>
-    <p data-i18n="practices.deepSleepCopy">30 min audio. Free when published.</p>
-    <p class="app-content-lang"><span data-i18n="contentLang.label">Content language</span>: <span data-i18n="contentLang.en">English</span></p>
-    
-    
-    
-    
-    <p class="app-note" data-i18n="common.freeNeverPayScreen">Free content never shows a payment screen.</p>
-    <div class="app-card-actions"><button type="button" class="app-btn app-btn-quiet" disabled data-i18n="common.comingSoon">Coming Soon</button></div>
-  </article>
-        <article class="app-access-card" data-access="soon">
-    <div class="app-access-meta"><span class="app-pill app-pill-soon" data-i18n="common.comingSoon">Coming Soon</span><span class="app-pill app-pill-free" data-i18n="common.free">Free</span></div>
-    <h3 data-i18n="practices.overthinking">Overthinking Reset</h3>
-    <p data-i18n="practices.overthinkingCopy">20 min audio. Free when published.</p>
-    <p class="app-content-lang"><span data-i18n="contentLang.label">Content language</span>: <span data-i18n="contentLang.en">English</span><span aria-hidden="true">, </span><span data-i18n="contentLang.hi">Hindi</span></p>
-    
-    
-    
-    
-    <p class="app-note" data-i18n="common.freeNeverPayScreen">Free content never shows a payment screen.</p>
-    <div class="app-card-actions"><button type="button" class="app-btn app-btn-quiet" disabled data-i18n="common.comingSoon">Coming Soon</button></div>
-  </article>
-        <article class="app-access-card" data-access="soon">
-    <div class="app-access-meta"><span class="app-pill app-pill-soon" data-i18n="common.comingSoon">Coming Soon</span><span class="app-pill app-pill-free" data-i18n="common.free">Free</span></div>
-    <h3 data-i18n="practices.dailyYoga">Daily Yoga</h3>
-    <p data-i18n="practices.dailyYogaCopy">Video practice. Free when published. Not downloaded on this page.</p>
-    <p class="app-content-lang"><span data-i18n="contentLang.label">Content language</span>: <span data-i18n="contentLang.en">English</span></p>
-    
-    
-    
-    
-    <p class="app-note" data-i18n="common.freeNeverPayScreen">Free content never shows a payment screen.</p>
-    <div class="app-card-actions"><button type="button" class="app-btn app-btn-quiet" disabled data-i18n="common.comingSoon">Coming Soon</button></div>
-  </article>
+      <form class="app-library-filters" data-library-filters role="search" onsubmit="return false;">
+        <div class="app-library-field app-library-search">
+          <label for="library-search" data-i18n="practices.searchLabel">Search practices</label>
+          <input id="library-search" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="practices.searchPlaceholder" placeholder="Title, description or category">
+        </div>
+        <div class="app-library-field">
+          <label for="library-category" data-i18n="practices.filterCategory">Category</label>
+          <select id="library-category">
+            <option value="" data-i18n="practices.filterAll">All</option>
+          </select>
+        </div>
+        <div class="app-library-field">
+          <label for="library-length" data-i18n="practices.filterLength">Length</label>
+          <select id="library-length">
+            <option value="" data-i18n="practices.filterAll">All</option>
+            <option value="under10" data-i18n="practices.lengthUnder10">Under 10 min</option>
+            <option value="10to20" data-i18n="practices.length10to20">10–20 min</option>
+            <option value="20plus" data-i18n="practices.length20plus">20+ min</option>
+          </select>
+        </div>
+        <div class="app-library-field">
+          <label for="library-difficulty" data-i18n="practices.filterDifficulty">Difficulty</label>
+          <select id="library-difficulty">
+            <option value="" data-i18n="practices.filterAll">All</option>
+            <option value="beginner" data-i18n="practices.difficultyBeginner">Beginner</option>
+            <option value="intermediate" data-i18n="practices.difficultyIntermediate">Intermediate</option>
+            <option value="advanced" data-i18n="practices.difficultyAdvanced">Advanced</option>
+          </select>
+        </div>
+        <div class="app-library-field">
+          <label for="library-language" data-i18n="practices.filterLanguage">Language</label>
+          <select id="library-language">
+            <option value="" data-i18n="practices.filterAll">All</option>
+          </select>
+        </div>
+      </form>
+      <p class="app-note" data-library-live role="status" aria-live="polite"></p>
+      <p class="app-note" data-library-loading data-i18n="practices.loading">Loading practices…</p>
+      <div class="app-panel" data-library-empty hidden>
+        <p data-i18n="practices.emptyPublished">No practices are published yet.</p>
+      </div>
+      <div class="app-panel" data-library-filtered hidden>
+        <p data-i18n="practices.noFilterResults">No practices match these filters.</p>
+        <button type="button" class="app-btn" data-library-clear data-i18n="practices.clearFilters">Clear filters</button>
+      </div>
+      <div class="app-panel" data-library-error hidden>
+        <p data-i18n="practices.loadError">The practice library could not load.</p>
+        <button type="button" class="app-btn" data-library-retry data-i18n="practices.retry">Try again</button>
+      </div>
+      <div class="app-access-grid" data-library-grid hidden></div>
+      <div class="visually-hidden" data-library-i18n aria-hidden="true">
+        <span data-i18n="practices.filterAll">All</span>
+        <span data-i18n="practices.lengthUnder10">Under 10 min</span>
+        <span data-i18n="practices.length10to20">10–20 min</span>
+        <span data-i18n="practices.length20plus">20+ min</span>
+        <span data-i18n="practices.difficultyBeginner">Beginner</span>
+        <span data-i18n="practices.difficultyIntermediate">Intermediate</span>
+        <span data-i18n="practices.difficultyAdvanced">Advanced</span>
+        <span data-i18n="practices.difficultyAny">Any level</span>
+        <span data-i18n="practices.categoryAny">Category</span>
+        <span data-i18n="practices.durationMinutes">{n} min</span>
+        <span data-i18n="practices.durationUnknown">Duration not set</span>
+        <span data-i18n="practices.continue">Continue</span>
+        <span data-i18n="practices.progressLabel">Saved progress</span>
+        <span data-i18n="practices.favourite">Favourite</span>
+        <span data-i18n="practices.favourited">Favourited</span>
+        <span data-i18n="practices.unfavourite">Remove from favourites</span>
+        <span data-i18n="practices.emptyPublished">No practices are published yet.</span>
+        <span data-i18n="practices.noFilterResults">No practices match these filters.</span>
+        <span data-i18n="practices.resultsAnnounced">{n} practices shown.</span>
+        <span data-i18n="practices.loadError">The practice library could not load.</span>
+        <span data-i18n="contentLang.en">English</span>
+        <span data-i18n="contentLang.hi">Hindi</span>
       </div>
     </section>
     </main>
@@ -403,7 +198,7 @@
   <script src="/js/auth-return.js" defer></script>
   <script src="/js/auth-api.js" defer></script>
   <script src="/js/member-activity.js" defer></script>
-  <script src="/js/practice-session.js" defer></script>
+  <script src="/js/practice-library.js" defer></script>
   <script src="/app/js/app.js" defer></script>
 </body>
 </html>

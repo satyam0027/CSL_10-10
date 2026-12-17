@@ -1214,3 +1214,81 @@ body.app-nav-lock { overflow: hidden; }
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* —— Member practice library —— */
+.app-library-filters {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+.app-library-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.app-library-field label {
+  font-size: 14px;
+  color: var(--app-muted);
+}
+.app-library-field input,
+.app-library-field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--app-line);
+  border-radius: 12px;
+  background: var(--app-surface);
+  color: var(--app-ink);
+  font: inherit;
+}
+.app-library-card {
+  padding: 0;
+  overflow: hidden;
+}
+.app-library-card-link {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 44px;
+  padding: 18px 16px 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.app-library-card-link:focus-visible,
+.app-library-fav:focus-visible,
+.app-library-field input:focus-visible,
+.app-library-field select:focus-visible {
+  outline: 2px solid var(--app-forest);
+  outline-offset: 2px;
+}
+.app-library-meta,
+.app-library-continue {
+  margin: 0;
+  color: var(--app-muted);
+  font-size: 14px;
+}
+.app-library-continue {
+  color: var(--app-forest);
+  font-weight: 650;
+}
+.app-library-fav {
+  margin: 8px 16px 16px;
+  min-height: 44px;
+}
+@media (min-width: 640px) {
+  .app-library-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .app-library-search {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 960px) {
+  .app-library-filters {
+    grid-template-columns: 2fr repeat(4, minmax(0, 1fr));
+  }
+  .app-library-search {
+    grid-column: auto;
+  }
+}

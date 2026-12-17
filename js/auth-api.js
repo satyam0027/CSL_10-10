@@ -309,6 +309,15 @@
     return parseJson(response);
   }
 
+  async function getMemberPractices() {
+    var response = await fetch("/api/member/practices", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
+    });
+    return parseJson(response);
+  }
+
   async function memberPracticePlayGet(slug) {
     var qs = new URLSearchParams();
     qs.set("slug", slug || "");
@@ -667,6 +676,7 @@
     getMemberHome: getMemberHome,
     getMemberActivity: getMemberActivity,
     postMemberActivity: postMemberActivity,
+    getMemberPractices: getMemberPractices,
     memberPracticePlayGet: memberPracticePlayGet,
     memberPracticePlayPost: memberPracticePlayPost,
     getPracticePlay: memberPracticePlayGet,

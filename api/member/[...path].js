@@ -14,6 +14,7 @@ const routeMap = {
   preferences: require("../_routes/member/preferences"),
   privacy: require("../_routes/member/privacy"),
   "practice-play": require("../_routes/member/practice-play"),
+  practices: require("../_routes/member/practices"),
   roles: require("../_routes/member/roles")
 };
 

@@ -663,6 +663,20 @@ function createSupabaseAuthStore(client) {
       return data || [];
     },
 
+    async listPublishedLibraryPractices(limit) {
+      const { data, error } = await client
+        .from("practices")
+        .select(
+          "id,slug,title,summary,duration_seconds,category,language,difficulty,access_level,publication_status,sort_order"
+        )
+        .eq("publication_status", "published")
+        .order("sort_order", { ascending: true })
+        .order("title", { ascending: true })
+        .limit(limit || 200);
+      if (error) throw error;
+      return data || [];
+    },
+
     async listPracticesAdmin(opts) {
       const limit = (opts && opts.limit) || 200;
       const { data, error } = await client

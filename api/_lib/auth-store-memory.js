@@ -627,6 +627,21 @@ function createMemoryAuthStore() {
         });
     },
 
+    async listPublishedLibraryPractices(limit) {
+      const map = this._practices || (this._practices = new Map());
+      return Array.from(map.values())
+        .filter(function (row) {
+          return row && row.publication_status === "published";
+        })
+        .sort(function (a, b) {
+          return (a.sort_order || 0) - (b.sort_order || 0) || String(a.title).localeCompare(String(b.title));
+        })
+        .slice(0, limit || 200)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
     async listPracticesAdmin(opts) {
       const map = this._practices || (this._practices = new Map());
       const limit = (opts && opts.limit) || 200;
