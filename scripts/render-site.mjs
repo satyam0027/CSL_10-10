@@ -6466,21 +6466,16 @@ const pages = [
 ];
 
 for (const page of pages) {
+  if (page.file === "guided-practices/index.html" || /^guided-practices\/[^/]+\/index\.html$/.test(page.file)) {
+    console.log("skipped server-rendered", page.file);
+    continue;
+  }
   const dest = path.join(root, page.file);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.writeFileSync(dest, shell(page), "utf8");
   console.log("wrote", page.file);
 }
 
-const sitemapUrls = pages.map((page) => {
-  if (page.file === "index.html") return "https://curesoullife.org/";
-  return `https://curesoullife.org/${page.file.replace(/\/index\.html$/, "")}`;
-});
-fs.writeFileSync(path.join(root, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${sitemapUrls.map((loc) => `  <url><loc>${loc}</loc></url>`).join("\n")}
-</urlset>
-`, "utf8");
 fs.writeFileSync(path.join(root, "robots.txt"), `User-agent: *
 Allow: /
 Disallow: /app/
@@ -6488,7 +6483,7 @@ Disallow: /styleguide/
 
 Sitemap: https://curesoullife.org/sitemap.xml
 `, "utf8");
-console.log("wrote sitemap.xml");
+console.log("skipped static sitemap.xml; /sitemap.xml is served by the practice landing handler");
 console.log("wrote robots.txt");
 
 await import("./render-app.mjs");

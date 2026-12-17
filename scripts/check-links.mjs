@@ -17,6 +17,14 @@ function walk(dir, acc = []) {
 
 const files = walk(root);
 const bad = [];
+function isServerRenderedPractice(target) {
+  const rel = path.relative(root, target).split(path.sep).join("/");
+  return (
+    rel === "guided-practices" ||
+    rel === "guided-practices/index.html" ||
+    /^guided-practices\/[a-z0-9-]+(?:\/index\.html)?$/.test(rel)
+  );
+}
 for (const file of files) {
   const html = fs.readFileSync(file, "utf8");
   const dir = path.dirname(file);
@@ -28,7 +36,9 @@ for (const file of files) {
     const clean = decodeURIComponent(rel.split("#")[0].split("?")[0]);
     const target = path.normalize(path.join(dir, clean));
     if (!target.startsWith(root)) bad.push(`${path.relative(root, file)} escapes via ${rel}`);
-    else if (!fs.existsSync(target)) bad.push(`${path.relative(root, file)} -> ${rel}`);
+    else if (!fs.existsSync(target) && !isServerRenderedPractice(target)) {
+      bad.push(`${path.relative(root, file)} -> ${rel}`);
+    }
   }
 }
 
@@ -522,9 +532,13 @@ const approvedRoutes = [
   ["help/index.html", "https://curesoullife.org/help"],
   ["refund-cancellation/index.html", "https://curesoullife.org/refund-cancellation"]
 ];
-const sitemap = fs.existsSync(path.join(root, "sitemap.xml")) ? fs.readFileSync(path.join(root, "sitemap.xml"), "utf8") : "";
+const sitemapFile = path.join(root, "sitemap.xml");
+const sitemapHandler = path.join(root, "api/_lib/practice-landing-html.js");
+const sitemapStatic = fs.existsSync(sitemapFile);
+const sitemap = sitemapStatic ? fs.readFileSync(sitemapFile, "utf8") : "";
+const sitemapHandlerSrc = fs.existsSync(sitemapHandler) ? fs.readFileSync(sitemapHandler, "utf8") : "";
 const robots = fs.existsSync(path.join(root, "robots.txt")) ? fs.readFileSync(path.join(root, "robots.txt"), "utf8") : "";
-if (!sitemap) bad.push("sitemap.xml missing");
+if (!sitemapStatic && !sitemapHandlerSrc) bad.push("sitemap.xml missing");
 if (/Disallow:\s*\/\s*$/m.test(robots) || /Disallow:\s*\/\n/.test(robots)) bad.push("robots.txt blocks the public site");
 if (!robots.includes("Disallow: /app/")) bad.push("robots.txt does not noindex-block the member app shell");
 if (!robots.includes("Sitemap: https://curesoullife.org/sitemap.xml")) bad.push("robots.txt does not name the sitemap");
@@ -555,11 +569,23 @@ const publicHtml = files.filter((file) => {
   return !rel.startsWith("app/");
 });
 const appHtml = files.filter((file) => path.relative(root, file).split(path.sep).join("/").startsWith("app/"));
-if (publicHtml.length !== approvedRoutes.length) bad.push(`expected ${approvedRoutes.length} public pages, found ${publicHtml.length}`);
+const rewrittenPublic = fs.existsSync(path.join(root, "guided-practices/index.html")) ? 0 : 11;
+if (publicHtml.length !== approvedRoutes.length && publicHtml.length + rewrittenPublic !== approvedRoutes.length) {
+  bad.push(`expected ${approvedRoutes.length} public pages, found ${publicHtml.length}`);
+}
 if (appHtml.length < 12) bad.push(`expected member app shell pages, found ${appHtml.length}`);
 for (const [file, canonical] of approvedRoutes) {
   const full = path.join(root, file);
   if (!fs.existsSync(full)) {
+    if (isServerRenderedPractice(full)) {
+      const sitemapPath = canonical.replace("https://curesoullife.org", "") || "/";
+      if (sitemapStatic) {
+        if (!sitemap.includes(`<loc>${canonical}</loc>`)) bad.push(`sitemap missing ${canonical}`);
+      } else if (!sitemapHandlerSrc.includes(`"${sitemapPath}"`) && !sitemapHandlerSrc.includes(`"${sitemapPath}/"`)) {
+        bad.push(`sitemap missing ${canonical}`);
+      }
+      continue;
+    }
     bad.push(`missing route ${file}`);
     continue;
   }
@@ -567,7 +593,12 @@ for (const [file, canonical] of approvedRoutes) {
   const h1Count = (html.match(/<h1\b/g) || []).length;
   if (h1Count !== 1) bad.push(`${file} has ${h1Count} h1 elements`);
   if (!html.includes(`rel="canonical" href="${canonical}"`)) bad.push(`${file} canonical is not ${canonical}`);
-  if (!sitemap.includes(`<loc>${canonical}</loc>`)) bad.push(`sitemap missing ${canonical}`);
+  const sitemapPath = canonical.replace("https://curesoullife.org", "") || "/";
+  if (sitemapStatic) {
+    if (!sitemap.includes(`<loc>${canonical}</loc>`)) bad.push(`sitemap missing ${canonical}`);
+  } else if (!sitemapHandlerSrc.includes(`"${sitemapPath}"`) && !sitemapHandlerSrc.includes(`"${sitemapPath}/"`)) {
+    bad.push(`sitemap missing ${canonical}`);
+  }
   if (!html.includes('aria-label="Primary"') || !html.includes("© CureSoulLife.org · सृजन, साधना और मोक्ष")) bad.push(`${file} is missing the shared header or footer`);
 }
 const blogHtml = fs.readFileSync(path.join(root, "blog/index.html"), "utf8");
@@ -720,15 +751,28 @@ for (const token of playablePracticeBan) {
 }
 if (home.includes("Yoga Nidra") && !home.includes("Coming Soon")) bad.push("homepage lists Yoga Nidra without Coming Soon");
 if ((home.match(/Coming Soon/g) || []).length < 4) bad.push("homepage daily practices are missing Coming Soon markers");
+const landingHtml = fs.existsSync(path.join(root, "api/_lib/practice-landing-html.js"))
+  ? fs.readFileSync(path.join(root, "api/_lib/practice-landing-html.js"), "utf8")
+  : "";
+if (!practicesHtml && landingHtml) {
+  if (!landingHtml.includes("listening is free with a free account") && !landingHtml.includes("Listening is free with a free account")) {
+    bad.push("guided practices page is missing the free-account listening note");
+  }
+} else {
 if (practicesHtml.includes("Yoga Nidra") && !practicesHtml.includes("Coming Soon")) bad.push("guided practices lists Yoga Nidra without Coming Soon");
 if (!practicesHtml.includes("Planned practices") || !practicesHtml.includes("Coming Soon")) bad.push("guided practices page is missing planned Coming Soon practices");
+}
 if (home.includes("five elements") || home.includes("seven chakras") || home.includes("chakra")) bad.push("homepage invents unapproved program themes");
 if (home.includes("Meet our experts") || home.includes("Our experts") || home.includes("Expert credentials")) bad.push("homepage publishes expert profiles");
 if (!home.includes("No expert profiles are published")) bad.push("homepage expert section is missing the no-profiles note");
 if (!home.includes("No payment is collected") && !home.includes("no payment is collected")) bad.push("homepage academy section is missing the no-payment note");
+if (practicesHtml) {
 if (!practicesHtml.includes("The library is being developed.") || !practicesHtml.includes("Rest &amp; Sleep") || !practicesHtml.includes("Calm &amp; Grounding") || !practicesHtml.includes("Awareness &amp; Clarity")) bad.push("guided practices page is missing the library introduction");
 if (practicesHtml.includes(">Listen<") || practicesHtml.includes(">Play<") || practicesHtml.includes("<audio") || practicesHtml.includes(".mp3")) bad.push("guided practices page shows a player before audio is verified");
 if (!practicesHtml.includes('data-delivery="ready"') || !practicesHtml.includes('id="privacy"')) bad.push("guided practices page is missing Notify Me consent form");
+} else if (landingHtml.includes("<audio") || landingHtml.includes(".mp3") || landingHtml.includes("play_url")) {
+  bad.push("guided practices page shows a player before audio is verified");
+}
 if (!fs.readFileSync(path.join(root, "academy/index.html"), "utf8").includes('id="privacy"')) bad.push("academy page is missing Notify Me consent checkbox");
 if (!fs.readFileSync(path.join(root, "programs/life-reset-check-in/index.html"), "utf8").includes("self-reflection tool, not a medical diagnostic assessment") && !fs.readFileSync(path.join(root, "programs/life-reset-check-in/index.html"), "utf8").includes("not a medical diagnostic assessment")) bad.push("life reset check-in page is missing non-diagnostic note");
 if (!fs.readFileSync(path.join(root, "refund-cancellation/index.html"), "utf8").includes("Draft pending owner and legal approval")) bad.push("refund page is missing draft legal notice");

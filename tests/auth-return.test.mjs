@@ -56,6 +56,22 @@ describe("sanitizeReturnPath rejects unsafe values", () => {
     assert.equal(sanitizeReturnPath("https://curesoullife.org/app/practices/"), AUTH_RETURN_FALLBACK);
   });
 
+  test("player return path rejects unsafe values used after sign-up", () => {
+    const player = "/app/practices/player/?slug=published-rest";
+    assert.equal(sanitizeReturnPath(player), player);
+    assert.equal(sanitizeReturnPath("//evil.com"), AUTH_RETURN_FALLBACK);
+    assert.equal(sanitizeReturnPath("//evil.com/app/practices/player/?slug=published-rest"), AUTH_RETURN_FALLBACK);
+    assert.equal(sanitizeReturnPath("javascript:alert(1)"), AUTH_RETURN_FALLBACK);
+    assert.equal(sanitizeReturnPath("/app/practices/player/?slug=published-rest\\"), AUTH_RETURN_FALLBACK);
+    assert.equal(sanitizeReturnPath("/app\\practices\\player"), AUTH_RETURN_FALLBACK);
+    assert.equal(sanitizeReturnPath("/app/practices/player/../admin/"), AUTH_RETURN_FALLBACK);
+    assert.equal(sanitizeReturnPath("/app/../practices/player/?slug=published-rest"), AUTH_RETURN_FALLBACK);
+    assert.equal(
+      withReturnParam("/register/", player),
+      "/register/?return=%2Fapp%2Fpractices%2Fplayer%2F%3Fslug%3Dpublished-rest"
+    );
+  });
+
   test("rejects protocol-relative and double-slash paths", () => {
     assert.equal(sanitizeReturnPath("//evil.example"), AUTH_RETURN_FALLBACK);
     assert.equal(sanitizeReturnPath("//evil.example/app/"), AUTH_RETURN_FALLBACK);
@@ -83,6 +99,10 @@ describe("sanitizeReturnPath rejects unsafe values", () => {
     assert.equal(
       sanitizeReturnPath("/app/practices/player/?slug=test-yoga-nidra-short"),
       "/app/practices/player/?slug=test-yoga-nidra-short"
+    );
+    assert.equal(
+      sanitizeReturnPath("/app/practices/player/?slug=published-rest"),
+      "/app/practices/player/?slug=published-rest"
     );
     assert.equal(sanitizeReturnPath("/app/practices/?next=https://evil.example"), "/app/practices/");
     assert.equal(
@@ -156,6 +176,40 @@ describe("link enhancement", () => {
     assert.match(links[0].href, /return=%2Fguidance%2Ffree-expert%2F/);
     assert.equal(links[1].href, "/app/practices/");
     assert.match(links[2].href, /return=%2Fguidance%2Ffree-expert%2F/);
+  });
+
+  test("enhanceAuthLinks keeps an existing player return on the landing page", () => {
+    const playerReturn = "/register/?return=%2Fapp%2Fpractices%2Fplayer%2F%3Fslug%3Dpublished-rest";
+    const loginReturn = "/login/?return=%2Fapp%2Fpractices%2Fplayer%2F%3Fslug%3Dpublished-rest";
+    const links = [
+      {
+        href: playerReturn,
+        getAttribute(name) { return name === "href" ? this.href : null; },
+        setAttribute(name, value) { if (name === "href") this.href = value; }
+      },
+      {
+        href: loginReturn,
+        getAttribute(name) { return name === "href" ? this.href : null; },
+        setAttribute(name, value) { if (name === "href") this.href = value; }
+      },
+      {
+        href: "/register/index.html",
+        getAttribute(name) { return name === "href" ? this.href : null; },
+        setAttribute(name, value) { if (name === "href") this.href = value; }
+      }
+    ];
+    const root = {
+      querySelectorAll(selector) {
+        assert.equal(selector, "a[href]");
+        return links;
+      }
+    };
+
+    enhanceAuthLinks(root, "/guided-practices/published-rest/");
+    assert.match(links[0].href, /return=%2Fapp%2Fpractices%2Fplayer%2F%3Fslug%3Dpublished-rest/);
+    assert.doesNotMatch(links[0].href, /guided-practices%2Fpublished-rest/);
+    assert.match(links[1].href, /return=%2Fapp%2Fpractices%2Fplayer%2F%3Fslug%3Dpublished-rest/);
+    assert.match(links[2].href, /return=%2Fguided-practices%2Fpublished-rest%2F/);
   });
 
   test("currentPageReturnPath only yields allow-listed pathnames", () => {

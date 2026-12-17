@@ -652,6 +652,54 @@ function createSupabaseAuthStore(client) {
       return data || null;
     },
 
+    async getPublishedPracticeLanding(slug) {
+      const { data, error } = await client
+        .from("practices")
+        .select(
+          "slug,title,summary,duration_seconds,category,difficulty,language,preparation,precautions,publication_status"
+        )
+        .eq("slug", slug)
+        .eq("publication_status", "published")
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async getPracticeLandingStatus(slug) {
+      const { data, error } = await client
+        .from("practices")
+        .select("slug,publication_status")
+        .eq("slug", slug)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async listPublishedPracticeLandings(limit) {
+      const { data, error } = await client
+        .from("practices")
+        .select(
+          "slug,title,summary,duration_seconds,category,difficulty,language,preparation,precautions,publication_status"
+        )
+        .eq("publication_status", "published")
+        .order("sort_order", { ascending: true })
+        .order("title", { ascending: true })
+        .limit(limit || 200);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async listPublishedPracticeLandingSlugs(limit) {
+      const { data, error } = await client
+        .from("practices")
+        .select("slug,publication_status")
+        .eq("publication_status", "published")
+        .order("sort_order", { ascending: true })
+        .limit(limit || 200);
+      if (error) throw error;
+      return data || [];
+    },
+
     async listPublishedPractices(limit) {
       const { data, error } = await client
         .from("practices")

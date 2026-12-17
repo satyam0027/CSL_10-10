@@ -52,6 +52,7 @@ function getAuthEnv() {
     // false in test; true in production (override with EMAIL_CONFIRM_REQUIRED)
     emailConfirmRequired: emailConfirmRequired,
     authRedirectBase: read("AUTH_REDIRECT_BASE", read("SITE_URL", "")).replace(/\/$/, ""),
+    siteUrl: read("SITE_URL", read("AUTH_REDIRECT_BASE", "")).replace(/\/$/, ""),
     minPasswordLength: Math.max(8, Number(read("AUTH_MIN_PASSWORD_LENGTH", "8")) || 8),
     // Email OTP login via Supabase Auth (SMTP configured in Supabase / Resend).
     otpLoginEnabled:

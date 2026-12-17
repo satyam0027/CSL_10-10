@@ -61,6 +61,25 @@ export function applyLocalRewrites(urlPath) {
   return urlPath;
 }
 
+/** Public practice pages are server-rendered; static HTML would hide published copy. */
+export function applyLocalApiRewrites(urlPath) {
+  if (urlPath === "/sitemap.xml") {
+    return "/api/member/guided-practice?view=sitemap";
+  }
+  if (
+    urlPath === "/guided-practices" ||
+    urlPath === "/guided-practices/" ||
+    urlPath === "/guided-practices/index.html"
+  ) {
+    return "/api/member/guided-practice?view=list";
+  }
+  const slugMatch = urlPath.match(/^\/guided-practices\/([^/]+?)(?:\/|\/index\.html)?$/);
+  if (slugMatch && slugMatch[1] !== "index.html") {
+    return "/api/member/guided-practice?slug=" + encodeURIComponent(slugMatch[1]);
+  }
+  return null;
+}
+
 function resolveStatic(urlPath) {
   let pathname = applyLocalRewrites(urlPath);
   if (pathname.endsWith("/")) pathname += "index.html";
@@ -81,7 +100,10 @@ function resolveStatic(urlPath) {
 }
 
 function resolveApiModule(urlPath) {
-  let pathname = urlPath.replace(/^\/api\/?/, "").replace(/\/+$/, "");
+  let pathname = String(urlPath || "")
+    .split("?")[0]
+    .replace(/^\/api\/?/, "")
+    .replace(/\/+$/, "");
   if (!pathname) return null;
   const candidates = [
     path.join(root, "api", pathname + ".js"),
@@ -124,7 +146,11 @@ function readRequestBody(req, limit) {
 }
 
 async function handleApi(req, res, urlPath) {
-  const resolved = resolveApiModule(urlPath);
+  const rawPath = String(urlPath || "");
+  const qIndex = rawPath.indexOf("?");
+  const pathname = qIndex >= 0 ? rawPath.slice(0, qIndex) : rawPath;
+  const search = qIndex >= 0 ? rawPath.slice(qIndex + 1) : "";
+  const resolved = resolveApiModule(pathname);
   if (!resolved || !resolved.modulePath) {
     res.statusCode = 404;
     res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -134,7 +160,7 @@ async function handleApi(req, res, urlPath) {
   const modulePath = resolved.modulePath;
 
   // Razorpay webhooks need a larger raw body; HMAC uses the exact utf8 string.
-  const isCheckoutWebhook = /^\/api\/checkout\/webhook\/?$/.test(urlPath);
+  const isCheckoutWebhook = /^\/api\/checkout\/webhook\/?$/.test(pathname);
   const bodyLimit = isCheckoutWebhook ? 256000 : 16000;
   const raw = await readRequestBody(req, bodyLimit);
   const text = raw.length ? raw.toString("utf8") : "";
@@ -149,11 +175,17 @@ async function handleApi(req, res, urlPath) {
     }
   }
   req.body = body;
-  if (resolved.catchAllSegments) {
-    req.query = Object.assign({}, req.query || {}, {
-      path: resolved.catchAllSegments
+  const query = Object.assign({}, req.query || {});
+  if (search) {
+    new URLSearchParams(search).forEach(function (value, key) {
+      query[key] = value;
     });
+    req.url = pathname + "?" + search;
   }
+  if (resolved.catchAllSegments) {
+    query.path = resolved.catchAllSegments;
+  }
+  req.query = query;
 
   delete require.cache[require.resolve(modulePath)];
   const handler = require(modulePath);
@@ -185,7 +217,12 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || "/", `http://${HOST}:${PORT}`);
     const urlPath = url.pathname;
     if (urlPath === "/api" || urlPath.startsWith("/api/")) {
-      await handleApi(req, res, urlPath);
+      await handleApi(req, res, urlPath + url.search);
+      return;
+    }
+    const publicPracticeApi = applyLocalApiRewrites(urlPath);
+    if (publicPracticeApi) {
+      await handleApi(req, res, publicPracticeApi);
       return;
     }
     handleStatic(req, res, urlPath);

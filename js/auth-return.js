@@ -165,6 +165,21 @@
     }
   }
 
+  function allowedReturnFromAuthHref(href) {
+    try {
+      var base = typeof window !== "undefined" && window.location
+        ? window.location.href
+        : "https://curesoullife.org/";
+      var url = new URL(String(href), base);
+      if (!url.searchParams.has(AUTH_RETURN_PARAM)) return null;
+      var raw = url.searchParams.get(AUTH_RETURN_PARAM);
+      if (!isAllowedReturnPath(raw)) return null;
+      return sanitizeReturnPath(raw);
+    } catch (e) {
+      return null;
+    }
+  }
+
   function enhanceAuthLinks(root, returnPath, fallback) {
     var scope = root || (typeof document !== "undefined" ? document : null);
     if (!scope || !scope.querySelectorAll) return;
@@ -174,7 +189,8 @@
       var link = links[i];
       var href = link.getAttribute("href");
       if (!isAuthHref(href)) continue;
-      link.setAttribute("href", withReturnParam(href, safe, fallback));
+      var existing = allowedReturnFromAuthHref(href);
+      link.setAttribute("href", withReturnParam(href, existing || safe, fallback));
     }
   }
 

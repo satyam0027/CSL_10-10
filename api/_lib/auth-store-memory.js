@@ -6,6 +6,21 @@ function id() {
   return crypto.randomUUID();
 }
 
+function pickPublicLandingRow(row) {
+  return {
+    slug: row.slug,
+    title: row.title,
+    summary: row.summary,
+    duration_seconds: row.duration_seconds,
+    category: row.category,
+    difficulty: row.difficulty,
+    language: row.language,
+    preparation: row.preparation,
+    precautions: row.precautions,
+    publication_status: row.publication_status
+  };
+}
+
 function createMemoryAuthStore() {
   const users = new Map();
   const contacts = new Map();
@@ -610,6 +625,46 @@ function createMemoryAuthStore() {
         if (row.slug === slug) return { ...row };
       }
       return null;
+    },
+
+    async getPublishedPracticeLanding(slug) {
+      const row = await this.getPracticeBySlug(slug);
+      if (!row || row.publication_status !== "published") return null;
+      return pickPublicLandingRow(row);
+    },
+
+    async getPracticeLandingStatus(slug) {
+      const row = await this.getPracticeBySlug(slug);
+      if (!row) return null;
+      return { slug: row.slug, publication_status: row.publication_status };
+    },
+
+    async listPublishedPracticeLandings(limit) {
+      const map = this._practices || (this._practices = new Map());
+      return Array.from(map.values())
+        .filter(function (row) {
+          return row && row.publication_status === "published";
+        })
+        .sort(function (a, b) {
+          return (a.sort_order || 0) - (b.sort_order || 0) || String(a.title).localeCompare(String(b.title));
+        })
+        .slice(0, limit || 200)
+        .map(pickPublicLandingRow);
+    },
+
+    async listPublishedPracticeLandingSlugs(limit) {
+      const map = this._practices || (this._practices = new Map());
+      return Array.from(map.values())
+        .filter(function (row) {
+          return row && row.publication_status === "published";
+        })
+        .sort(function (a, b) {
+          return (a.sort_order || 0) - (b.sort_order || 0);
+        })
+        .slice(0, limit || 200)
+        .map(function (row) {
+          return { slug: row.slug, publication_status: row.publication_status };
+        });
     },
 
     async listPublishedPractices(limit) {
