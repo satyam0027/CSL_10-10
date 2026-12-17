@@ -1,5 +1,9 @@
 "use strict";
 
+function quotePostgrestFilterValue(value) {
+  return '"' + String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+}
+
 function createSupabaseAuthStore(client) {
   return {
     async findVerifiedContactByEmail(email) {
@@ -670,13 +674,15 @@ function createSupabaseAuthStore(client) {
       });
       if (!ids.length && !slugs.length) return [];
       const parts = [];
-      if (ids.length) parts.push("id.in.(" + ids.join(",") + ")");
-      if (slugs.length) parts.push("slug.in.(" + slugs.join(",") + ")");
+      if (ids.length) {
+        parts.push("id.in.(" + ids.map(quotePostgrestFilterValue).join(",") + ")");
+      }
+      if (slugs.length) {
+        parts.push("slug.in.(" + slugs.map(quotePostgrestFilterValue).join(",") + ")");
+      }
       const { data, error } = await client
         .from("practices")
-        .select(
-          "id,slug,title,duration_seconds,access_level,publication_status,product_sku"
-        )
+        .select("id,slug,title,duration_seconds,access_level,publication_status")
         .or(parts.join(","))
         .limit((opts && opts.limit) || 200);
       if (error) throw error;

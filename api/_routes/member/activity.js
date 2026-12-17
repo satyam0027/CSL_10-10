@@ -55,7 +55,8 @@ module.exports = async function handler(req, res) {
       try {
         const result = await practiceHistory.listForMember(resolved.user);
         return json(res, result.status, result.body);
-      } catch (_err) {
+      } catch (err) {
+        console.error("[csl-history] failed", err && err.code, err && err.message);
         return json(res, 500, { ok: false, error: "unavailable" });
       }
     }
