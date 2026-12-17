@@ -3,8 +3,8 @@
  * The service worker file itself is included with the version line blanked,
  * so a strategy change also produces a new cache name.
  *
- * Used by scripts/render-app.mjs and by the Vercel buildCommand.
- * Safe to run locally: node scripts/sw-cache-stamp.mjs
+ * Used by scripts/render-app.mjs and by npm run stamp.
+ * Safe to run locally: npm run stamp
  */
 import crypto from "node:crypto";
 import fs from "node:fs";

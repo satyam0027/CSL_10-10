@@ -1,5 +1,4 @@
 {
-  "buildCommand": "node scripts/sw-cache-stamp.mjs",
   "functions": {
     "api/checkin/[...path].js": {
       "includeFiles": "assets/{fonts/**,logo.png}"

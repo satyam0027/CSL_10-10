@@ -16,3 +16,4 @@ alwaysApply: true
 - Row security on and forced for every new table.
 - Explain every change in plain language.
 - Routing tests must simulate Vercel: req.url stays the ORIGINAL public address and the rewrite destination query is merged into req.query; do not rely on the local dev server to prove a rewrite works.
+- Before every push that changes any file listed in the service worker SHELL list, run npm run stamp and commit app/sw.js. Do not add a buildCommand to vercel.json (it breaks the Vercel build).

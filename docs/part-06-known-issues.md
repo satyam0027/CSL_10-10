@@ -18,3 +18,6 @@ These items are accepted as deferred cleanup. Do not treat them as closed.
 
 5. **Library cards still show category only.**  
    Template extras appear on the member player and the public landing page. They are not added to the library allow-list because the library does not display them.
+
+6. **Service worker stamp is a manual pre-push step.**  
+   Before every push that changes any file listed in the service worker SHELL list, run npm run stamp and commit app/sw.js. Do not add a buildCommand to vercel.json (it breaks the Vercel build).

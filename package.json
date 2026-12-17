@@ -4,6 +4,7 @@
   "description": "package.json allowed only for /api and tests (Part 03 rules).",
   "scripts": {
     "dev": "node scripts/dev-server.mjs",
+    "stamp": "node scripts/sw-cache-stamp.mjs",
     "test": "node --test tests/**/*.test.mjs",
     "test:rls": "node --test tests/rls/*.test.mjs",
     "test:auth": "node --test tests/api/auth-otp.test.mjs",
