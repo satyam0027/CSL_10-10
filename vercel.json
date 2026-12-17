@@ -16,31 +16,31 @@
   "rewrites": [
     {
       "source": "/sitemap.xml",
-      "destination": "/api/member/guided-practice?view=sitemap"
+      "destination": "/api/member/guided-practice?path=guided-practice&view=sitemap"
     },
     {
       "source": "/guided-practices",
-      "destination": "/api/member/guided-practice?view=list"
+      "destination": "/api/member/guided-practice?path=guided-practice&view=list"
     },
     {
       "source": "/guided-practices/",
-      "destination": "/api/member/guided-practice?view=list"
+      "destination": "/api/member/guided-practice?path=guided-practice&view=list"
     },
     {
       "source": "/guided-practices/index.html",
-      "destination": "/api/member/guided-practice?view=list"
+      "destination": "/api/member/guided-practice?path=guided-practice&view=list"
     },
     {
       "source": "/guided-practices/:slug",
-      "destination": "/api/member/guided-practice?slug=:slug"
+      "destination": "/api/member/guided-practice?path=guided-practice&slug=:slug"
     },
     {
       "source": "/guided-practices/:slug/",
-      "destination": "/api/member/guided-practice?slug=:slug"
+      "destination": "/api/member/guided-practice?path=guided-practice&slug=:slug"
     },
     {
       "source": "/guided-practices/:slug/index.html",
-      "destination": "/api/member/guided-practice?slug=:slug"
+      "destination": "/api/member/guided-practice?path=guided-practice&slug=:slug"
     },
     {
       "source": "/api/checkin/result/:id",

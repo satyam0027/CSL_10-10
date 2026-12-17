@@ -64,18 +64,20 @@ export function applyLocalRewrites(urlPath) {
 /** Public practice pages are server-rendered; static HTML would hide published copy. */
 export function applyLocalApiRewrites(urlPath) {
   if (urlPath === "/sitemap.xml") {
-    return "/api/member/guided-practice?view=sitemap";
+    return "/api/member/guided-practice?path=guided-practice&view=sitemap";
   }
   if (
     urlPath === "/guided-practices" ||
     urlPath === "/guided-practices/" ||
     urlPath === "/guided-practices/index.html"
   ) {
-    return "/api/member/guided-practice?view=list";
+    return "/api/member/guided-practice?path=guided-practice&view=list";
   }
   const slugMatch = urlPath.match(/^\/guided-practices\/([^/]+?)(?:\/|\/index\.html)?$/);
   if (slugMatch && slugMatch[1] !== "index.html") {
-    return "/api/member/guided-practice?slug=" + encodeURIComponent(slugMatch[1]);
+    return (
+      "/api/member/guided-practice?path=guided-practice&slug=" + encodeURIComponent(slugMatch[1])
+    );
   }
   return null;
 }
@@ -183,7 +185,13 @@ async function handleApi(req, res, urlPath) {
     req.url = pathname + "?" + search;
   }
   if (resolved.catchAllSegments) {
-    query.path = resolved.catchAllSegments;
+    const requestPathname = String((req && req.url) || "").split("?")[0];
+    // Direct /api/<group>/<route> calls get the same catch-all param Vercel
+    // sets. After a public rewrite, req.url stays the original address, so
+    // leave req.query as the destination-merged query.
+    if (requestPathname === pathname || requestPathname.indexOf("/api/") === 0) {
+      query.path = resolved.catchAllSegments;
+    }
   }
   req.query = query;
 
@@ -222,7 +230,19 @@ const server = http.createServer(async (req, res) => {
     }
     const publicPracticeApi = applyLocalApiRewrites(urlPath);
     if (publicPracticeApi) {
-      await handleApi(req, res, publicPracticeApi);
+      // Match Vercel: keep the original public address on req.url and merge
+      // the rewrite destination query into req.query.
+      const dest = new URL(publicPracticeApi, "http://" + HOST + ":" + PORT);
+      const query = Object.assign({}, req.query || {});
+      url.searchParams.forEach(function (value, key) {
+        query[key] = value;
+      });
+      dest.searchParams.forEach(function (value, key) {
+        query[key] = value;
+      });
+      req.url = urlPath + url.search;
+      req.query = query;
+      await handleApi(req, res, "/api/member/guided-practice");
       return;
     }
     handleStatic(req, res, urlPath);

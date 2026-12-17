@@ -254,27 +254,36 @@ describe("public practice landing pages", () => {
   test("routing test for public guided-practice rewrites and function count stays 9", () => {
     assert.equal(
       applyRewrites("/guided-practices/published-rest/"),
-      "/api/member/guided-practice?slug=published-rest"
+      "/api/member/guided-practice?path=guided-practice&slug=published-rest"
     );
     assert.equal(
       applyRewrites("/guided-practices/published-rest"),
-      "/api/member/guided-practice?slug=published-rest"
+      "/api/member/guided-practice?path=guided-practice&slug=published-rest"
     );
-    assert.equal(applyRewrites("/guided-practices/"), "/api/member/guided-practice?view=list");
-    assert.equal(applyRewrites("/guided-practices/index.html"), "/api/member/guided-practice?view=list");
+    assert.equal(
+      applyRewrites("/guided-practices/"),
+      "/api/member/guided-practice?path=guided-practice&view=list"
+    );
+    assert.equal(
+      applyRewrites("/guided-practices/index.html"),
+      "/api/member/guided-practice?path=guided-practice&view=list"
+    );
     assert.equal(
       applyRewrites("/guided-practices/yoga-nidra/index.html"),
-      "/api/member/guided-practice?slug=yoga-nidra"
+      "/api/member/guided-practice?path=guided-practice&slug=yoga-nidra"
     );
-    assert.equal(applyRewrites("/sitemap.xml"), "/api/member/guided-practice?view=sitemap");
+    assert.equal(
+      applyRewrites("/sitemap.xml"),
+      "/api/member/guided-practice?path=guided-practice&view=sitemap"
+    );
     assert.equal(fs.existsSync(path.join(root, "sitemap.xml")), false);
     assert.equal(
       applyLocalApiRewrites("/guided-practices/published-rest/"),
-      "/api/member/guided-practice?slug=published-rest"
+      "/api/member/guided-practice?path=guided-practice&slug=published-rest"
     );
     assert.equal(
       applyLocalApiRewrites("/guided-practices/yoga-nidra/index.html"),
-      "/api/member/guided-practice?slug=yoga-nidra"
+      "/api/member/guided-practice?path=guided-practice&slug=yoga-nidra"
     );
 
     const dest = applyRewrites("/guided-practices/published-rest/");
