@@ -12,6 +12,7 @@ const {
 const { noStore, methodNotAllowed } = require("../../_lib/http");
 const { requireSignedIn } = require("../../_lib/authorize");
 const { createActivityService } = require("../../_lib/activity-service");
+const { createPracticeHistoryService } = require("../../_lib/practice-history-service");
 
 /**
  * One member activity endpoint.
@@ -24,6 +25,7 @@ module.exports = async function handler(req, res) {
   const runtime = getRuntime();
   const { env, auth, store } = runtime;
   const activity = createActivityService({ store: store });
+  const practiceHistory = createPracticeHistoryService(store);
 
   const token = sessionTokenFromReq(req);
   const resolved = await auth.resolveSession(token, sessionOptsFromReq(req));
@@ -36,12 +38,26 @@ module.exports = async function handler(req, res) {
 
   if (req.method === "GET") {
     const url = new URL(req.url || "/", "http://localhost");
-    const view = String(url.searchParams.get("view") || "progress");
+    const queryView =
+      req.query && req.query.view != null
+        ? Array.isArray(req.query.view)
+          ? req.query.view[0]
+          : req.query.view
+        : "";
+    const view = String(queryView || url.searchParams.get("view") || "progress");
     if (view === "progress") {
       return json(res, 200, await activity.getProgressSummary(userId));
     }
     if (view === "history") {
       return json(res, 200, await activity.getHistory(userId, 40));
+    }
+    if (view === "practice-history") {
+      try {
+        const result = await practiceHistory.listForMember(resolved.user);
+        return json(res, result.status, result.body);
+      } catch (_err) {
+        return json(res, 500, { ok: false, error: "unavailable" });
+      }
     }
     if (view === "saved") {
       return json(res, 200, await activity.getSaved(userId));
@@ -60,7 +76,7 @@ module.exports = async function handler(req, res) {
       ok: false,
       error: "validation",
       fields: ["view"],
-      allowed: ["progress", "history", "saved", "recent", "practice"]
+      allowed: ["progress", "history", "practice-history", "saved", "recent", "practice"]
     });
   }
 

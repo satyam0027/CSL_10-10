@@ -627,6 +627,27 @@ function createMemoryAuthStore() {
       return null;
     },
 
+    async listPracticesByIdsOrSlugs(opts) {
+      const map = this._practices || (this._practices = new Map());
+      const ids = {};
+      const slugs = {};
+      ((opts && opts.ids) || []).forEach(function (id) {
+        if (id) ids[String(id)] = true;
+      });
+      ((opts && opts.slugs) || []).forEach(function (slug) {
+        if (slug) slugs[String(slug)] = true;
+      });
+      const limit = (opts && opts.limit) || 200;
+      return Array.from(map.values())
+        .filter(function (row) {
+          return !!(row && (ids[row.id] || slugs[row.slug]));
+        })
+        .slice(0, limit)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
     async getPublishedPracticeLanding(slug) {
       const row = await this.getPracticeBySlug(slug);
       if (!row || row.publication_status !== "published") return null;
@@ -899,6 +920,9 @@ function createMemoryAuthStore() {
       return Array.from(map.values())
         .filter(function (row) {
           return row.user_id === userId;
+        })
+        .sort(function (a, b) {
+          return String(b.saved_at || "").localeCompare(String(a.saved_at || ""));
         })
         .slice(0, limit)
         .map(function (row) {

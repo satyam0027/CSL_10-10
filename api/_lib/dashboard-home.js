@@ -13,11 +13,14 @@ const {
   DISCLAIMER: RECOMMENDATION_DISCLAIMER
 } = require("./recommendations");
 const { buildEntryCards } = require("./entry-cards");
+const { buildMemberAccessContext } = require("./member-access-context");
+const { memberMayOpenPractice, playerHref } = require("./practice-visibility");
 
 const INACTIVE_DAYS = 30;
 
 const SECTION_KEYS = [
   "welcome",
+  "continue_practice",
   "today_practice",
   "continue_journey",
   "upcoming_session",
@@ -35,6 +38,7 @@ const SECTION_KEYS = [
 const PERSONA_ORDERS = {
   first_time: [
     "welcome",
+    "continue_practice",
     "explore_journey",
     "today_practice",
     "entry_cards",
@@ -49,6 +53,7 @@ const PERSONA_ORDERS = {
   ],
   returning: [
     "welcome",
+    "continue_practice",
     "continue_journey",
     "today_practice",
     "recommended",
@@ -63,6 +68,7 @@ const PERSONA_ORDERS = {
   ],
   course_customer: [
     "welcome",
+    "continue_practice",
     "my_learning",
     "continue_journey",
     "today_practice",
@@ -77,6 +83,7 @@ const PERSONA_ORDERS = {
   ],
   consultation_customer: [
     "welcome",
+    "continue_practice",
     "upcoming_session",
     "today_practice",
     "continue_journey",
@@ -91,6 +98,7 @@ const PERSONA_ORDERS = {
   ],
   daily_member: [
     "welcome",
+    "continue_practice",
     "today_practice",
     "continue_journey",
     "recommended",
@@ -105,6 +113,7 @@ const PERSONA_ORDERS = {
   ],
   inactive: [
     "welcome",
+    "continue_practice",
     "continue_journey",
     "today_practice",
     "explore_journey",
@@ -125,6 +134,7 @@ const PERSONA_ORDERS = {
     "recommended",
     "announcement",
     "install_pwa",
+    "continue_practice",
     "continue_journey",
     "upcoming_session",
     "weekly_activity",
@@ -297,15 +307,21 @@ async function buildHomeDashboard(store, session, nowMs) {
   const user = signedIn ? session.user : null;
   const profile = signedIn ? session.profile || null : null;
   const userId = user ? user.id : null;
+  const member = signedIn
+    ? await safe(function () {
+        return buildMemberAccessContext(store, user);
+      }, null)
+    : null;
 
   const todayBlock = await safe(function () {
-    return resolveTodayPractice(store, today);
+    return resolveTodayPractice(store, today, member, signedIn);
   }, null);
   const todayPractice = todayBlock && todayBlock.practice ? todayBlock.practice : null;
 
   const recommendedBlock = await safe(function () {
     return buildRecommendations(store, {
       userId: signedIn ? userId : null,
+      member: member,
       weekAgoIso: weekAgoIso
     });
   }, null);
@@ -313,6 +329,7 @@ async function buildHomeDashboard(store, session, nowMs) {
     recommendedBlock && recommendedBlock.items ? recommendedBlock.items : [];
 
   let continueItems = [];
+  let continuePractice = null;
   let weeklyEvents = [];
   let upcomingSession = null;
   let courseOwned = [];
@@ -325,7 +342,7 @@ async function buildHomeDashboard(store, session, nowMs) {
   if (signedIn) {
     const progressRows = await safe(function () {
       return store.listContentProgressForUser
-        ? store.listContentProgressForUser(userId, { limit: 3, incompleteOnly: true })
+        ? store.listContentProgressForUser(userId, { limit: 20, incompleteOnly: true })
         : [];
     }, []);
     for (let i = 0; i < (progressRows || []).length; i += 1) {
@@ -336,9 +353,20 @@ async function buildHomeDashboard(store, session, nowMs) {
         const p = await safe(function () {
           return store.getPracticeBySlug(row.content_key);
         }, null);
-        if (p) {
-          title = p.title;
-          href = "/guided-practices/" + encodeURIComponent(p.slug) + "/";
+        if (!memberMayOpenPractice(member, p)) {
+          continue;
+        }
+        title = p.title;
+        href = playerHref(p.slug);
+        if (!continuePractice) {
+          continuePractice = {
+            slug: p.slug,
+            title: p.title,
+            duration_seconds: p.duration_seconds == null ? null : Number(p.duration_seconds),
+            duration_label: durationLabel(p.duration_seconds),
+            progress_pct: Number(row.progress_pct) || 0,
+            href: href
+          };
         }
       } else if (
         (row.content_kind === "learning_item" ||
@@ -547,6 +575,7 @@ async function buildHomeDashboard(store, session, nowMs) {
           note: todayBlock.note || "Audio is not downloaded on this page."
         }
       : null,
+    continue_practice: continuePractice,
     continue_journey: continueItems.length
       ? { items: continueItems }
       : null,

@@ -6,6 +6,13 @@
  */
 
 const { formatScoreDisplayOneDecimal } = require("./checkin-scoring");
+const {
+  isPublishedPractice,
+  memberMayOpenPractice,
+  landingHref
+} = require("./practice-visibility");
+
+const UNAVAILABLE_RESOURCE_TITLE = "No longer available";
 
 const DOMAIN_ORDER = [
   "thinking",
@@ -218,7 +225,13 @@ function recommendResources(opts) {
   });
 
   function scoreItem(item, kind) {
-    if (!item || item.is_published === false) return null;
+    if (!item) return null;
+    if (kind === "practice") {
+      if (!isPublishedPractice(item)) return null;
+      if (!memberMayOpenPractice(opts.member || null, item)) return null;
+    } else if (item.is_published === false) {
+      return null;
+    }
     const tags = tagsFromMetadata(item.metadata);
     let score = 0;
     preferredTags.forEach(function (t) {
@@ -281,6 +294,74 @@ function recommendResources(opts) {
     });
   });
   return out.slice(0, 6);
+}
+
+function resourceRefsFromItems(items) {
+  return (items || [])
+    .map(function (item) {
+      return {
+        kind: item && item.kind ? item.kind : "practice",
+        slug: item && item.slug ? String(item.slug) : null,
+        id: item && item.id ? String(item.id) : null
+      };
+    })
+    .filter(function (ref) {
+      return !!(ref.slug || ref.id);
+    });
+}
+
+function findResourceRow(rows, ref) {
+  for (let i = 0; i < (rows || []).length; i += 1) {
+    const row = rows[i];
+    if (!row) continue;
+    if (ref.id && row.id && String(row.id) === String(ref.id)) return row;
+    if (ref.slug && row.slug && String(row.slug) === String(ref.slug)) return row;
+  }
+  return null;
+}
+
+function unavailableResource(kind) {
+  return {
+    kind: kind || "practice",
+    title: UNAVAILABLE_RESOURCE_TITLE,
+    summary: null,
+    href: null,
+    available: false
+  };
+}
+
+function refreshSuggestedResources(refs, practices, lessons, member) {
+  return (refs || []).map(function (ref) {
+    const kind = ref && ref.kind === "lesson" ? "lesson" : "practice";
+    if (kind === "lesson") {
+      const lesson = findResourceRow(lessons, ref || {});
+      if (!lesson || lesson.is_published === false) return unavailableResource("lesson");
+      return {
+        kind: "lesson",
+        slug: lesson.slug,
+        title: lesson.title,
+        summary: lesson.summary || null,
+        href: "/app/learn/",
+        available: true
+      };
+    }
+    const practice = findResourceRow(practices, ref || {});
+    if (!practice || !isPublishedPractice(practice) || !memberMayOpenPractice(member || null, practice)) {
+      return unavailableResource("practice");
+    }
+    return {
+      kind: "practice",
+      slug: practice.slug,
+      title: practice.title,
+      summary: practice.summary || null,
+      href: landingHref(practice.slug),
+      available: true
+    };
+  });
+}
+
+function resourcesNeedRefresh(storedItems, refreshedItems) {
+  return JSON.stringify(storedItems || []) !== JSON.stringify(refreshedItems || []);
 }
 
 function buildPublicDomains(domainScores, domainLabels, templates) {
@@ -358,7 +439,8 @@ function buildPublicResult(opts) {
     domain_scores: domain_scores,
     q31: q31,
     q32: q32,
-    q33: q33
+    q33: q33,
+    member: opts.member || null
   });
 
   const pricing = opts.reportPricing || null;
@@ -417,6 +499,10 @@ module.exports = {
   buildPublicDomains,
   selectObservations,
   recommendResources,
+  resourceRefsFromItems,
+  refreshSuggestedResources,
+  resourcesNeedRefresh,
+  UNAVAILABLE_RESOURCE_TITLE,
   meaningForDomain,
   approvedText
 };

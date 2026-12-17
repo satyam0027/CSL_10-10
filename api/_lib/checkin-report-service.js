@@ -7,6 +7,15 @@
  */
 
 const { isTestAppEnv } = require("./env");
+const {
+  filterPublishedOpenPractices,
+  loadPracticeAccessMember
+} = require("./practice-visibility");
+const {
+  resourceRefsFromItems,
+  refreshSuggestedResources,
+  resourcesNeedRefresh
+} = require("./checkin-result");
 const { isEntitlementActive } = require("./entitlements");
 const { buildReportDocument } = require("./checkin-report-document");
 const { renderPdf } = require("./checkin-report-pdf");
@@ -204,8 +213,10 @@ function createCheckinReportService(deps) {
 
     const { data: practices } = await db
       .from("practices")
-      .select("id, slug, title, summary, duration_seconds, is_published, metadata")
-      .eq("is_published", true);
+      .select(
+        "id, slug, title, summary, duration_seconds, publication_status, access_level, metadata"
+      )
+      .eq("publication_status", "published");
 
     const { data: lessons } = await db
       .from("learning_items")
@@ -319,6 +330,126 @@ function createCheckinReportService(deps) {
     };
   }
 
+  async function loadPracticesForRefresh() {
+    const { data, error } = await db
+      .from("practices")
+      .select(
+        "id, slug, title, summary, duration_seconds, publication_status, access_level, metadata"
+      );
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function rebuildAndStoreReport(attempt, existing, entitlement, ownerUserId, resourceItems) {
+    const now = new Date().toISOString();
+    let scoreRow = await getScoreRow(attempt.id);
+    if (!scoreRow) {
+      throw Object.assign(new Error("scores_missing"), { code: "scores_missing" });
+    }
+    const responses = await listResponses(attempt.id);
+    const catalog = await loadCatalogForReport(attempt.questionnaire_version_id);
+    let memberName = null;
+    if (!entitlement.syntheticMember && ownerUserId) {
+      memberName = await loadMemberDisplayName(ownerUserId);
+    }
+    const member = await loadPracticeAccessMember(db, ownerUserId);
+    const openPractices = filterPublishedOpenPractices(catalog.practices, member);
+    const built = buildReportDocument({
+      attempt: attempt,
+      scoreRow: scoreRow,
+      domainLabels: catalog.domainLabels,
+      interpretationTemplates: catalog.templates,
+      observationRules: catalog.obsRules,
+      reflectionExercises: catalog.exercises,
+      planTemplates: catalog.plans,
+      questions: catalog.questions,
+      optionsByGroup: catalog.optionsByGroup,
+      responses: responses,
+      practices: openPractices,
+      lessons: catalog.lessons,
+      member: member,
+      memberName: memberName,
+      reportId: existing.id,
+      createdAt: existing.created_at || now,
+      syntheticMember: entitlement.syntheticMember,
+      includeHindiSmoke: true,
+      resourceItems: resourceItems
+    });
+    const rendered = await renderPdf(built.document);
+    const key = storageKeyForReport(attempt.id, existing.id);
+    await uploadReportPdf(db, key, rendered.buffer);
+    const refs = resourceRefsFromItems(built.document.resources.items);
+    const meta = Object.assign({}, existing.metadata || {}, {
+      entitlement_reason: entitlement.reason,
+      placeholders: built.placeholders,
+      pages: rendered.pages,
+      bytes: rendered.buffer.length,
+      generated_at: now,
+      synthetic_member: entitlement.syntheticMember,
+      ai: false,
+      hindi_font: "NotoSansDevanagari-Regular.ttf",
+      resource_refs: refs,
+      resource_items: built.document.resources.items
+    });
+    const { data: updated, error: updErr } = await db
+      .from("reports")
+      .update({
+        status: "ready",
+        storage_key: key,
+        user_id: ownerUserId || existing.user_id,
+        unlocked_at: existing.unlocked_at || now,
+        metadata: meta,
+        updated_at: now
+      })
+      .eq("id", existing.id)
+      .select("id, status, storage_key, metadata, created_at")
+      .single();
+    if (updErr) throw updErr;
+    return { report: updated, built: built, rendered: rendered, key: key };
+  }
+
+  async function ensureFreshReadyReport(attempt, existing, entitlement, ownerUserId) {
+    if (!existing || existing.status !== "ready" || !existing.storage_key) return existing;
+    const member = await loadPracticeAccessMember(db, ownerUserId);
+    const catalog = await loadCatalogForReport(attempt.questionnaire_version_id);
+    const allPractices = await loadPracticesForRefresh();
+    const storedRefs =
+      existing.metadata && Array.isArray(existing.metadata.resource_refs)
+        ? existing.metadata.resource_refs
+        : null;
+    if (!storedRefs) {
+      const rebuilt = await rebuildAndStoreReport(
+        attempt,
+        existing,
+        entitlement,
+        ownerUserId,
+        null
+      );
+      return rebuilt.report;
+    }
+    const refreshed = refreshSuggestedResources(
+      storedRefs,
+      allPractices,
+      catalog.lessons,
+      member
+    );
+    const storedItems =
+      existing.metadata && Array.isArray(existing.metadata.resource_items)
+        ? existing.metadata.resource_items
+        : null;
+    if (!resourcesNeedRefresh(storedItems, refreshed) && storedItems) {
+      return existing;
+    }
+    const rebuilt = await rebuildAndStoreReport(
+      attempt,
+      existing,
+      entitlement,
+      ownerUserId,
+      refreshed
+    );
+    return rebuilt.report;
+  }
+
   async function createSignedDownload(options) {
     const attempt = await loadAttempt(options.attemptId);
     if (!attempt) return { ok: false, error: "not_found", status: 404 };
@@ -345,9 +476,11 @@ function createCheckinReportService(deps) {
     ) {
       return { ok: false, error: "forbidden", status: 403 };
     }
+    const ownerUserId = options.userId || attempt.user_id || existing.user_id || null;
+    const fresh = await ensureFreshReadyReport(attempt, existing, entitlement, ownerUserId);
     const signed = await createSignedReportUrl(
       db,
-      existing.storage_key,
+      fresh.storage_key,
       SIGNED_URL_SECONDS
     );
     if (!signed.url) {
@@ -402,17 +535,19 @@ function createCheckinReportService(deps) {
     }
 
     if (existing && existing.status === "ready" && existing.storage_key) {
-      const signed = await createSignedReportUrl(db, existing.storage_key, SIGNED_URL_SECONDS);
+      const ownerUserId = options.userId || attempt.user_id || existing.user_id || null;
+      const fresh = await ensureFreshReadyReport(attempt, existing, entitlement, ownerUserId);
+      const signed = await createSignedReportUrl(db, fresh.storage_key, SIGNED_URL_SECONDS);
       return {
         ok: true,
         reused: true,
-        report_id: existing.id,
+        report_id: fresh.id,
         attempt_id: attempt.id,
         status: "ready",
-        placeholders: (existing.metadata && existing.metadata.placeholders) || [],
+        placeholders: (fresh.metadata && fresh.metadata.placeholders) || [],
         download_url: signed.url,
         expires_in: signed.expires_in,
-        pages: existing.metadata && existing.metadata.pages
+        pages: fresh.metadata && fresh.metadata.pages
       };
     }
 
@@ -477,6 +612,8 @@ function createCheckinReportService(deps) {
       if (!entitlement.syntheticMember && ownerUserId) {
         memberName = await loadMemberDisplayName(ownerUserId);
       }
+      const member = await loadPracticeAccessMember(db, ownerUserId);
+      const openPractices = filterPublishedOpenPractices(catalog.practices, member);
 
       const built = buildReportDocument({
         attempt: attempt,
@@ -489,8 +626,9 @@ function createCheckinReportService(deps) {
         questions: catalog.questions,
         optionsByGroup: catalog.optionsByGroup,
         responses: responses,
-        practices: catalog.practices,
+        practices: openPractices,
         lessons: catalog.lessons,
+        member: member,
         memberName: memberName,
         reportId: existing.id,
         createdAt: now,
@@ -510,7 +648,9 @@ function createCheckinReportService(deps) {
         generated_at: now,
         synthetic_member: entitlement.syntheticMember,
         ai: false,
-        hindi_font: "NotoSansDevanagari-Regular.ttf"
+        hindi_font: "NotoSansDevanagari-Regular.ttf",
+        resource_refs: resourceRefsFromItems(built.document.resources.items),
+        resource_items: built.document.resources.items
       });
 
       const { data: updated, error: updErr } = await db

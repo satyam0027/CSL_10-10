@@ -10,6 +10,10 @@ const {
   DEFAULT_OPTION_SCORES
 } = require("./checkin-scoring");
 const { buildPublicResult } = require("./checkin-result");
+const {
+  filterPublishedOpenPractices,
+  loadPracticeAccessMember
+} = require("./practice-visibility");
 const analytics = require("./checkin-analytics");
 const {
   DEFAULT_RETAKE_DAYS,
@@ -1138,8 +1142,12 @@ function createCheckinService(deps) {
 
     const { data: practices } = await db
       .from("practices")
-      .select("id, slug, title, summary, duration_seconds, is_published, metadata")
-      .eq("is_published", true);
+      .select(
+        "id, slug, title, summary, duration_seconds, publication_status, access_level, metadata"
+      )
+      .eq("publication_status", "published");
+    const member = await loadPracticeAccessMember(db, options.userId || attempt.user_id || null);
+    const openPractices = filterPublishedOpenPractices(practices || [], member);
 
     const { data: lessons } = await db
       .from("learning_items")
@@ -1169,11 +1177,12 @@ function createCheckinService(deps) {
       interpretationTemplates: templates || [],
       observationRules: obsRules || [],
       responses: responses,
-      practices: practices || [],
+      practices: openPractices,
       lessons: lessons || [],
       reportPricing: pricing,
       product: product,
       signedIn: !!options.userId,
+      member: member,
       allowTestCheckout: isTestAppEnv(env)
     });
 

@@ -652,6 +652,37 @@ function createSupabaseAuthStore(client) {
       return data || null;
     },
 
+    async listPracticesByIdsOrSlugs(opts) {
+      const uuidRe =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      const slugRe = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i;
+      const ids = [];
+      const slugs = [];
+      ((opts && opts.ids) || []).forEach(function (id) {
+        const value = String(id || "");
+        if (uuidRe.test(value) && ids.indexOf(value) === -1) ids.push(value);
+      });
+      ((opts && opts.slugs) || []).forEach(function (slug) {
+        const value = String(slug || "");
+        if (slugRe.test(value) && value.length <= 80 && slugs.indexOf(value) === -1) {
+          slugs.push(value);
+        }
+      });
+      if (!ids.length && !slugs.length) return [];
+      const parts = [];
+      if (ids.length) parts.push("id.in.(" + ids.join(",") + ")");
+      if (slugs.length) parts.push("slug.in.(" + slugs.join(",") + ")");
+      const { data, error } = await client
+        .from("practices")
+        .select(
+          "id,slug,title,duration_seconds,access_level,publication_status,product_sku"
+        )
+        .or(parts.join(","))
+        .limit((opts && opts.limit) || 200);
+      if (error) throw error;
+      return data || [];
+    },
+
     async getPublishedPracticeLanding(slug) {
       const { data, error } = await client
         .from("practices")

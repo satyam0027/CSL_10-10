@@ -491,14 +491,17 @@ function buildReportDocument(input) {
     }
   });
 
-  const resources = recommendResources({
-    practices: practices,
-    lessons: lessons,
-    domain_scores: domain_scores,
-    q31: q31,
-    q32: q32,
-    q33: q33
-  });
+  const resources = Array.isArray(input.resourceItems)
+    ? input.resourceItems
+    : recommendResources({
+        practices: practices,
+        lessons: lessons,
+        domain_scores: domain_scores,
+        q31: q31,
+        q32: q32,
+        q33: q33,
+        member: input.member || null
+      });
 
   const resourcesIntro =
     templateByKey(templates, "report_resources_intro") ||

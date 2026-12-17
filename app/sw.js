@@ -63,6 +63,7 @@ function isDeniedPath(pathname) {
   if (pathname.indexOf("/app/onboarding") === 0) return true;
   if (pathname.indexOf("/app/experts") === 0) return true;
   if (pathname.indexOf("/app/progress") === 0) return true;
+  if (pathname.indexOf("/app/practices/history") === 0) return true;
   if (pathname.indexOf("/app/membership") === 0) return true;
   if (/\/notifications?(?:\/|$)/i.test(pathname)) return true;
   return false;

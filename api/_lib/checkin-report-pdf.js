@@ -413,7 +413,9 @@ function drawReport(layout, report) {
     (report.resources.items || []).forEach(function (item) {
       layout.text(item.title, { font: "BodyBold", size: 11, gap: 2 });
       if (item.summary) layout.text(item.summary, { size: 10, color: MUTED, gap: 2 });
-      if (item.href) layout.text(item.href, { size: 9, color: SAGE, gap: 8 });
+      if (item.href && item.available !== false) {
+        layout.text(item.href, { size: 9, color: SAGE, gap: 8 });
+      }
     });
   }
 

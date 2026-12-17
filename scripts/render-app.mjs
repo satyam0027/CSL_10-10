@@ -8,6 +8,7 @@ const appRoot = path.join(root, "app");
 const routes = [
   { file: "index.html", page: "dashboard", title: "Dashboard", nav: "home", heading: "Begin with yourself.", blurb: "A little time for yourself, every day.", home: true },
   { file: "practices/index.html", page: "practices", title: "Practices", nav: "practice", heading: "Practices", blurb: "Audio-first practices for rest, grounding and clearer attention. Free content never shows a payment screen. Audio is not downloaded on this page.", practices: true },
+  { file: "practices/history/index.html", page: "practiceHistory", title: "Practice history", nav: "practice", heading: "Practice history", blurb: "Your private list of practices you started or saved. Only you can see this.", practiceHistory: true },
   { file: "learn/index.html", page: "learn", title: "Learning", nav: "learn", heading: "Life Learning", blurb: "Published learning stays free to read. No payment screen appears for free content." },
   { file: "assessment/index.html", page: "checkin", title: "Life Check-in", nav: "home", heading: "Life Reset Check-in", blurb: "A free self-reflection tool. Coming Soon. Not a medical diagnostic assessment." },
   { file: "assessment/result/index.html", page: "checkinResult", title: "Check-in Result", nav: "home", heading: "Your Life Reset Check-in", blurb: "Free basic result. Not a medical or diagnostic assessment." },
@@ -337,6 +338,15 @@ function dashboardBody(base) {
           <p class="app-lede" data-home-welcome-blurb data-i18n="dashboard.blurb">A little time for yourself, every day.</p>
         </section>
 
+        <section class="app-home-section app-panel" data-home-section="continue_practice" aria-labelledby="continue-practice-title" hidden>
+          <h2 id="continue-practice-title" data-i18n="dashboard.continuePractice">Continue your practice</h2>
+          <p class="app-lede" data-home-continue-practice-title></p>
+          <p class="app-note" data-home-continue-practice-meta></p>
+          <div class="app-card-actions">
+            <a class="app-btn" data-home-continue-practice-link href="${base}practices/player/index.html" data-i18n="practices.continue">Continue</a>
+          </div>
+        </section>
+
         <section class="app-home-section app-today" data-home-section="today_practice" aria-labelledby="today-title" hidden>
           <div class="app-today-copy">
             <p class="app-eyebrow" data-i18n="dashboard.todayEyebrow">Today's Practice</p>
@@ -519,6 +529,7 @@ function pageBody(route, base) {
       return dashboardBody(base);
     case "practices/index.html":
       return `
+    <p class="app-note"><a href="${base}practices/history/index.html" data-i18n="practiceHistory.open">Practice history</a></p>
     <section class="app-list app-practice-library" data-practice-library aria-labelledby="practice-list-title">
       <h2 id="practice-list-title" data-i18n="practices.library">Practice library</h2>
       <form class="app-library-filters" data-library-filters role="search" onsubmit="return false;">
@@ -565,7 +576,50 @@ function pageBody(route, base) {
         <button type="button" class="app-btn" data-library-retry data-i18n="practices.retry">Try again</button>
       </div>
       <div class="app-access-grid" data-library-grid hidden></div>
+      <div class="visually-hidden" data-library-i18n aria-hidden="true">
+        <span data-i18n="practices.filterAll">All</span>
+        <span data-i18n="practices.lengthUnder10">Under 10 min</span>
+        <span data-i18n="practices.length10to20">10–20 min</span>
+        <span data-i18n="practices.length20plus">20+ min</span>
+        <span data-i18n="practices.difficultyBeginner">Beginner</span>
+        <span data-i18n="practices.difficultyIntermediate">Intermediate</span>
+        <span data-i18n="practices.difficultyAdvanced">Advanced</span>
+        <span data-i18n="practices.difficultyAny">Any level</span>
+        <span data-i18n="practices.categoryAny">Category</span>
+        <span data-i18n="practices.durationMinutes">{n} min</span>
+        <span data-i18n="practices.durationUnknown">Duration not set</span>
+        <span data-i18n="practices.continue">Continue</span>
+        <span data-i18n="practices.progressLabel">Saved progress</span>
+        <span data-i18n="practices.favourite">Favourite</span>
+        <span data-i18n="practices.favourited">Favourited</span>
+        <span data-i18n="practices.unfavourite">Remove from favourites</span>
+        <span data-i18n="practices.emptyPublished">No practices are published yet.</span>
+        <span data-i18n="practices.noFilterResults">No practices match these filters.</span>
+        <span data-i18n="practices.resultsAnnounced">{n} practices shown.</span>
+        <span data-i18n="practices.loadError">The practice library could not load.</span>
+        <span data-i18n="contentLang.en">English</span>
+        <span data-i18n="contentLang.hi">Hindi</span>
+      </div>
     </section>`;
+    case "practices/history/index.html":
+      return `
+    <div class="app-practice-history" data-practice-history>
+      <p class="app-note" data-history-status role="status" aria-live="polite" data-i18n="practiceHistory.loading">Loading your practice history…</p>
+      <div class="app-history-filters" role="group" data-i18n-aria="practiceHistory.filtersLabel" aria-label="History filters">
+        <button type="button" class="app-btn app-btn-quiet is-active" data-history-filter="all" aria-pressed="true" data-i18n="practiceHistory.filterAll">All</button>
+        <button type="button" class="app-btn app-btn-quiet" data-history-filter="in_progress" aria-pressed="false" data-i18n="practiceHistory.filterInProgress">In progress</button>
+        <button type="button" class="app-btn app-btn-quiet" data-history-filter="completed" aria-pressed="false" data-i18n="practiceHistory.filterCompleted">Completed</button>
+        <button type="button" class="app-btn app-btn-quiet" data-history-filter="saved" aria-pressed="false" data-i18n="practiceHistory.filterSaved">Saved</button>
+      </div>
+      <div class="app-panel" data-history-empty hidden>
+        <p data-history-empty-copy data-i18n="practiceHistory.emptyAll">No practice history yet. Start a practice and it will appear here.</p>
+      </div>
+      <div class="app-panel" data-history-error hidden>
+        <p data-i18n="practiceHistory.loadError">Your practice history could not load.</p>
+        <button type="button" class="app-btn" data-history-retry data-i18n="practices.retry">Try again</button>
+      </div>
+      <ul class="app-history-list" data-history-list hidden></ul>
+    </div>`;
     case "learn/index.html":
       return `
     ${accessRulesNote()}
@@ -597,6 +651,7 @@ function pageBody(route, base) {
         <p data-checkin-completed-copy>You completed this check-in.</p>
         <div class="checkin-completed-actions">
           <a class="app-btn" data-checkin-view-result href="#">View your result</a>
+          <a class="app-btn app-btn-quiet" href="/app/assessment/history/">Check-in history</a>
           <button type="button" class="app-btn app-btn-quiet" data-checkin-start-new data-i18n="checkin.startNew">Start a new check-in</button>
         </div>
         <p class="checkin-status" data-checkin-retake-msg role="status" aria-live="polite"></p>
@@ -655,6 +710,7 @@ function pageBody(route, base) {
 
       <p class="checkin-result-actions">
         <a class="app-btn" data-result-continue href="/app/">Continue with free journey</a>
+        <a class="app-btn app-btn-quiet" href="/app/assessment/history/">Check-in history</a>
       </p>
     </section>`;
     case "experts/index.html":
@@ -1010,6 +1066,7 @@ function pageBody(route, base) {
           </dl>
           <p class="app-note" data-i18n="account.activityAuto">Created date, last login, status and registration source are recorded automatically.</p>
           <div class="app-empty" role="status"><p data-i18n="account.activityEmpty">No practice history, saves or resume points yet. Those appear after you use member features.</p></div>
+          <p class="app-note"><a href="/app/practices/history/index.html" data-i18n="practiceHistory.open">Practice history</a></p>
         </section>
         <section class="app-account-panel" role="tabpanel" data-account-panel="settings" hidden aria-labelledby="settings-title">
           <h2 id="settings-title" data-i18n="account.settingsTitle">Settings</h2>
@@ -1209,6 +1266,7 @@ function shellPage(route) {
   const isAccount = !!route.account;
   const isPayments = route.file === "payments/index.html";
   const isPractices = !!route.practices || route.file === "practices/index.html";
+  const isPracticeHistory = !!route.practiceHistory || route.file === "practices/history/index.html";
   const isProgress = !!route.progress || route.file === "progress/index.html";
   const isMembership = route.file === "membership/index.html";
   const isAssessment =
@@ -1218,7 +1276,7 @@ function shellPage(route) {
     route.page === "checkinResult";
   const isCheckinResult = route.file === "assessment/result/index.html";
   const isHome = !!route.home;
-  const needsSessionGuard = isAccount || isOnboarding || isPayments || isProgress || isMembership;
+  const needsSessionGuard = isAccount || isOnboarding || isPayments || isProgress || isMembership || isPracticeHistory;
   const blockThirdPartyAnalytics = isAssessment;
   const hideChrome = isOffline || isAuth || isOnboarding;
   const bodyMods = [
@@ -1301,7 +1359,7 @@ ${isAuth ? `  <link rel="stylesheet" href="/css/auth-forms.css">\n` : ""}${isOnb
   <script src="/js/auth-return.js" defer></script>
   <script src="/js/auth-api.js" defer></script>
   <script src="/js/member-activity.js" defer></script>
-${needsSessionGuard ? `  <script src="/js/session-guard.js" defer></script>\n` : ""}${isAuth ? `  <script src="/js/auth-forms.js" defer></script>\n` : ""}${isOnboarding ? `  <script src="/js/onboarding-suggestions.js" defer></script>\n  <script src="/js/onboarding.js" defer></script>\n` : ""}${isAccount ? `  <script src="/js/account.js" defer></script>\n` : ""}${isPractices ? `  <script src="/js/practice-library.js" defer></script>\n` : ""}${isProgress ? `  <script src="/js/progress-page.js" defer></script>\n` : ""}${route.file === "assessment/index.html" ? `  <script src="/js/checkin-flow.js" defer></script>\n` : ""}${isCheckinResult ? `  <script src="/js/checkin-result.js" defer></script>\n` : ""}  <script src="${base}js/app.js" defer></script>
+${needsSessionGuard ? `  <script src="/js/session-guard.js" defer></script>\n` : ""}${isAuth ? `  <script src="/js/auth-forms.js" defer></script>\n` : ""}${isOnboarding ? `  <script src="/js/onboarding-suggestions.js" defer></script>\n  <script src="/js/onboarding.js" defer></script>\n` : ""}${isAccount ? `  <script src="/js/account.js" defer></script>\n` : ""}${isPractices ? `  <script src="/js/practice-library.js" defer></script>\n` : ""}${isProgress ? `  <script src="/js/progress-page.js" defer></script>\n` : ""}${isPracticeHistory ? `  <script src="/js/practice-history.js" defer></script>\n` : ""}${route.file === "assessment/index.html" ? `  <script src="/js/checkin-flow.js" defer></script>\n` : ""}${isCheckinResult ? `  <script src="/js/checkin-result.js" defer></script>\n` : ""}  <script src="${base}js/app.js" defer></script>
 </body>
 </html>
 `;

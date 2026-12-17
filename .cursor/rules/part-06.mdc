@@ -15,3 +15,4 @@ alwaysApply: true
 - Show me every migration before applying. Apply to csl-test only.
 - Row security on and forced for every new table.
 - Explain every change in plain language.
+- Routing tests must simulate Vercel: req.url stays the ORIGINAL public address and the rewrite destination query is merged into req.query; do not rely on the local dev server to prove a rewrite works.

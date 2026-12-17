@@ -8,6 +8,10 @@
  */
 
 const onboardingSuggestions = require("../../js/onboarding-suggestions.js");
+const {
+  memberMayOpenPractice,
+  practiceHref
+} = require("./practice-visibility");
 
 const DISCLAIMER =
   "Suggestions are learning ideas from your interests and activity. They are not a diagnosis, medical advice or a treatment plan.";
@@ -82,8 +86,8 @@ function durationLabel(seconds) {
   return mins + " min";
 }
 
-function summarizePractice(row) {
-  if (!row || row.is_published === false) return null;
+function summarizePractice(row, member, signedIn) {
+  if (!memberMayOpenPractice(member, row)) return null;
   return {
     id: row.id,
     slug: row.slug,
@@ -91,7 +95,7 @@ function summarizePractice(row) {
     summary: row.summary || null,
     duration_seconds: row.duration_seconds == null ? null : Number(row.duration_seconds),
     duration_label: durationLabel(row.duration_seconds),
-    href: "/guided-practices/" + encodeURIComponent(row.slug) + "/",
+    href: practiceHref(row.slug, !!signedIn),
     tags: tagsFromMetadata(row.metadata)
   };
 }
@@ -139,7 +143,7 @@ function collectInterestSignals(prefRows) {
   return { interestIds: interestIds, tags: tags, hasInterests: tags.length > 0 };
 }
 
-async function resolveTodayPractice(store, todayIso) {
+async function resolveTodayPractice(store, todayIso, member, signedIn) {
   const featured = await safe(function () {
     return store.getFeaturedForDate ? store.getFeaturedForDate(todayIso) : null;
   }, null);
@@ -148,7 +152,7 @@ async function resolveTodayPractice(store, todayIso) {
     const practice = await safe(function () {
       return store.getPracticeById(featured.practice_id);
     }, null);
-    const summary = summarizePractice(practice);
+    const summary = summarizePractice(practice, member, signedIn);
     if (summary) {
       if (featured.headline) summary.headline = featured.headline;
       return {
@@ -185,7 +189,7 @@ async function resolveTodayPractice(store, todayIso) {
           return store.getPracticeBySlug(row.target_ref);
         }, null)
       : null;
-    const summary = summarizePractice(practice);
+    const summary = summarizePractice(practice, member, signedIn);
     if (summary) {
       return {
         practice: summary,
@@ -196,18 +200,21 @@ async function resolveTodayPractice(store, todayIso) {
     }
   }
 
-  if (store.listPublishedPractices) {
+  const listPublished = store.listPublishedLibraryPractices || store.listPublishedPractices;
+  if (listPublished) {
     const list = await safe(function () {
-      return store.listPublishedPractices(1);
+      return listPublished.call(store, 20);
     }, []);
-    const summary = summarizePractice(list && list[0]);
-    if (summary) {
-      return {
-        practice: summary,
-        source: "default_published",
-        featured: null,
-        note: "Audio is not downloaded on this page."
-      };
+    for (let i = 0; i < (list || []).length; i += 1) {
+      const summary = summarizePractice(list[i], member, signedIn);
+      if (summary) {
+        return {
+          practice: summary,
+          source: "default_published",
+          featured: null,
+          note: "Audio is not downloaded on this page."
+        };
+      }
     }
   }
 
@@ -243,13 +250,13 @@ function reasonForMapRow(row, signals) {
   return "map";
 }
 
-async function resolveTargetItem(store, row) {
+async function resolveTargetItem(store, row, member, signedIn) {
   if (!row) return null;
   if (row.target_kind === "practice" && store.getPracticeBySlug) {
     const p = await safe(function () {
       return store.getPracticeBySlug(row.target_ref);
     }, null);
-    const item = summarizePractice(p);
+    const item = summarizePractice(p, member, signedIn);
     return item ? { kind: "practice", item: item } : null;
   }
   if (row.target_kind === "learning_item" && store.getLearningItemBySlug) {
@@ -268,6 +275,7 @@ async function resolveTargetItem(store, row) {
 async function buildRecommendations(store, opts) {
   const userId = opts && opts.userId;
   const signedIn = !!userId;
+  const member = (opts && opts.member) || null;
   const weekAgoIso =
     (opts && opts.weekAgoIso) ||
     new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -400,7 +408,7 @@ async function buildRecommendations(store, opts) {
     // and skip personal interest/tag rows that did not match.
     if (!include) continue;
 
-    const resolved = await resolveTargetItem(store, row);
+    const resolved = await resolveTargetItem(store, row, member, signedIn);
     if (!resolved) continue;
     scored.push({
       score: scoreMapRow(row, signals),
@@ -447,14 +455,16 @@ async function buildRecommendations(store, opts) {
   // No interests (or still short): organisation general practices + newest content.
   if (!signals.hasInterests || out.length < MIN_RECOMMENDATIONS) {
     const newestPractices = await safe(function () {
-      return store.listNewestPublishedPractices
-        ? store.listNewestPublishedPractices(4)
-        : store.listPublishedPractices
-          ? store.listPublishedPractices(4)
-          : [];
+      return store.listPublishedLibraryPractices
+        ? store.listPublishedLibraryPractices(8)
+        : store.listNewestPublishedPractices
+          ? store.listNewestPublishedPractices(4)
+          : store.listPublishedPractices
+            ? store.listPublishedPractices(4)
+            : [];
     }, []);
     (newestPractices || []).forEach(function (p) {
-      const item = summarizePractice(p);
+      const item = summarizePractice(p, member, signedIn);
       if (!item) return;
       pushRec({ kind: "practice", item: item, reason: signals.hasInterests ? "newest" : "org_pick" });
     });

@@ -706,6 +706,21 @@
         if (b) b.textContent = welcome.blurb || "";
       }
 
+      // Continue your practice
+      var contPractice = sections.continue_practice;
+      var contPracticeEl = showSection("continue_practice", !!(contPractice && contPractice.href && contPractice.title));
+      if (contPracticeEl && contPractice) {
+        var cpTitle = contPracticeEl.querySelector("[data-home-continue-practice-title]");
+        var cpMeta = contPracticeEl.querySelector("[data-home-continue-practice-meta]");
+        var cpLink = contPracticeEl.querySelector("[data-home-continue-practice-link]");
+        if (cpTitle) cpTitle.textContent = contPractice.title || "";
+        var cpBits = [];
+        if (contPractice.duration_label) cpBits.push(contPractice.duration_label);
+        if (contPractice.progress_pct != null) cpBits.push(Math.round(contPractice.progress_pct) + "%");
+        if (cpMeta) cpMeta.textContent = cpBits.join(" · ");
+        if (cpLink && contPractice.href) cpLink.setAttribute("href", contPractice.href);
+      }
+
       // Today's practice
       var today = sections.today_practice;
       var todayEl = showSection("today_practice", !!(today && today.practice));

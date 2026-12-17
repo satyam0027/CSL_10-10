@@ -1292,3 +1292,53 @@ body.app-nav-lock { overflow: hidden; }
     grid-column: auto;
   }
 }
+
+/* —— Member practice history —— */
+.app-history-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.app-history-filters .app-btn {
+  min-height: 44px;
+}
+.app-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.app-history-card {
+  background: var(--app-surface);
+  border: 1px solid var(--app-line);
+  border-radius: 16px;
+  padding: 16px;
+}
+.app-history-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.app-history-meta,
+.app-history-badge {
+  margin: 0 0 8px;
+  color: var(--app-muted);
+  font-size: 14px;
+}
+.app-history-progress {
+  display: block;
+  height: 8px;
+  margin: 0 0 12px;
+  border-radius: 999px;
+  background: var(--app-line);
+  overflow: hidden;
+}
+.app-history-progress i {
+  display: block;
+  height: 100%;
+  background: var(--app-forest);
+}
+.app-history-card .app-btn {
+  min-height: 44px;
+}

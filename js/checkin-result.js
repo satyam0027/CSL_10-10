@@ -240,11 +240,17 @@
       "Free practices will appear here when published.",
       function (rec) {
         var li = document.createElement("li");
-        var a = document.createElement("a");
-        a.href = rec.href || "#";
-        a.textContent = rec.title;
-        li.appendChild(a);
-        if (rec.summary) {
+        if (rec && rec.href && rec.available !== false) {
+          var a = document.createElement("a");
+          a.href = rec.href;
+          a.textContent = rec.title;
+          li.appendChild(a);
+        } else {
+          var label = document.createElement("span");
+          label.textContent = (rec && rec.title) || "No longer available";
+          li.appendChild(label);
+        }
+        if (rec && rec.summary) {
           var s = document.createElement("p");
           s.className = "checkin-result-resource-summary";
           s.textContent = rec.summary;
