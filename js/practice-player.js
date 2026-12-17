@@ -224,6 +224,34 @@
     var pendingResume = 0;
     var mediaSessionBound = false;
 
+    function paintTemplateField(wrapSel, valueSel, value) {
+      var wrap = page.querySelector(wrapSel);
+      var el = page.querySelector(valueSel);
+      var text = value ? String(value) : "";
+      if (el) el.textContent = text;
+      if (wrap) wrap.hidden = !text;
+      return !!text;
+    }
+
+    function paintTemplateFields(root, data) {
+      var box = root.querySelector("[data-player-template]");
+      var line = root.querySelector("[data-player-ayurveda-line]");
+      var template = data && data.template;
+      var shown = false;
+      shown = paintTemplateField("[data-player-instructor-wrap]", "[data-player-instructor]", template === "yoga" ? data.instructor : "") || shown;
+      shown = paintTemplateField("[data-player-equipment-wrap]", "[data-player-equipment]", template === "yoga" ? data.equipment : "") || shown;
+      shown = paintTemplateField("[data-player-modifications-wrap]", "[data-player-modifications]", template === "yoga" ? data.modifications : "") || shown;
+      shown = paintTemplateField("[data-player-evidence-wrap]", "[data-player-evidence]", template === "ayurveda" ? data.evidence_note : "") || shown;
+      if (line) {
+        line.hidden = template !== "ayurveda";
+        if (template === "ayurveda") {
+          line.textContent = data.ayurveda_line || "Education only. Not treatment or a personal plan.";
+          shown = true;
+        }
+      }
+      if (box) box.hidden = !shown;
+    }
+
     function setStatus(text) {
       if (statusEl) statusEl.textContent = text || "";
     }
@@ -670,6 +698,7 @@
         precEl.textContent =
           data.precautions || "Stop if you feel unwell. This practice is not medical care.";
       }
+      paintTemplateFields(page, data);
       if (resumeBtn) resumeBtn.hidden = !(resumePosition > 0);
       paintFav();
       rememberLastPractice(slug, data.title || "Practice");

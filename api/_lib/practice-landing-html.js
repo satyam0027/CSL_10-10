@@ -198,6 +198,48 @@ function publishedHead(origin, practice) {
   );
 }
 
+function renderTemplateSection(practice) {
+  const template = practice && practice.template;
+  if (template !== "yoga" && template !== "ayurveda") return "";
+  const bits = [];
+  if (template === "ayurveda") {
+    bits.push(
+      '<p class="support" data-ayurveda-line>' +
+        escapeHtml(practice.ayurveda_line || "Education only. Not treatment or a personal plan.") +
+        "</p>"
+    );
+    if (practice.evidence_note) {
+      bits.push(
+        "<h3>Evidence note</h3><p class=\"support\">" + escapeHtml(practice.evidence_note) + "</p>"
+      );
+    }
+  }
+  if (template === "yoga") {
+    if (practice.instructor) {
+      bits.push("<h3>Instructor</h3><p class=\"support\">" + escapeHtml(practice.instructor) + "</p>");
+    }
+    if (practice.equipment) {
+      bits.push("<h3>Equipment</h3><p class=\"support\">" + escapeHtml(practice.equipment) + "</p>");
+    }
+    if (practice.modifications) {
+      bits.push(
+        "<h3>Modifications</h3><p class=\"support\">" + escapeHtml(practice.modifications) + "</p>"
+      );
+    }
+  }
+  if (!bits.length) return "";
+  return (
+    '<section class="section section-white" aria-labelledby="practice-template-title" data-practice-template="' +
+    escapeHtml(template) +
+    '"><div class="container reading-block">' +
+    '<h2 id="practice-template-title">' +
+    (template === "yoga" ? "Yoga practice notes" : "Ayurveda education notes") +
+    "</h2>" +
+    bits.join("") +
+    "</div></section>"
+  );
+}
+
 function renderPublishedLanding(origin, practice) {
   const duration = minutesLabel(practice.duration_seconds);
   const canonical = origin + "/guided-practices/" + encodeURIComponent(practice.slug) + "/";
@@ -246,6 +288,7 @@ function renderPublishedLanding(origin, practice) {
         escapeHtml(practice.preparation) +
         "</p></div></section>"
       : "") +
+    renderTemplateSection(practice) +
     '<section class="section" aria-labelledby="practice-safety-title"><div class="container reading-block">' +
     '<h2 id="practice-safety-title">Safety and precautions</h2>' +
     '<p class="support">' +

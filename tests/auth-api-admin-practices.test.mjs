@@ -101,4 +101,54 @@ describe("auth-api admin practices device headers", () => {
     assert.equal(seen[0].device, deviceId);
     assert.ok(seen[0].csrf);
   });
+
+  test("analytics helpers send device header; CSV downloads a blob", async () => {
+    const seen = [];
+    const revoked = [];
+    const originalCreate = globalThis.URL.createObjectURL;
+    const originalRevoke = globalThis.URL.revokeObjectURL;
+    globalThis.URL.createObjectURL = function () {
+      return "blob:analytics";
+    };
+    globalThis.URL.revokeObjectURL = function (url) {
+      revoked.push(url);
+    };
+    globalThis.document.body = {
+      appendChild() {},
+      removeChild() {}
+    };
+    globalThis.document.createElement = function () {
+      return {
+        click() {},
+        remove() {}
+      };
+    };
+    globalThis.fetch = async (url, init) => {
+      seen.push({
+        url: String(url),
+        credentials: init && init.credentials,
+        device: init && init.headers && init.headers["x-csl-device-id"]
+      });
+      return {
+        ok: true,
+        status: 200,
+        headers: { get() { return 'attachment; filename="practice-analytics-2026-12.csv"'; } },
+        json: async () => ({ ok: true, practices: [], totals: {} }),
+        blob: async () => ({})
+      };
+    };
+
+    const deviceId = AuthApi.getOrCreateDeviceId();
+    await AuthApi.adminPracticeAnalyticsGet("2026-12");
+    await AuthApi.adminPracticeAnalyticsCsv("2026-12");
+    assert.equal(seen[0].url, "/api/admin/practices?view=analytics&month=2026-12");
+    assert.equal(seen[0].credentials, "same-origin");
+    assert.equal(seen[0].device, deviceId);
+    assert.equal(seen[1].url, "/api/admin/practices?view=analytics&format=csv&month=2026-12");
+    assert.equal(seen[1].credentials, "same-origin");
+    assert.equal(seen[1].device, deviceId);
+    assert.deepEqual(revoked, ["blob:analytics"]);
+    globalThis.URL.createObjectURL = originalCreate;
+    globalThis.URL.revokeObjectURL = originalRevoke;
+  });
 });

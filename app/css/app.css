@@ -1176,6 +1176,8 @@ body.app-nav-lock { overflow: hidden; }
   margin: 0 0 8px;
   font-size: 18px;
 }
+.player-page .player-template[hidden] { display: none; }
+
 .player-page .player-notes p {
   margin: 0 0 16px;
   color: var(--app-ink);

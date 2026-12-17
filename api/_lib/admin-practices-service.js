@@ -9,6 +9,7 @@ const storage = require("./practice-media-storage");
 const { writeAudit } = require("./audit");
 const { hasPermission } = require("./roles");
 const { DISCOMFORT_REASONS } = require("./practice-play-service");
+const templates = require("./practice-template-fields");
 
 const REVIEW_MARKER = "[REVIEW NEEDED]";
 const ACCESS_LEVELS = { open: true, free_member: true };
@@ -131,6 +132,11 @@ function publicPracticeRow(practice, media, includeKeys) {
     preparation: practice.preparation || null,
     precautions: practice.precautions || null,
     tags: Array.isArray(meta.tags) ? meta.tags.slice() : [],
+    template: templates.normalizeTemplate(meta.template),
+    instructor: templates.pickTemplateExtras(practice).instructor,
+    equipment: templates.pickTemplateExtras(practice).equipment,
+    modifications: templates.pickTemplateExtras(practice).modifications,
+    evidence_note: templates.pickTemplateExtras(practice).evidence_note,
     content_type: storage.practiceContentType(practice),
     content_type_locked: contentTypeLocked(practice, media),
     publication_status: practice.publication_status || (practice.is_published ? "published" : "draft"),
@@ -260,8 +266,20 @@ function sanitizePracticeFields(input, existing) {
         : existing
           ? existing.precautions
           : null,
-    metadata: Object.assign({}, existingMeta, { tags: tags, content_type: rawType })
+    metadata: templates.mergeTemplateMetadata(
+      Object.assign({}, existingMeta, { tags: tags, content_type: rawType }),
+      input || {}
+    )
   };
+  if (!templates.categoryAllowed(fields.metadata.template, fields.category)) {
+    return {
+      error: deny(
+        400,
+        "invalid_category",
+        "Choose an Ayurveda category from the list."
+      )
+    };
+  }
   return { fields: fields };
 }
 
@@ -665,6 +683,13 @@ function createAdminPracticesService(deps) {
     if (gaps.length) {
       return deny(400, "streaming_required", "Upload the required media before submitting for review: " + gaps.join("; ") + ".");
     }
+    if (templates.precautionsMissing(practice)) {
+      return deny(
+        400,
+        "precautions_required",
+        "Yoga and Ayurveda practices need precautions before they can be submitted for review."
+      );
+    }
     const row = await store.updatePractice(id, { publication_status: "review" });
     await auditAction(actor, "practice_submit_review", id, {});
     return ok({ ok: true, practice: publicPracticeRow(row, media, true) });
@@ -731,6 +756,9 @@ function createAdminPracticesService(deps) {
       missing.push(
         "review text still marked [REVIEW NEEDED] in: " + markers.join(", ")
       );
+    }
+    if (templates.precautionsMissing(practice)) {
+      missing.push("precautions");
     }
     if (missing.length) {
       return deny(

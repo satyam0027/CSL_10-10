@@ -82,6 +82,38 @@
         </div>
       </section>
 
+      <section class="admin-analytics" data-admin-analytics aria-labelledby="admin-analytics-title">
+        <div class="admin-practice-list-head">
+          <h2 id="admin-analytics-title">Monthly report</h2>
+          <label class="admin-month-picker">Month
+            <input type="month" data-admin-analytics-month>
+          </label>
+        </div>
+        <p class="app-note">Estimates only. Transfer = plays x file size (upper bound; pauses and resumes count as plays, partial listens count as full). Listening minutes = completions x duration (low). Months are in UTC. Anonymous counts: no names, no search text.</p>
+        <div class="admin-analytics-totals" data-admin-analytics-totals></div>
+        <p class="app-note" data-admin-analytics-empty hidden>No practice activity in this month.</p>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Practice</th>
+                <th scope="col">Opens</th>
+                <th scope="col">Plays</th>
+                <th scope="col">Completions</th>
+                <th scope="col">Unique listeners</th>
+                <th scope="col">File size</th>
+                <th scope="col">Estimated transfer</th>
+                <th scope="col">Estimated minutes</th>
+              </tr>
+            </thead>
+            <tbody data-admin-analytics-rows></tbody>
+          </table>
+        </div>
+        <div class="admin-search-actions">
+          <button type="button" class="app-btn" data-admin-analytics-csv>Download CSV</button>
+        </div>
+      </section>
+
       <section class="admin-discomfort" data-admin-discomfort aria-labelledby="admin-discomfort-title">
         <div class="admin-practice-list-head">
           <h2 id="admin-discomfort-title">Discomfort reports</h2>
@@ -105,7 +137,32 @@
             <label>Title<input name="title" type="text" maxlength="160" required></label>
             <label>Slug<input name="slug" type="text" maxlength="80" required pattern="[a-z0-9\-]+" title="Lowercase letters, numbers and hyphens"></label>
             <label class="admin-field-wide">Summary<textarea name="summary" rows="3" maxlength="2000"></textarea></label>
-            <label>Category<input name="category" type="text" maxlength="80"></label>
+            <label>Template
+              <select name="template" data-admin-template>
+                <option value="guided_audio">Guided audio</option>
+                <option value="yoga">Yoga</option>
+                <option value="ayurveda">Ayurveda</option>
+              </select>
+            </label>
+            <label data-admin-category-text>Category<input name="category" type="text" maxlength="80"></label>
+            <label data-admin-category-ayurveda hidden>Category
+              <select data-admin-ayurveda-category>
+                <option value="">Choose a category</option>
+                <option value="Dinacharya">Dinacharya</option>
+                <option value="Ritucharya">Ritucharya</option>
+                <option value="Food Awareness">Food Awareness</option>
+                <option value="Rest &amp; Routine">Rest &amp; Routine</option>
+                <option value="Ayurveda Foundations">Ayurveda Foundations</option>
+                <option value="Understanding Doshas">Understanding Doshas</option>
+                <option value="Conscious Living">Conscious Living</option>
+                <option value="Myths &amp; Facts">Myths &amp; Facts</option>
+              </select>
+            </label>
+            <label class="admin-field-wide" data-admin-template-yoga hidden>Instructor<input name="instructor" type="text" maxlength="120"></label>
+            <label class="admin-field-wide" data-admin-template-yoga hidden>Equipment<textarea name="equipment" rows="2" maxlength="300"></textarea></label>
+            <label class="admin-field-wide" data-admin-template-yoga hidden>Modifications<textarea name="modifications" rows="4" maxlength="1000"></textarea></label>
+            <p class="app-note admin-field-wide" data-admin-template-ayurveda hidden>Education only. Not treatment or a personal plan.</p>
+            <label class="admin-field-wide" data-admin-template-ayurveda hidden>Evidence note<textarea name="evidence_note" rows="3" maxlength="600"></textarea></label>
             <label>Language<input name="language" type="text" maxlength="12" value="hi" required></label>
             <label>Difficulty
               <select name="difficulty">

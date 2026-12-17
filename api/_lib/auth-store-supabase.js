@@ -693,7 +693,7 @@ function createSupabaseAuthStore(client) {
       const { data, error } = await client
         .from("practices")
         .select(
-          "slug,title,summary,duration_seconds,category,difficulty,language,preparation,precautions,publication_status"
+          "slug,title,summary,duration_seconds,category,difficulty,language,preparation,precautions,publication_status,metadata"
         )
         .eq("slug", slug)
         .eq("publication_status", "published")
@@ -716,7 +716,7 @@ function createSupabaseAuthStore(client) {
       const { data, error } = await client
         .from("practices")
         .select(
-          "slug,title,summary,duration_seconds,category,difficulty,language,preparation,precautions,publication_status"
+          "slug,title,summary,duration_seconds,category,difficulty,language,preparation,precautions,publication_status,metadata"
         )
         .eq("publication_status", "published")
         .order("sort_order", { ascending: true })
@@ -2062,6 +2062,57 @@ function createSupabaseAuthStore(client) {
         .single();
       if (error) throw error;
       return data;
+    },
+
+    async practiceAnalyticsMonthly(pMonth) {
+      const { data, error } = await client.rpc("practice_analytics_monthly", {
+        p_month: pMonth
+      });
+      if (error) throw new Error("practice_analytics_unavailable");
+      const columns = [
+        "practice_id",
+        "practice_slug",
+        "practice_title",
+        "duration_seconds",
+        "open_count",
+        "play_count",
+        "pause_count",
+        "complete_count",
+        "unique_listener_count",
+        "streaming_file_bytes",
+        "estimated_transfer_bytes",
+        "estimated_listening_minutes"
+      ];
+      return (data || []).map(function (row) {
+        const out = {};
+        columns.forEach(function (key) {
+          out[key] = row && Object.prototype.hasOwnProperty.call(row, key) ? row[key] : null;
+        });
+        return out;
+      });
+    },
+
+    async practiceAnalyticsMonthlyTotals(pMonth) {
+      const { data, error } = await client.rpc("practice_analytics_monthly_totals", {
+        p_month: pMonth
+      });
+      if (error) throw new Error("practice_analytics_unavailable");
+      const columns = [
+        "open_count",
+        "play_count",
+        "pause_count",
+        "complete_count",
+        "unique_listener_count",
+        "estimated_transfer_bytes",
+        "transfer_size_unknown_practices",
+        "estimated_listening_minutes"
+      ];
+      const row = Array.isArray(data) ? data[0] || {} : data || {};
+      const out = {};
+      columns.forEach(function (key) {
+        out[key] = Object.prototype.hasOwnProperty.call(row, key) ? row[key] : null;
+      });
+      return out;
     }
   };
 }

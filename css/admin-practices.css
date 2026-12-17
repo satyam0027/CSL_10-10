@@ -109,3 +109,35 @@
   min-height: 44px;
   justify-self: start;
 }
+
+.admin-analytics {
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--color-sage) 30%, transparent);
+}
+
+.admin-month-picker {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.admin-month-picker input {
+  min-height: 44px;
+}
+
+.admin-analytics-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.admin-analytics-chip {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--color-white);
+  color: var(--color-charcoal);
+  font-size: 14px;
+}

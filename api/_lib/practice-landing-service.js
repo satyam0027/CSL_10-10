@@ -1,5 +1,7 @@
 "use strict";
 
+const { publicTemplateFields } = require("./practice-template-fields");
+
 const CATALOG = [
   { slug: "yoga-nidra", title: "Yoga Nidra", minutes: 30, category: "Rest & Sleep" },
   { slug: "deep-sleep-meditation", title: "Deep Sleep Meditation", minutes: 30, category: "Rest & Sleep" },
@@ -23,7 +25,13 @@ const PUBLIC_KEYS = [
   "difficulty",
   "language",
   "preparation",
-  "precautions"
+  "precautions",
+  "template",
+  "instructor",
+  "equipment",
+  "modifications",
+  "evidence_note",
+  "ayurveda_line"
 ];
 const PUBLIC_DB_COLUMNS = [
   "slug",
@@ -35,7 +43,8 @@ const PUBLIC_DB_COLUMNS = [
   "language",
   "preparation",
   "precautions",
-  "publication_status"
+  "publication_status",
+  "metadata"
 ];
 
 function catalogBySlug(slug) {
@@ -72,7 +81,8 @@ function publicLandingFields(row) {
     difficulty: source.difficulty || "",
     language: source.language || "en",
     preparation: source.preparation || "",
-    precautions: source.precautions || ""
+    precautions: source.precautions || "",
+    ...publicTemplateFields(source)
   };
 }
 

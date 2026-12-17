@@ -466,7 +466,7 @@ describe("public practice landing pages", () => {
     assert.match(supabaseSrc, /async getPublishedPracticeLanding/);
     assert.match(
       supabaseSrc,
-      /slug,title,summary,duration_seconds,category,difficulty,language,preparation,precautions,publication_status/
+      /slug,title,summary,duration_seconds,category,difficulty,language,preparation,precautions,publication_status,metadata/
     );
     assert.match(supabaseSrc, /\.eq\("publication_status", "published"\)/);
   });

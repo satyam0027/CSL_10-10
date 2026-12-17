@@ -13,12 +13,17 @@ const {
   logDeviceMismatch
 } = require("../../_lib/runtime");
 const { noStore, methodNotAllowed } = require("../../_lib/http");
+const { applySecurityHeaders } = require("../../_lib/security-headers");
 const {
   actorFromResolved,
   requirePermission
 } = require("../../_lib/authorize");
 const { mfaSessionFailure } = require("../../_lib/auth-service");
 const { createAdminPracticesService } = require("../../_lib/admin-practices-service");
+const {
+  createPracticeAnalyticsService,
+  buildAnalyticsCsv
+} = require("../../_lib/practice-analytics-service");
 const { createRateLimiter } = require("../../_lib/rate-limit");
 const { createClient } = require("@supabase/supabase-js");
 
@@ -26,6 +31,8 @@ const { createClient } = require("@supabase/supabase-js");
  * Admin practices CMS — single segment /api/admin/practices
  * GET  ?id=  — one practice; otherwise list (+ featured when include=featured)
  * GET  ?view=discomfort — latest discomfort reports (practice:review)
+ * GET  ?view=analytics&month=YYYY-MM — monthly aggregates (practice:review)
+ * GET  ?view=analytics&format=csv — same report as CSV
  * POST action — create | update | upload_url | upload_confirm | submit_review |
  *               review | publish | unpublish | archive | set_featured |
  *               discomfort_reviewed
@@ -102,6 +109,27 @@ module.exports = async function handler(req, res) {
     if (canReview) return json(res, canReview.status, canReview.body);
     const reports = await service.listDiscomfortReports();
     return json(res, reports.status || 200, reports.body || reports);
+  }
+
+  if (req.method === "GET" && queryValue(req, "view") === "analytics") {
+    const canReview = requirePermission(actor, "practice:review");
+    if (canReview) return json(res, canReview.status, canReview.body);
+    const analytics = createPracticeAnalyticsService(store);
+    const report = await analytics.monthlyReport(queryValue(req, "month"));
+    if (!report.ok) return json(res, report.status, report.body);
+    if (queryValue(req, "format") === "csv") {
+      const csv = buildAnalyticsCsv(report.month, report.body.practices, report.body.totals);
+      applySecurityHeaders(res);
+      noStore(res);
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader(
+        "Content-Disposition",
+        'attachment; filename="practice-analytics-' + report.month + '.csv"'
+      );
+      return res.end(csv);
+    }
+    return json(res, 200, report.body);
   }
 
   // Mark-reviewed is a review action. Check practice:review before the CMS

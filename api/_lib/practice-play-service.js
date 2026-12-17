@@ -15,6 +15,7 @@ const storage = require("./practice-media-storage");
 const { createActivityService } = require("./activity-service");
 const { createRateLimiter } = require("./rate-limit");
 const safetyNote = require("../../js/practice-safety-note");
+const { publicTemplateFields } = require("./practice-template-fields");
 
 const DISCOMFORT_REASONS = {
   pain_physical: "Pain or physical discomfort",
@@ -124,6 +125,12 @@ function publicPlayBody(fields) {
     duration_seconds: fields.duration_seconds,
     preparation: fields.preparation,
     precautions: fields.precautions,
+    template: fields.template,
+    instructor: fields.instructor,
+    equipment: fields.equipment,
+    modifications: fields.modifications,
+    evidence_note: fields.evidence_note,
+    ayurveda_line: fields.ayurveda_line,
     play_url: fields.play_url,
     expires_in: fields.expires_in,
     media_kind: fields.media_kind,
@@ -256,6 +263,7 @@ function createPracticePlayService(deps) {
         duration_seconds: duration,
         preparation: loaded.practice.preparation || "",
         precautions: loaded.practice.precautions || "",
+        ...publicTemplateFields(loaded.practice),
         play_url: playUrl,
         expires_in: signed.expires_in || expiresIn,
         media_kind: mediaKind,

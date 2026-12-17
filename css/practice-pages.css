@@ -7,6 +7,11 @@
   margin-top: 12px;
 }
 
+.practice-page [data-practice-template] h3 {
+  margin: 16px 0 8px;
+  font-size: 18px;
+}
+
 .practice-page .practice-soon {
   margin-top: 24px;
   padding: 20px 22px;

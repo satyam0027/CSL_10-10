@@ -103,6 +103,24 @@
     });
   }
 
+  function currentTemplate(form) {
+    return form && form.template ? String(form.template.value || "guided_audio") : "guided_audio";
+  }
+
+  function syncTemplateFields(root) {
+    var form = $(root, "[data-admin-practice-form]");
+    if (!form) return;
+    var template = currentTemplate(form);
+    $$ (root, "[data-admin-template-yoga]").forEach(function (el) {
+      show(el, template === "yoga");
+    });
+    $$ (root, "[data-admin-template-ayurveda]").forEach(function (el) {
+      show(el, template === "ayurveda");
+    });
+    show($(root, "[data-admin-category-text]"), template !== "ayurveda");
+    show($(root, "[data-admin-category-ayurveda]"), template === "ayurveda");
+  }
+
   function fillForm(root, practice) {
     var form = $(root, "[data-admin-practice-form]");
     if (!form || !practice) return;
@@ -110,7 +128,15 @@
     form.title.value = practice.title || "";
     form.slug.value = practice.slug || "";
     form.summary.value = practice.summary || "";
+    if (form.template) form.template.value = practice.template || "guided_audio";
     form.category.value = practice.category || "";
+    var ayurvedaCategory = $(root, "[data-admin-ayurveda-category]");
+    if (ayurvedaCategory) ayurvedaCategory.value = practice.category || "";
+    if (form.instructor) form.instructor.value = practice.instructor || "";
+    if (form.equipment) form.equipment.value = practice.equipment || "";
+    if (form.modifications) form.modifications.value = practice.modifications || "";
+    if (form.evidence_note) form.evidence_note.value = practice.evidence_note || "";
+    syncTemplateFields(root);
     form.language.value = practice.language || "hi";
     form.difficulty.value = practice.difficulty || "beginner";
     form.access_level.value = practice.access_level || "free_member";
@@ -228,7 +254,85 @@
     });
     setText(status, "");
     await loadDiscomfortReports(root);
+    await loadMonthlyReport(root);
     return data;
+  }
+
+  function utcMonthValue() {
+    var now = new Date();
+    var month = String(now.getUTCMonth() + 1).padStart(2, "0");
+    return now.getUTCFullYear() + "-" + month;
+  }
+
+  function formatBytes(bytes) {
+    var n = Number(bytes);
+    if (!Number.isFinite(n) || n < 0) return "size unknown";
+    if (n >= 1024 * 1024 * 1024) return (n / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+    return (n / (1024 * 1024)).toFixed(2) + " MB";
+  }
+
+  function selectedMonth(root) {
+    var input = $(root, "[data-admin-analytics-month]");
+    return (input && input.value) || utcMonthValue();
+  }
+
+  async function loadMonthlyReport(root) {
+    var monthInput = $(root, "[data-admin-analytics-month]");
+    if (monthInput && !monthInput.value) monthInput.value = utcMonthValue();
+    var totalsEl = $(root, "[data-admin-analytics-totals]");
+    var rowsEl = $(root, "[data-admin-analytics-rows]");
+    var emptyEl = $(root, "[data-admin-analytics-empty]");
+    if (!rowsEl || !AuthApi.adminPracticeAnalyticsGet) return;
+    var res = await AuthApi.adminPracticeAnalyticsGet(selectedMonth(root));
+    var data = (res && res.data) || res || {};
+    if (!res.ok || !data.ok) {
+      if (totalsEl) totalsEl.textContent = (data && (data.message || data.error)) || "Unable to load the monthly report.";
+      return;
+    }
+    var totals = data.totals || {};
+    if (totalsEl) {
+      totalsEl.replaceChildren();
+      [
+        ["Opens", totals.open_count],
+        ["Plays", totals.play_count],
+        ["Completions", totals.complete_count],
+        ["Unique listeners", totals.unique_listener_count],
+        ["Estimated transfer", formatBytes(totals.estimated_transfer_bytes)],
+        ["Estimated listening minutes", totals.estimated_listening_minutes]
+      ].forEach(function (pair) {
+        var chip = document.createElement("p");
+        chip.className = "admin-analytics-chip";
+        chip.textContent = pair[0] + ": " + (pair[1] == null ? "0" : pair[1]);
+        totalsEl.appendChild(chip);
+      });
+      if (Number(totals.transfer_size_unknown_practices) > 0) {
+        var unknown = document.createElement("p");
+        unknown.className = "admin-analytics-chip";
+        unknown.textContent = "size unknown: " + totals.transfer_size_unknown_practices;
+        totalsEl.appendChild(unknown);
+      }
+    }
+    rowsEl.replaceChildren();
+    var practices = data.practices || [];
+    show(emptyEl, practices.length === 0);
+    practices.forEach(function (row) {
+      var tr = document.createElement("tr");
+      [
+        row.practice_title || row.practice_slug || "",
+        row.open_count,
+        row.play_count,
+        row.complete_count,
+        row.unique_listener_count,
+        row.size_unknown ? "size unknown" : formatBytes(row.streaming_file_bytes),
+        row.size_unknown ? "size unknown" : formatBytes(row.estimated_transfer_bytes),
+        row.estimated_listening_minutes
+      ].forEach(function (value) {
+        var td = document.createElement("td");
+        td.textContent = value == null ? "0" : String(value);
+        tr.appendChild(td);
+      });
+      rowsEl.appendChild(tr);
+    });
   }
 
   async function loadDiscomfortReports(root) {
@@ -307,6 +411,7 @@
     var status = $(root, "[data-admin-status]");
     show($(root, "[data-admin-list-view]"), false);
     show($(root, "[data-admin-discomfort]"), false);
+    show($(root, "[data-admin-analytics]"), false);
     show($(root, "[data-admin-edit-view]"), true);
     if (!practiceId) {
       fillForm(root, {
@@ -501,6 +606,7 @@
         show($(root, "[data-admin-edit-view]"), false);
         show($(root, "[data-admin-list-view]"), true);
         show($(root, "[data-admin-discomfort]"), true);
+        show($(root, "[data-admin-analytics]"), true);
         await loadList(root);
       });
     }
@@ -509,6 +615,31 @@
     if (form && form.media_kind) {
       form.media_kind.addEventListener("change", function () {
         syncUploadControls(root);
+      });
+    }
+    if (form && form.template) {
+      form.template.addEventListener("change", function () {
+        syncTemplateFields(root);
+      });
+    }
+    var monthInput = $(root, "[data-admin-analytics-month]");
+    if (monthInput) {
+      monthInput.value = utcMonthValue();
+      monthInput.addEventListener("change", function () {
+        loadMonthlyReport(root);
+      });
+    }
+    var csvBtn = $(root, "[data-admin-analytics-csv]");
+    if (csvBtn) {
+      csvBtn.addEventListener("click", async function () {
+        if (!AuthApi.adminPracticeAnalyticsCsv) return;
+        setText(status, "Preparing CSV…");
+        var result = await AuthApi.adminPracticeAnalyticsCsv(selectedMonth(root));
+        if (!result || !result.ok) {
+          setText(status, (result && (result.message || result.error)) || "CSV download failed.");
+          return;
+        }
+        setText(status, "CSV downloaded.");
       });
     }
     if (form) {
@@ -530,8 +661,17 @@
             : null,
           tags: data.get("tags"),
           preparation: data.get("preparation"),
-          precautions: data.get("precautions")
+          precautions: data.get("precautions"),
+          template: data.get("template") || "guided_audio",
+          instructor: data.get("instructor"),
+          equipment: data.get("equipment"),
+          modifications: data.get("modifications"),
+          evidence_note: data.get("evidence_note")
         };
+        if (payload.template === "ayurveda") {
+          var ayurvedaCategory = $(root, "[data-admin-ayurveda-category]");
+          payload.category = ayurvedaCategory ? ayurvedaCategory.value : "";
+        }
         setText(status, "Saving…");
         var action = payload.practice_id ? "update" : "create";
         var result = await AuthApi.adminPracticesAction(action, payload);

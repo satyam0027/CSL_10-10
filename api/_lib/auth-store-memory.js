@@ -6,6 +6,103 @@ function id() {
   return crypto.randomUUID();
 }
 
+function monthBoundsUtc(pMonth) {
+  const raw = String(pMonth || "").slice(0, 10);
+  const start = new Date(raw + "T00:00:00.000Z");
+  const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1));
+  return { start: start.getTime(), end: end.getTime() };
+}
+
+function aggregateMonthlyAnalytics(store, pMonth) {
+  const bounds = monthBoundsUtc(pMonth);
+  const events = (store._practiceAnalytics || []).filter(function (row) {
+    const at = Date.parse(row.created_at);
+    return Number.isFinite(at) && at >= bounds.start && at < bounds.end;
+  });
+  const practices = store._practices || new Map();
+  const mediaMap = store._practiceMedia || new Map();
+  const byPractice = new Map();
+  events.forEach(function (event) {
+    const id = event.practice_id;
+    if (!byPractice.has(id)) byPractice.set(id, []);
+    byPractice.get(id).push(event);
+  });
+  const rows = [];
+  byPractice.forEach(function (list, practiceId) {
+    const practice = practices.get(practiceId) || {};
+    const media = mediaMap.get(practiceId) || null;
+    const bytes =
+      media && media.streaming_file_bytes != null ? Number(media.streaming_file_bytes) : null;
+    const playCount = list.filter(function (e) {
+      return e.event_name === "practice_play";
+    }).length;
+    const completeCount = list.filter(function (e) {
+      return e.event_name === "practice_complete";
+    }).length;
+    const listeners = {};
+    list.forEach(function (e) {
+      if (e.anon_id) listeners[e.anon_id] = true;
+    });
+    rows.push({
+      practice_id: practiceId,
+      practice_slug: practice.slug || "",
+      practice_title: practice.title || "",
+      duration_seconds: practice.duration_seconds != null ? Number(practice.duration_seconds) : null,
+      open_count: list.filter(function (e) {
+        return e.event_name === "practice_open";
+      }).length,
+      play_count: playCount,
+      pause_count: list.filter(function (e) {
+        return e.event_name === "practice_pause";
+      }).length,
+      complete_count: completeCount,
+      unique_listener_count: Object.keys(listeners).length,
+      streaming_file_bytes: bytes,
+      estimated_transfer_bytes: bytes == null ? null : playCount * bytes,
+      estimated_listening_minutes: Math.round((completeCount * (Number(practice.duration_seconds) || 0) / 60) * 100) / 100
+    });
+  });
+  rows.sort(function (a, b) {
+    return String(a.practice_title).localeCompare(String(b.practice_title)) || String(a.practice_slug).localeCompare(String(b.practice_slug));
+  });
+  const allListeners = {};
+  events.forEach(function (e) {
+    if (e.anon_id) allListeners[e.anon_id] = true;
+  });
+  let transfer = 0;
+  let unknown = 0;
+  let minutes = 0;
+  rows.forEach(function (row) {
+    if (row.streaming_file_bytes == null) {
+      if (row.play_count > 0) unknown += 1;
+    } else {
+      transfer += Number(row.estimated_transfer_bytes) || 0;
+    }
+    minutes += Number(row.estimated_listening_minutes) || 0;
+  });
+  return {
+    practices: rows,
+    totals: {
+      open_count: events.filter(function (e) {
+        return e.event_name === "practice_open";
+      }).length,
+      play_count: events.filter(function (e) {
+        return e.event_name === "practice_play";
+      }).length,
+      pause_count: events.filter(function (e) {
+        return e.event_name === "practice_pause";
+      }).length,
+      complete_count: events.filter(function (e) {
+        return e.event_name === "practice_complete";
+      }).length,
+      unique_listener_count: Object.keys(allListeners).length,
+      estimated_transfer_bytes: transfer,
+      transfer_size_unknown_practices: unknown,
+      estimated_listening_minutes: Math.round(minutes * 100) / 100
+    }
+  };
+}
+
 function pickPublicLandingRow(row) {
   return {
     slug: row.slug,
@@ -17,7 +114,8 @@ function pickPublicLandingRow(row) {
     language: row.language,
     preparation: row.preparation,
     precautions: row.precautions,
-    publication_status: row.publication_status
+    publication_status: row.publication_status,
+    metadata: row.metadata && typeof row.metadata === "object" ? row.metadata : {}
   };
 }
 
@@ -1864,6 +1962,14 @@ function createMemoryAuthStore() {
       row.reviewed_by = reviewerId || null;
       row.reviewed_at = at;
       return { ...row };
+    },
+
+    async practiceAnalyticsMonthly(pMonth) {
+      return aggregateMonthlyAnalytics(this, pMonth).practices;
+    },
+
+    async practiceAnalyticsMonthlyTotals(pMonth) {
+      return aggregateMonthlyAnalytics(this, pMonth).totals;
     },
 
     /** test helpers */
