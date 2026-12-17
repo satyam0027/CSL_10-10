@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { stampServiceWorker } from "./sw-cache-stamp.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const appRoot = path.join(root, "app");
@@ -2674,4 +2675,6 @@ void css;
 void js;
 void sw;
 fs.writeFileSync(path.join(appRoot, "manifest.webmanifest"), JSON.stringify(manifest, null, 2), "utf8");
+const swVersion = stampServiceWorker(root);
 console.log("wrote app HTML pages + manifest (css/js/sw left as source files)");
+console.log("stamped app/sw.js " + swVersion);

@@ -1,4 +1,4 @@
-const CACHE_VERSION = "csl-app-shell-v17";
+const CACHE_VERSION = "csl-app-shell-594fbac1893e6617";
 const CACHE = CACHE_VERSION;
 const OFFLINE_HELP = "/app/offline.html";
 
@@ -48,8 +48,6 @@ const SHELL = [
   "/assets/fonts/noto-sans-devanagari-latin-400-normal.woff2"
 ];
 
-const SHELL_SET = new Set(SHELL);
-
 function isDeniedPath(pathname) {
   // Never cache API or private member surfaces.
   if (pathname.indexOf("/api/") === 0 || pathname === "/api") return true;
@@ -69,17 +67,15 @@ function isDeniedPath(pathname) {
   return false;
 }
 
-function isAppShellAsset(pathname) {
-  if (SHELL_SET.has(pathname)) return true;
-  if (pathname.indexOf("/assets/app/") === 0) return true;
+function isCacheFirstAsset(pathname) {
   if (pathname.indexOf("/assets/fonts/") === 0) return true;
-  if (pathname === "/assets/css/tokens.css" || pathname === "/assets/favicon.svg") return true;
-  if (pathname === "/js/auth-return.js" || pathname === "/js/auth-api.js" || pathname === "/js/auth-forms.js") return true;
-  if (pathname === "/js/onboarding-suggestions.js" || pathname === "/js/onboarding.js") return true;
-  if (pathname === "/js/account.js") return true;
-  if (pathname === "/js/practice-mini-bar.js") return true;
-  if (pathname === "/css/auth-forms.css" || pathname === "/css/onboarding.css" || pathname === "/css/account.css") return true;
-  if (pathname === "/app/css/app.css" || pathname === "/app/js/app.js") return true;
+  if (pathname.indexOf("/assets/app/") === 0) return true;
+  if (pathname === "/assets/favicon.svg") return true;
+  return /\.(?:png|jpe?g|gif|webp|svg|ico|woff2?|ttf|otf)$/i.test(pathname);
+}
+
+function isNetworkFirstAsset(pathname) {
+  if (pathname.endsWith(".js") || pathname.endsWith(".css")) return true;
   if (pathname.indexOf("/app/i18n/") === 0) return true;
   if (pathname === "/app/manifest.webmanifest") return true;
   return false;
@@ -90,21 +86,50 @@ function isAppPage(request, pathname) {
   const accept = request.headers.get("accept") || "";
   if (accept.indexOf("text/html") !== -1) return true;
   if (pathname === "/app" || pathname === "/app/") return true;
-  if (pathname.indexOf("/app/") === 0 && (pathname.endsWith("/") || pathname.endsWith(".html"))) return true;
+  if (pathname.startsWith("/app/") && (pathname.endsWith("/") || pathname.endsWith(".html"))) return true;
   return false;
 }
 
 function shouldHandle(pathname) {
-  if (pathname.indexOf("/app/") === 0 || pathname === "/app") return true;
-  if (pathname.indexOf("/assets/app/") === 0) return true;
-  if (pathname.indexOf("/assets/fonts/") === 0) return true;
-  if (pathname === "/assets/css/tokens.css" || pathname === "/assets/favicon.svg") return true;
-  if (pathname === "/js/auth-return.js" || pathname === "/js/auth-api.js" || pathname === "/js/auth-forms.js") return true;
-  if (pathname === "/js/onboarding-suggestions.js" || pathname === "/js/onboarding.js") return true;
-  if (pathname === "/js/account.js") return true;
-  if (pathname === "/js/practice-mini-bar.js") return true;
-  if (pathname === "/css/auth-forms.css" || pathname === "/css/onboarding.css" || pathname === "/css/account.css") return true;
+  if (pathname.startsWith("/app/") || pathname === "/app") return true;
+  if (pathname.startsWith("/js/") && pathname.endsWith(".js")) return true;
+  if (pathname.startsWith("/css/") && pathname.endsWith(".css")) return true;
+  if (pathname.startsWith("/assets/css/") && pathname.endsWith(".css")) return true;
+  if (pathname.startsWith("/assets/app/")) return true;
+  if (pathname.startsWith("/assets/fonts/")) return true;
+  if (pathname === "/assets/favicon.svg") return true;
   return false;
+}
+
+function putOk(request, response) {
+  if (!response || !response.ok) return;
+  const copy = response.clone();
+  caches.open(CACHE).then((cache) => cache.put(request, copy));
+}
+
+function networkFirst(request, offlineHelp) {
+  return fetch(request)
+    .then((response) => {
+      putOk(request, response);
+      return response;
+    })
+    .catch(() =>
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        if (offlineHelp) return caches.match(OFFLINE_HELP);
+        return Response.error();
+      })
+    );
+}
+
+function cacheFirst(request) {
+  return caches.match(request).then((cached) => {
+    if (cached) return cached;
+    return fetch(request).then((response) => {
+      putOk(request, response);
+      return response;
+    });
+  });
 }
 
 self.addEventListener("install", (event) => {
@@ -127,34 +152,22 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Never cache API. Leave /api/* to the network with no service-worker cache.
+  if (url.pathname.indexOf("/api/") === 0 || url.pathname === "/api") return;
   if (!shouldHandle(url.pathname)) return;
   if (isDeniedPath(url.pathname)) return;
 
-  // Network first for pages. Never write non-shell HTML into the cache.
   if (isAppPage(request, url.pathname)) {
-    event.respondWith(
-      fetch(request)
-        .then((response) => response)
-        .catch(() =>
-          caches.match(request).then((cached) => cached || caches.match(OFFLINE_HELP))
-        )
-    );
+    event.respondWith(networkFirst(request, true));
     return;
   }
 
-  // Shell assets, logo, icons and fonts: prefer versioned precache.
-  if (isAppShellAsset(url.pathname)) {
-    event.respondWith(
-      caches.match(request).then((cached) => {
-        if (cached) return cached;
-        return fetch(request).then((response) => {
-          if (response && response.ok && SHELL_SET.has(url.pathname)) {
-            const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        });
-      })
-    );
+  if (isCacheFirstAsset(url.pathname)) {
+    event.respondWith(cacheFirst(request));
+    return;
+  }
+
+  if (isNetworkFirstAsset(url.pathname)) {
+    event.respondWith(networkFirst(request, false));
   }
 });
