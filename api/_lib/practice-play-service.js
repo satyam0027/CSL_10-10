@@ -14,6 +14,21 @@ const { buildMemberAccessContext } = require("./member-access-context");
 const storage = require("./practice-media-storage");
 const { createActivityService } = require("./activity-service");
 const { createRateLimiter } = require("./rate-limit");
+const safetyNote = require("../../js/practice-safety-note");
+
+const DISCOMFORT_REASONS = {
+  pain_physical: "Pain or physical discomfort",
+  dizziness_breath: "Dizziness or breathing difficulty",
+  emotional_distress: "Emotional distress",
+  felt_unsuitable: "Practice felt unsuitable",
+  player_technical: "Player or technical problem",
+  other: "Other"
+};
+const URGENT_REASONS = {
+  pain_physical: true,
+  dizziness_breath: true,
+  emotional_distress: true
+};
 
 const PLAY_EVENTS = {
   practice_open: true,
@@ -327,10 +342,79 @@ function createPracticePlayService(deps) {
     return { ok: true, status: 200, text: trimmed };
   }
 
+  async function recordDiscomfort(user, rawSlug, input) {
+    const slug = normalizeSlug(rawSlug);
+    if (!slug) {
+      return { ok: false, status: 404, body: NOT_FOUND };
+    }
+    const loaded = await loadPublishedPractice(slug);
+    if (!loaded) {
+      return { ok: false, status: 404, body: NOT_FOUND };
+    }
+    const decision = await memberMayListen(user, loaded.practice);
+    if (!decision.allowed) {
+      return { ok: false, status: 403, body: NOT_AVAILABLE };
+    }
+
+    const reason = String((input && input.reason_code) || "")
+      .trim()
+      .toLowerCase();
+    if (!DISCOMFORT_REASONS[reason]) {
+      return {
+        ok: false,
+        status: 422,
+        body: {
+          ok: false,
+          error: "validation",
+          fields: ["reason_code"],
+          allowed: Object.keys(DISCOMFORT_REASONS)
+        }
+      };
+    }
+
+    let note = input && input.note != null ? String(input.note).trim() : "";
+    if (note.length > 280) note = note.slice(0, 280);
+    if (!note) note = null;
+
+    const contactOk = !!(input && (input.contact_ok === true || input.contact_ok === "true"));
+    const mediaVersion =
+      loaded.media && loaded.media.content_version != null
+        ? Math.max(1, Math.floor(Number(loaded.media.content_version) || 1))
+        : 1;
+
+    if (!store.insertPracticeDiscomfortReport) {
+      return {
+        ok: false,
+        status: 502,
+        body: { ok: false, error: "store_unavailable", message: "The report could not be saved." }
+      };
+    }
+
+    await store.insertPracticeDiscomfortReport({
+      practice_id: loaded.practice.id,
+      content_version: mediaVersion,
+      reason_code: reason,
+      note: note,
+      contact_ok: contactOk,
+      user_id: contactOk ? user.id : null
+    });
+
+    let message = "Thank you. Your report has been received.";
+    if (URGENT_REASONS[reason]) {
+      message += " " + safetyNote.URGENT_HELP.en;
+    }
+    return {
+      ok: true,
+      status: 200,
+      body: { ok: true, message: message }
+    };
+  }
+
   return {
     issueLink: issueLink,
     issueCaptions: issueCaptions,
     recordClientEvent: recordClientEvent,
+    recordDiscomfort: recordDiscomfort,
     practiceAnonId: practiceAnonId,
     normalizeSlug: normalizeSlug
   };
@@ -343,5 +427,6 @@ module.exports = {
   PLAY_EVENTS,
   NOT_FOUND,
   CAPTION_FAIL_STATUS,
+  DISCOMFORT_REASONS,
   logCaptionFailure
 };

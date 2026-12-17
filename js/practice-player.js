@@ -197,6 +197,12 @@
     var videoStage = page.querySelector("[data-player-video-stage]");
     var captionsTrack = page.querySelector("[data-player-captions]");
     var captionsNoteEl = page.querySelector("[data-player-captions-note]");
+    var safetyNoteEl = page.querySelector("[data-player-safety-note]");
+    var discomfortOpenBtn = page.querySelector("[data-player-discomfort-open]");
+    var discomfortForm = page.querySelector("[data-player-discomfort-form]");
+    var discomfortCancelBtn = page.querySelector("[data-player-discomfort-cancel]");
+    var discomfortStatusEl = page.querySelector("[data-player-discomfort-status]");
+    var discomfortNoteEl = page.querySelector("#player-discomfort-note");
     var media = audio;
     var mediaKind = "audio";
     var captionBlobUrl = "";
@@ -464,6 +470,33 @@
       el.removeAttribute("autoplay");
       el.controls = false;
       if (el.tagName === "VIDEO") el.setAttribute("playsinline", "");
+    }
+
+    function currentUiLang() {
+      try {
+        var saved = localStorage.getItem("csl-app-lang");
+        if (saved) return saved;
+      } catch (e) {}
+      return document.documentElement.lang || "en";
+    }
+
+    function paintSafetyNote(lang) {
+      if (!safetyNoteEl) return;
+      var Safety = window.CSLPracticeSafetyNote;
+      safetyNoteEl.textContent =
+        Safety && Safety.noteFor ? Safety.noteFor(lang || currentUiLang()) : "";
+    }
+
+    function setDiscomfortOpen(on) {
+      if (!discomfortForm) return;
+      discomfortForm.hidden = !on;
+      if (discomfortOpenBtn) discomfortOpenBtn.setAttribute("aria-expanded", on ? "true" : "false");
+      if (on) {
+        var first = discomfortForm.querySelector("input[name='reason_code']");
+        if (first) first.focus();
+      } else if (discomfortOpenBtn) {
+        discomfortOpenBtn.focus();
+      }
     }
 
     function showCaptionNote(on) {
@@ -820,6 +853,64 @@
         paintFav();
       });
     }
+    paintSafetyNote();
+    document.querySelectorAll("[data-app-lang]").forEach(function (select) {
+      select.addEventListener("change", function () {
+        paintSafetyNote(select.value);
+      });
+    });
+
+    if (discomfortOpenBtn) {
+      discomfortOpenBtn.addEventListener("click", function () {
+        setDiscomfortOpen(discomfortForm && discomfortForm.hidden);
+      });
+    }
+    if (discomfortCancelBtn) {
+      discomfortCancelBtn.addEventListener("click", function () {
+        setDiscomfortOpen(false);
+      });
+    }
+    if (discomfortForm) {
+      discomfortForm.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape") {
+          ev.preventDefault();
+          setDiscomfortOpen(false);
+        }
+      });
+      discomfortForm.addEventListener("submit", async function (ev) {
+        ev.preventDefault();
+        if (!Auth || !Auth.memberPracticeDiscomfortPost) return;
+        var chosen = discomfortForm.querySelector("input[name='reason_code']:checked");
+        if (!chosen) {
+          if (discomfortStatusEl) discomfortStatusEl.textContent = "Choose a reason before sending.";
+          return;
+        }
+        var note = discomfortNoteEl ? String(discomfortNoteEl.value || "").trim().slice(0, 280) : "";
+        var contact = discomfortForm.querySelector("input[name='contact_ok']");
+        if (discomfortStatusEl) discomfortStatusEl.textContent = "Sending…";
+        try {
+          var result = await Auth.memberPracticeDiscomfortPost({
+            slug: slug,
+            reason_code: chosen.value,
+            note: note,
+            contact_ok: !!(contact && contact.checked)
+          });
+          var body = (result && result.data) || {};
+          if (!result || !result.ok || !body.ok) {
+            if (discomfortStatusEl) {
+              discomfortStatusEl.textContent =
+                (body && (body.message || body.error)) || "The report could not be sent. Please try again.";
+            }
+            return;
+          }
+          if (discomfortStatusEl) discomfortStatusEl.textContent = body.message || "Thank you. Your report has been received.";
+          discomfortForm.reset();
+        } catch (e) {
+          if (discomfortStatusEl) discomfortStatusEl.textContent = "The report could not be sent. Please try again.";
+        }
+      });
+    }
+
     if (retryBtn) {
       retryBtn.addEventListener("click", async function () {
         showError("", false);

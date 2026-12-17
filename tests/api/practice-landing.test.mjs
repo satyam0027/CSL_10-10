@@ -171,6 +171,10 @@ describe("public practice landing pages", () => {
     assert.match(res.body, /Sit with a straight spine/);
     assert.match(res.body, /Safety and precautions/);
     assert.match(res.body, /Stop if you feel dizzy/);
+    assert.match(res.body, /guided wellbeing exercise/);
+    assert.match(res.body, /If you need urgent help, contact your local emergency services or someone you trust/);
+    assert.match(res.body, /lang="hi"/);
+    assert.match(res.body, /href="\/contact"/);
     assert.match(res.body, /Sign up free to listen/);
     assert.match(res.body, /Log in/);
     assert.match(

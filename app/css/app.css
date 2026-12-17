@@ -1182,6 +1182,37 @@ body.app-nav-lock { overflow: hidden; }
   line-height: 1.5;
 }
 .player-error { color: var(--app-ink); }
+.player-discomfort {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  min-width: 0;
+  max-width: 100%;
+}
+.player-discomfort[hidden] { display: none; }
+.player-discomfort fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 8px;
+}
+.player-discomfort-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.player-discomfort textarea,
+.player-discomfort button,
+.player-page [data-player-discomfort-open] {
+  min-height: 44px;
+}
+.player-discomfort textarea {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
 .aplay-live {
   min-width: 0;
   max-width: 100%;

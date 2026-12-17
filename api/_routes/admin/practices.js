@@ -25,8 +25,10 @@ const { createClient } = require("@supabase/supabase-js");
 /**
  * Admin practices CMS — single segment /api/admin/practices
  * GET  ?id=  — one practice; otherwise list (+ featured when include=featured)
+ * GET  ?view=discomfort — latest discomfort reports (practice:review)
  * POST action — create | update | upload_url | upload_confirm | submit_review |
- *               review | publish | unpublish | archive | set_featured
+ *               review | publish | unpublish | archive | set_featured |
+ *               discomfort_reviewed
  */
 
 const uploadUrlLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 30 });
@@ -36,6 +38,18 @@ function storageClientFromEnv(env) {
   return createClient(env.supabaseUrl, env.supabaseServiceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false }
   });
+}
+
+function queryValue(req, key) {
+  if (req.query && req.query[key] != null && req.query[key] !== "") {
+    return String(req.query[key]);
+  }
+  try {
+    const url = new URL(req.url || "/", "http://localhost");
+    return String(url.searchParams.get(key) || "");
+  } catch (_err) {
+    return "";
+  }
 }
 
 function permissionForAction(action) {
@@ -49,7 +63,7 @@ function permissionForAction(action) {
   ) {
     return "practice:edit";
   }
-  if (action === "review") return "practice:review";
+  if (action === "review" || action === "discomfort_reviewed") return "practice:review";
   if (action === "publish" || action === "unpublish" || action === "archive") {
     return "practice:publish";
   }
@@ -77,15 +91,43 @@ module.exports = async function handler(req, res) {
   const roleRows = store.listRoleGrants ? await store.listRoleGrants(resolved.user.id) : [];
   const actor = actorFromResolved(resolved, roleRows);
 
-  // Members and visitors: every route here is staff CMS only.
-  const canEdit = requirePermission(actor, "practice:edit");
-  if (canEdit) return json(res, canEdit.status, canEdit.body);
-
   const storageDb = storageClientFromEnv(env);
   const service = createAdminPracticesService({
     store: store,
     storageDb: storageDb
   });
+
+  if (req.method === "GET" && queryValue(req, "view") === "discomfort") {
+    const canReview = requirePermission(actor, "practice:review");
+    if (canReview) return json(res, canReview.status, canReview.body);
+    const reports = await service.listDiscomfortReports();
+    return json(res, reports.status || 200, reports.body || reports);
+  }
+
+  // Mark-reviewed is a review action. Check practice:review before the CMS
+  // edit gate and before the report row is read.
+  let postedBody = null;
+  if (req.method === "POST") {
+    const reviewDenied = requirePermission(actor, "practice:review");
+    const editDenied = requirePermission(actor, "practice:edit");
+    if (reviewDenied && editDenied) {
+      return json(res, reviewDenied.status, reviewDenied.body);
+    }
+    if (!guardPost(req, res, env)) return;
+    postedBody = (await readJsonBody(req)) || {};
+    if (String(postedBody.action || "").trim() === "discomfort_reviewed") {
+      if (reviewDenied) return json(res, reviewDenied.status, reviewDenied.body);
+      const reviewed = await service.markDiscomfortReviewed(
+        actor,
+        postedBody.report_id || postedBody.id
+      );
+      return json(res, reviewed.status || (reviewed.ok ? 200 : 400), reviewed.body || reviewed);
+    }
+  }
+
+  // Members and visitors: every route here is staff CMS only.
+  const canEdit = requirePermission(actor, "practice:edit");
+  if (canEdit) return json(res, canEdit.status, canEdit.body);
 
   if (req.method === "GET") {
     const id = req.query && (req.query.id || req.query.practice_id);
@@ -106,9 +148,11 @@ module.exports = async function handler(req, res) {
     return methodNotAllowed(res, "GET, POST");
   }
 
-  if (!guardPost(req, res, env)) return;
+  if (!postedBody) {
+    if (!guardPost(req, res, env)) return;
+  }
 
-  const body = (await readJsonBody(req)) || {};
+  const body = postedBody || (await readJsonBody(req)) || {};
   const action = String(body.action || "").trim();
   const needed = permissionForAction(action);
   if (!needed) {
@@ -125,7 +169,8 @@ module.exports = async function handler(req, res) {
         "publish",
         "unpublish",
         "archive",
-        "set_featured"
+        "set_featured",
+        "discomfort_reviewed"
       ]
     });
   }

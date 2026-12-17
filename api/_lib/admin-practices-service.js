@@ -8,6 +8,7 @@
 const storage = require("./practice-media-storage");
 const { writeAudit } = require("./audit");
 const { hasPermission } = require("./roles");
+const { DISCOMFORT_REASONS } = require("./practice-play-service");
 
 const REVIEW_MARKER = "[REVIEW NEEDED]";
 const ACCESS_LEVELS = { open: true, free_member: true };
@@ -280,6 +281,74 @@ function createAdminPracticesService(deps) {
       resource_type: "practice",
       resource_id: practiceId || null,
       details: details || {}
+    });
+  }
+
+  async function listDiscomfortReports() {
+    const rows = store.listPracticeDiscomfortReports
+      ? await store.listPracticeDiscomfortReports({ limit: 100 })
+      : [];
+    const newCount = store.countNewPracticeDiscomfortReports
+      ? await store.countNewPracticeDiscomfortReports()
+      : rows.filter(function (row) {
+          return row.status === "new";
+        }).length;
+    const reports = [];
+    for (let i = 0; i < rows.length; i += 1) {
+      const row = rows[i];
+      const practice = store.getPracticeById ? await store.getPracticeById(row.practice_id) : null;
+      const item = {
+        id: row.id,
+        practice_title: (practice && practice.title) || "",
+        practice_slug: (practice && practice.slug) || "",
+        reason_code: row.reason_code,
+        reason_label: DISCOMFORT_REASONS[row.reason_code] || row.reason_code,
+        note: row.note || null,
+        contact_ok: !!row.contact_ok,
+        status: row.status,
+        created_at: row.created_at,
+        reviewed_at: row.reviewed_at || null
+      };
+      if (row.contact_ok && row.user_id && store.findUserById) {
+        const member = await store.findUserById(row.user_id);
+        item.member = member
+          ? { display_id: member.display_id || null }
+          : { display_id: null };
+      }
+      reports.push(item);
+    }
+    return ok({
+      ok: true,
+      new_count: newCount,
+      reports: reports
+    });
+  }
+
+  async function markDiscomfortReviewed(actor, reportId) {
+    const id = String(reportId || "").trim();
+    if (!id) return deny(400, "validation", "Choose a report to mark reviewed.");
+    if (!store.getPracticeDiscomfortReport || !store.markPracticeDiscomfortReviewed) {
+      return deny(502, "store_unavailable", "Reports are not available.");
+    }
+    const existing = await store.getPracticeDiscomfortReport(id);
+    if (!existing) return deny(404, "not_found", "That report is not available.");
+    const reviewedAt = nowFn().toISOString();
+    const reviewerId = actor && actor.user && actor.user.id;
+    const saved = await store.markPracticeDiscomfortReviewed(id, reviewerId, reviewedAt);
+    await audit(store, {
+      actor_user_id: reviewerId || null,
+      action: "discomfort_reviewed",
+      resource_type: "practice_discomfort_report",
+      resource_id: id,
+      details: { practice_id: existing.practice_id, status: "reviewed" }
+    });
+    return ok({
+      ok: true,
+      report: {
+        id: saved.id,
+        status: saved.status,
+        reviewed_at: saved.reviewed_at
+      }
     });
   }
 
@@ -786,6 +855,8 @@ function createAdminPracticesService(deps) {
     archive,
     setFeaturedDay,
     listFeatured,
+    listDiscomfortReports,
+    markDiscomfortReviewed,
     findReviewMarkers,
     mediaSummary,
     publishMediaGaps,

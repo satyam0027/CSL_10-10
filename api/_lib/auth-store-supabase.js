@@ -1948,6 +1948,82 @@ function createSupabaseAuthStore(client) {
       return data || [];
     },
 
+    async insertPracticeDiscomfortReport(row) {
+      const contactOk = !!row.contact_ok;
+      const payload = {
+        practice_id: row.practice_id,
+        content_version: Math.max(1, Math.floor(Number(row.content_version) || 1)),
+        reason_code: row.reason_code,
+        note: row.note == null || row.note === "" ? null : String(row.note),
+        contact_ok: contactOk,
+        user_id: contactOk ? row.user_id || null : null,
+        status: "new",
+        reviewed_by: null,
+        reviewed_at: null
+      };
+      const { data, error } = await client
+        .from("practice_discomfort_reports")
+        .insert(payload)
+        .select(
+          "id,practice_id,content_version,reason_code,note,contact_ok,user_id,status,reviewed_by,reviewed_at,created_at"
+        )
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    async listPracticeDiscomfortReports(opts) {
+      const limit = Math.min(100, Math.max(1, Math.floor(Number((opts && opts.limit) || 100))));
+      const { data, error } = await client
+        .from("practice_discomfort_reports")
+        .select(
+          "id,practice_id,content_version,reason_code,note,contact_ok,user_id,status,reviewed_by,reviewed_at,created_at"
+        )
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async countNewPracticeDiscomfortReports() {
+      const { count, error } = await client
+        .from("practice_discomfort_reports")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "new");
+      if (error) throw error;
+      return Number(count) || 0;
+    },
+
+    async getPracticeDiscomfortReport(reportId) {
+      const { data, error } = await client
+        .from("practice_discomfort_reports")
+        .select(
+          "id,practice_id,content_version,reason_code,note,contact_ok,user_id,status,reviewed_by,reviewed_at,created_at"
+        )
+        .eq("id", reportId)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async markPracticeDiscomfortReviewed(reportId, reviewerId, reviewedAt) {
+      const at = reviewedAt || new Date().toISOString();
+      const { data, error } = await client
+        .from("practice_discomfort_reports")
+        .update({
+          status: "reviewed",
+          reviewed_by: reviewerId || null,
+          reviewed_at: at
+        })
+        .eq("id", reportId)
+        .select(
+          "id,practice_id,content_version,reason_code,note,contact_ok,user_id,status,reviewed_by,reviewed_at,created_at"
+        )
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
     async replacePrimaryEmail(userId, newEmail) {
       const { data: existing, error: existingError } = await client
         .from("verified_contacts")

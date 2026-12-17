@@ -1,6 +1,7 @@
 "use strict";
 
 const { escapeHtml, escapeJsonForHtml } = require("./html-escape");
+const safetyNote = require("../../js/practice-safety-note");
 
 const STATIC_SITEMAP_PATHS = [
   "/",
@@ -253,7 +254,13 @@ function renderPublishedLanding(origin, practice) {
         "Stop if you feel unwell. This practice is educational wellness material, not medical care."
     ) +
     "</p>" +
-    '<p class="section-note">These practices are not medical treatment, a diagnosis, or a replacement for licensed care.</p>' +
+    '<p class="support" data-practice-safety-note>' +
+    escapeHtml(safetyNote.SAFETY_NOTE.en) +
+    "</p>" +
+    '<p class="support" lang="hi" data-practice-safety-note-hi>' +
+    escapeHtml(safetyNote.SAFETY_NOTE.hi) +
+    "</p>" +
+    '<p class="section-note">These practices are not medical treatment, a diagnosis, or a replacement for licensed care. <a href="/contact">Contact</a></p>' +
     "</div></section>";
 
   return pageShell({

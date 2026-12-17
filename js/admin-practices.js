@@ -227,12 +227,86 @@
       openEdit(root, id);
     });
     setText(status, "");
+    await loadDiscomfortReports(root);
     return data;
+  }
+
+  async function loadDiscomfortReports(root) {
+    var listEl = $(root, "[data-admin-discomfort-list]");
+    var emptyEl = $(root, "[data-admin-discomfort-empty]");
+    var countEl = $(root, "[data-admin-discomfort-count]");
+    if (!listEl || !AuthApi.adminDiscomfortReportsGet) return;
+    var res = await AuthApi.adminDiscomfortReportsGet();
+    var data = (res && res.data) || res || {};
+    listEl.textContent = "";
+    if (!res.ok || !data.ok) {
+      if (emptyEl) {
+        emptyEl.hidden = false;
+        emptyEl.textContent = (data && (data.message || data.error)) || "Unable to load discomfort reports.";
+      }
+      return;
+    }
+    var reports = data.reports || [];
+    var newCount = Number(data.new_count) || 0;
+    if (countEl) {
+      countEl.hidden = newCount < 1;
+      countEl.textContent = newCount === 1 ? "1 new report" : newCount + " new reports";
+    }
+    if (emptyEl) emptyEl.hidden = reports.length > 0;
+    reports.forEach(function (report) {
+      var item = document.createElement("article");
+      item.className = "admin-discomfort-item";
+      var title = document.createElement("p");
+      title.textContent =
+        (report.practice_title || "Practice") +
+        (report.practice_slug ? " · " + report.practice_slug : "");
+      var reason = document.createElement("p");
+      reason.textContent = report.reason_label || report.reason_code || "";
+      var note = document.createElement("p");
+      note.textContent = report.note ? report.note : "No note";
+      var meta = document.createElement("p");
+      meta.className = "app-note";
+      var bits = [];
+      bits.push(report.status === "reviewed" ? "Reviewed" : "New");
+      if (report.contact_ok) {
+        bits.push(
+          "Contact OK" +
+            (report.member && report.member.display_id ? " · " + report.member.display_id : "")
+        );
+      } else {
+        bits.push("No contact");
+      }
+      if (report.created_at) bits.push(report.created_at);
+      meta.textContent = bits.join(" · ");
+      item.appendChild(title);
+      item.appendChild(reason);
+      item.appendChild(note);
+      item.appendChild(meta);
+      if (report.status !== "reviewed") {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "app-btn";
+        btn.textContent = "Mark reviewed";
+        btn.addEventListener("click", async function () {
+          btn.disabled = true;
+          var marked = await AuthApi.adminDiscomfortReviewedPost(report.id);
+          var markedBody = (marked && marked.data) || marked || {};
+          if (!marked.ok || !markedBody.ok) {
+            btn.disabled = false;
+            return;
+          }
+          await loadDiscomfortReports(root);
+        });
+        item.appendChild(btn);
+      }
+      listEl.appendChild(item);
+    });
   }
 
   async function openEdit(root, practiceId) {
     var status = $(root, "[data-admin-status]");
     show($(root, "[data-admin-list-view]"), false);
+    show($(root, "[data-admin-discomfort]"), false);
     show($(root, "[data-admin-edit-view]"), true);
     if (!practiceId) {
       fillForm(root, {
@@ -426,6 +500,7 @@
       backBtn.addEventListener("click", async function () {
         show($(root, "[data-admin-edit-view]"), false);
         show($(root, "[data-admin-list-view]"), true);
+        show($(root, "[data-admin-discomfort]"), true);
         await loadList(root);
       });
     }

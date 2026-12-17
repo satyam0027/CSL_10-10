@@ -77,3 +77,35 @@
   padding-top: 16px;
   border-top: 1px solid color-mix(in srgb, var(--color-sage) 30%, transparent);
 }
+
+.admin-discomfort {
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--color-sage) 30%, transparent);
+}
+
+.admin-discomfort-badge {
+  margin: 0;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-gold) 35%, var(--color-white));
+  color: var(--color-charcoal);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.admin-discomfort-item {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--color-sage) 30%, transparent);
+  border-radius: 12px;
+  background: var(--color-white);
+}
+
+.admin-discomfort-item button {
+  min-height: 44px;
+  justify-self: start;
+}

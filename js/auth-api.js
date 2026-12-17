@@ -347,6 +347,12 @@
     return { ok: response.ok, status: response.status, text: text };
   }
 
+  async function memberPracticeDiscomfortPost(payload) {
+    return memberPracticePlayPost(
+      Object.assign({}, payload || {}, { action: "discomfort" })
+    );
+  }
+
   async function memberPracticePlayPost(payload) {
     var token = await ensureCsrf();
     var response = await fetch("/api/member/practice-play", {
@@ -680,6 +686,19 @@
     return post("/api/admin/practices", body);
   }
 
+  async function adminDiscomfortReportsGet() {
+    var response = await fetch("/api/admin/practices?view=discomfort", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
+    });
+    return parseJson(response);
+  }
+
+  function adminDiscomfortReviewedPost(reportId) {
+    return adminPracticesAction("discomfort_reviewed", { report_id: reportId });
+  }
+
   return {
     ensureCsrf: ensureCsrf,
     getAuthFlags: getAuthFlags,
@@ -698,6 +717,7 @@
     memberPracticePlayGet: memberPracticePlayGet,
     memberPracticeCaptionsGet: memberPracticeCaptionsGet,
     memberPracticePlayPost: memberPracticePlayPost,
+    memberPracticeDiscomfortPost: memberPracticeDiscomfortPost,
     getPracticePlay: memberPracticePlayGet,
     postPracticePlay: memberPracticePlayPost,
     getNotifications: getNotifications,
@@ -737,6 +757,8 @@
     adminPracticesList: adminPracticesList,
     adminPracticeGet: adminPracticeGet,
     adminPracticesAction: adminPracticesAction,
+    adminDiscomfortReportsGet: adminDiscomfortReportsGet,
+    adminDiscomfortReviewedPost: adminDiscomfortReviewedPost,
     getOrCreateDeviceId: getOrCreateDeviceId,
     clearMemberClientState: clearMemberClientState
   };

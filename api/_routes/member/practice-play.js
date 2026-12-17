@@ -8,7 +8,8 @@ const {
   sessionTokenFromReq,
   sessionOptsFromReq,
   maybeRenewSessionCookie,
-  hitApiRateLimit
+  hitApiRateLimit,
+  clientIp
 } = require("../../_lib/runtime");
 const { noStore, methodNotAllowed } = require("../../_lib/http");
 const { applySecurityHeaders } = require("../../_lib/security-headers");
@@ -23,6 +24,7 @@ const { createClient } = require("@supabase/supabase-js");
  * GET  ?slug=&captions=1      — private WebVTT captions for the signed-in member
  * POST { action: refresh }    — new link for the same practice
  * POST { action: event }      — anonymous practice_play / pause / complete
+ * POST { action: discomfort } — signed-in discomfort report; note is never logged
  * Cache-Control: no-store. Never logs the signed link, storage key, cookie or token.
  */
 
@@ -141,12 +143,40 @@ module.exports = async function handler(req, res) {
     result = await play.issueLink(resolved.user, slugFromReq(req, body), { refresh: true });
   } else if (action === "event") {
     result = await play.recordClientEvent(resolved.user, slugFromReq(req, body), body.event_name);
+  } else if (action === "discomfort") {
+    const ipHit = runtime.discomfortIpLimiter
+      ? runtime.discomfortIpLimiter.hit("discomfort-ip:" + clientIp(req))
+      : { limited: false };
+    if (ipHit.limited) {
+      return json(res, 429, {
+        ok: false,
+        error: "rate_limited",
+        message: "Please wait a moment before sending another report.",
+        retry_after_seconds: ipHit.retryAfterSeconds
+      });
+    }
+    const userHit = runtime.discomfortUserLimiter
+      ? runtime.discomfortUserLimiter.hit("discomfort-user:" + resolved.user.id)
+      : { limited: false };
+    if (userHit.limited) {
+      return json(res, 429, {
+        ok: false,
+        error: "rate_limited",
+        message: "Please wait a moment before sending another report.",
+        retry_after_seconds: userHit.retryAfterSeconds
+      });
+    }
+    result = await play.recordDiscomfort(resolved.user, slugFromReq(req, body), {
+      reason_code: body.reason_code,
+      note: body.note,
+      contact_ok: body.contact_ok
+    });
   } else {
     return json(res, 422, {
       ok: false,
       error: "validation",
       fields: ["action"],
-      allowed: ["refresh", "event"]
+      allowed: ["refresh", "event", "discomfort"]
     });
   }
   return json(res, result.status, result.body);

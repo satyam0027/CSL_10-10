@@ -107,6 +107,29 @@
         <p data-player-preparation>Sit or lie down comfortably. Keep the volume gentle.</p>
         <h2 id="player-precautions-title" data-i18n="playerPage.precautions">Precautions</h2>
         <p data-player-precautions>Stop if you feel unwell. This practice is not medical care.</p>
+        <p class="app-note" data-player-safety-note></p>
+        <p class="app-card-actions">
+          <button type="button" class="app-btn app-btn-quiet" data-player-discomfort-open aria-expanded="false" aria-controls="player-discomfort-form" data-i18n="playerPage.discomfortOpen">Report discomfort</button>
+        </p>
+        <form id="player-discomfort-form" class="player-discomfort" data-player-discomfort-form hidden>
+          <fieldset>
+            <legend data-i18n="playerPage.discomfortReason">What happened?</legend>
+            <label class="player-discomfort-choice"><input type="radio" name="reason_code" value="pain_physical" required> <span data-i18n="playerPage.reasonPain">Pain or physical discomfort</span></label>
+            <label class="player-discomfort-choice"><input type="radio" name="reason_code" value="dizziness_breath"> <span data-i18n="playerPage.reasonDizziness">Dizziness or breathing difficulty</span></label>
+            <label class="player-discomfort-choice"><input type="radio" name="reason_code" value="emotional_distress"> <span data-i18n="playerPage.reasonDistress">Emotional distress</span></label>
+            <label class="player-discomfort-choice"><input type="radio" name="reason_code" value="felt_unsuitable"> <span data-i18n="playerPage.reasonUnsuitable">Practice felt unsuitable</span></label>
+            <label class="player-discomfort-choice"><input type="radio" name="reason_code" value="player_technical"> <span data-i18n="playerPage.reasonTechnical">Player or technical problem</span></label>
+            <label class="player-discomfort-choice"><input type="radio" name="reason_code" value="other"> <span data-i18n="playerPage.reasonOther">Other</span></label>
+          </fieldset>
+          <label for="player-discomfort-note" data-i18n="playerPage.discomfortNote">Note</label>
+          <textarea id="player-discomfort-note" name="note" maxlength="280" rows="3" data-i18n-placeholder="playerPage.discomfortNotePlaceholder" placeholder="Optional. Do not include medical details you do not want staff to read."></textarea>
+          <label class="player-discomfort-choice"><input type="checkbox" name="contact_ok" value="1"> <span data-i18n="playerPage.discomfortContact">You may contact me about this report.</span></label>
+          <p class="app-card-actions">
+            <button type="submit" class="app-btn" data-i18n="playerPage.discomfortSend">Send report</button>
+            <button type="button" class="app-btn app-btn-quiet" data-player-discomfort-cancel data-i18n="playerPage.discomfortCancel">Cancel</button>
+          </p>
+          <p class="app-note" data-player-discomfort-status role="status"></p>
+        </form>
       </section>
 
       <p class="app-note" data-player-status role="status"></p>
@@ -184,6 +207,7 @@
   <script src="/js/member-activity.js" defer></script>
   <script src="/js/session-guard.js" defer></script>
   <script src="/js/practice-mini-bar.js" defer></script>
+  <script src="/js/practice-safety-note.js" defer></script>
   <script src="/js/practice-player.js" defer></script>
   <script src="/app/js/app.js" defer></script>
 </body>

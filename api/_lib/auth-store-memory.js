@@ -1779,6 +1779,93 @@ function createMemoryAuthStore() {
       });
     },
 
+    async insertPracticeDiscomfortReport(row) {
+      const input = row || {};
+      const contactOk = !!input.contact_ok;
+      const userId = contactOk ? input.user_id || null : null;
+      if (contactOk && !userId) {
+        const err = new Error("practice_discomfort_contact_requires_user");
+        err.code = "practice_discomfort_contact_requires_user";
+        throw err;
+      }
+      if (!contactOk && input.user_id) {
+        const err = new Error("practice_discomfort_contact_requires_user");
+        err.code = "practice_discomfort_contact_requires_user";
+        throw err;
+      }
+      const status = input.status || "new";
+      const reviewedAt = input.reviewed_at || null;
+      if ((status === "new" && reviewedAt) || (status === "reviewed" && !reviewedAt)) {
+        const err = new Error("practice_discomfort_reviewed_when_set");
+        err.code = "practice_discomfort_reviewed_when_set";
+        throw err;
+      }
+      const note = input.note == null || input.note === "" ? null : String(input.note);
+      if (note && note.length > 280) {
+        const err = new Error("practice_discomfort_note_too_long");
+        err.code = "practice_discomfort_note_too_long";
+        throw err;
+      }
+      const list = this._practiceDiscomfortReports || (this._practiceDiscomfortReports = []);
+      const saved = {
+        id: id(),
+        practice_id: input.practice_id,
+        content_version: Math.max(1, Math.floor(Number(input.content_version) || 1)),
+        reason_code: String(input.reason_code || ""),
+        note: note,
+        contact_ok: contactOk,
+        user_id: userId,
+        status: status,
+        reviewed_by: input.reviewed_by || null,
+        reviewed_at: reviewedAt,
+        created_at: input.created_at || new Date().toISOString()
+      };
+      list.push(saved);
+      return { ...saved };
+    },
+
+    async listPracticeDiscomfortReports(opts) {
+      const limit = Math.min(100, Math.max(1, Math.floor(Number((opts && opts.limit) || 100))));
+      const list = this._practiceDiscomfortReports || (this._practiceDiscomfortReports = []);
+      return list
+        .slice()
+        .sort(function (a, b) {
+          return String(b.created_at).localeCompare(String(a.created_at));
+        })
+        .slice(0, limit)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async countNewPracticeDiscomfortReports() {
+      const list = this._practiceDiscomfortReports || (this._practiceDiscomfortReports = []);
+      return list.filter(function (row) {
+        return row.status === "new";
+      }).length;
+    },
+
+    async getPracticeDiscomfortReport(reportId) {
+      const list = this._practiceDiscomfortReports || (this._practiceDiscomfortReports = []);
+      const row = list.find(function (item) {
+        return item.id === reportId;
+      });
+      return row ? { ...row } : null;
+    },
+
+    async markPracticeDiscomfortReviewed(reportId, reviewerId, reviewedAt) {
+      const list = this._practiceDiscomfortReports || (this._practiceDiscomfortReports = []);
+      const row = list.find(function (item) {
+        return item.id === reportId;
+      });
+      if (!row) return null;
+      const at = reviewedAt || new Date().toISOString();
+      row.status = "reviewed";
+      row.reviewed_by = reviewerId || null;
+      row.reviewed_at = at;
+      return { ...row };
+    },
+
     /** test helpers */
     _dump() {
       return { users, contacts, profiles, challenges, sessions };

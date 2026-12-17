@@ -57,6 +57,12 @@ function buildRuntime(overrides) {
   const apiLimiter =
     (overrides && overrides.apiLimiter) ||
     createRateLimiter({ windowMs: 15 * 60 * 1000, max: 120 });
+  const discomfortIpLimiter =
+    (overrides && overrides.discomfortIpLimiter) ||
+    createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5 });
+  const discomfortUserLimiter =
+    (overrides && overrides.discomfortUserLimiter) ||
+    createRateLimiter({ windowMs: 60 * 60 * 1000, max: 3 });
 
   const deliverOtp =
     (overrides && overrides.deliverOtp) || createOtpDeliverer(env, { capture: overrides && overrides.captureOtp });
@@ -91,6 +97,8 @@ function buildRuntime(overrides) {
     ipLimiter,
     accountLimiter,
     apiLimiter,
+    discomfortIpLimiter,
+    discomfortUserLimiter,
     createPracticeSignedUrl: overrides && overrides.createPracticeSignedUrl,
     downloadPracticeCaptionText: overrides && overrides.downloadPracticeCaptionText,
     playRefreshLimiters: overrides && overrides.playRefreshLimiters
