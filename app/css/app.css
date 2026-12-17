@@ -703,6 +703,8 @@ body.app-nav-lock { overflow: hidden; }
   border-radius: var(--radius-card);
   background: var(--app-surface);
   border: 1px solid var(--app-line);
+  min-width: 0;
+  max-width: 100%;
 }
 .aplay.is-collapsed {
   grid-template-columns: 1fr;
@@ -1166,6 +1168,10 @@ body.app-nav-lock { overflow: hidden; }
 .checkin-result-actions .app-btn { min-height: 48px; width: 100%; text-align: center; }
 .checkin-result-empty { margin: 0; color: var(--app-muted); }
 
+.player-page {
+  min-width: 0;
+  max-width: 100%;
+}
 .player-page .player-notes h2 {
   margin: 0 0 8px;
   font-size: 18px;
@@ -1176,8 +1182,14 @@ body.app-nav-lock { overflow: hidden; }
   line-height: 1.5;
 }
 .player-error { color: var(--app-ink); }
+.aplay-live {
+  min-width: 0;
+  max-width: 100%;
+}
 .aplay-video-stage {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   margin: 0 0 16px;
   background: var(--app-deep);
   border-radius: 12px;
@@ -1187,7 +1199,10 @@ body.app-nav-lock { overflow: hidden; }
 .aplay-video-stage video {
   display: block;
   width: 100%;
+  height: auto;
+  max-width: 100%;
   max-height: min(70vh, 480px);
+  object-fit: contain;
   background: var(--app-deep);
 }
 .aplay-video-stage video::cue {
@@ -1227,6 +1242,11 @@ body.app-nav-lock { overflow: hidden; }
 .app-player.is-resume .app-resume-title:focus-visible {
   outline: 2px solid var(--app-forest);
   outline-offset: 2px;
+}
+@media (max-width: 599px) {
+  .aplay-video-stage video {
+    max-height: min(60vh, 420px);
+  }
 }
 @media (min-width: 640px) {
   .aplay-live .aplay-tools {

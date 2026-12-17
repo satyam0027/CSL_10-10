@@ -40,6 +40,32 @@ const LINK_FAILED = {
   message: "The listening link could not be created. Please try again."
 };
 
+const CAPTION_FAIL_STATUS = {
+  not_published: 404,
+  no_access: 403,
+  no_caption_key: 404,
+  storage_error: 502,
+  not_webvtt: 404,
+  too_large: 502
+};
+
+function logCaptionFailure(reasonCode) {
+  console.error("[csl-captions] failed", reasonCode);
+}
+
+function captionFailure(reasonCode) {
+  const code = CAPTION_FAIL_STATUS[reasonCode] ? reasonCode : "storage_error";
+  return {
+    ok: false,
+    status: CAPTION_FAIL_STATUS[code],
+    body: {
+      ok: false,
+      error: code,
+      message: "Captions are not available."
+    }
+  };
+}
+
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i;
 
 function createRefreshLimiters() {
@@ -264,34 +290,41 @@ function createPracticePlayService(deps) {
   async function issueCaptions(user, rawSlug) {
     const slug = normalizeSlug(rawSlug);
     if (!slug) {
-      return { ok: false, status: 404, body: NOT_FOUND };
+      return captionFailure("not_published");
     }
     const loaded = await loadPublishedPractice(slug);
     if (!loaded) {
-      return { ok: false, status: 404, body: NOT_FOUND };
+      return captionFailure("not_published");
     }
     const decision = await memberMayListen(user, loaded.practice);
     if (!decision.allowed) {
-      return { ok: false, status: 403, body: NOT_AVAILABLE };
+      return captionFailure("no_access");
     }
     const captionKey =
       loaded.media && loaded.media.transcript_key ? String(loaded.media.transcript_key).trim() : "";
     if (!storage.isVttCaptionKey(captionKey)) {
-      return { ok: false, status: 404, body: NOT_FOUND };
+      return captionFailure("no_caption_key");
     }
     if (typeof downloadCaptions !== "function") {
-      return { ok: false, status: 502, body: LINK_FAILED };
+      return captionFailure("storage_error");
     }
     let text;
     try {
       text = await downloadCaptions(captionKey);
-    } catch (_err) {
-      return { ok: false, status: 502, body: LINK_FAILED };
+    } catch (err) {
+      if (err && (err.code === "caption_too_large" || err.message === "caption_too_large")) {
+        return captionFailure("too_large");
+      }
+      return captionFailure("storage_error");
     }
-    if (!storage.isWebVttText(text)) {
-      return { ok: false, status: 404, body: NOT_FOUND };
+    if (text != null && Buffer.byteLength(String(text), "utf8") > storage.CAPTION_MAX_BYTES) {
+      return captionFailure("too_large");
     }
-    return { ok: true, status: 200, text: String(text) };
+    const trimmed = storage.normalizeWebVttText(text);
+    if (!storage.isWebVttText(trimmed)) {
+      return captionFailure("not_webvtt");
+    }
+    return { ok: true, status: 200, text: trimmed };
   }
 
   return {
@@ -308,5 +341,7 @@ module.exports = {
   createRefreshLimiters,
   practiceAnonId,
   PLAY_EVENTS,
-  NOT_FOUND
+  NOT_FOUND,
+  CAPTION_FAIL_STATUS,
+  logCaptionFailure
 };

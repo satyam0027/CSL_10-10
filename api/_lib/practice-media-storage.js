@@ -257,8 +257,15 @@ function isPracticeReadyToPublish(practice, media) {
   return streamingFileMatchesType(practice, media) && hasRequiredCaptions(practice, media);
 }
 
+function normalizeWebVttText(text) {
+  let value = String(text || "");
+  value = value.replace(/^\s+/, "");
+  if (value.charCodeAt(0) === 0xfeff) value = value.slice(1);
+  return value.replace(/^\s+/, "");
+}
+
 function isWebVttText(text) {
-  return /^\uFEFF?WEBVTT(\s|$)/.test(String(text || ""));
+  return /^WEBVTT(\s|$)/.test(normalizeWebVttText(text));
 }
 
 const KIND_MIME = {
@@ -413,5 +420,6 @@ module.exports = {
   streamingFileMatchesType,
   hasRequiredCaptions,
   isWebVttText,
+  normalizeWebVttText,
   keyExtension
 };

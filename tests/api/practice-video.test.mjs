@@ -154,6 +154,10 @@ describe("video storage and publish helpers", () => {
       true
     );
     assert.equal(storage.isWebVttText(SAMPLE_VTT), true);
+    assert.equal(storage.isWebVttText("\n\n" + SAMPLE_VTT), true);
+    assert.equal(storage.isWebVttText("  \n\uFEFFWEBVTT\n"), true);
+    assert.equal(storage.normalizeWebVttText("\n\n" + SAMPLE_VTT), SAMPLE_VTT);
+    assert.equal(storage.isWebVttText("NOTE not captions"), false);
   });
 });
 
@@ -478,6 +482,179 @@ describe("video play API and player markup", () => {
     assert.doesNotMatch(String(res.body), /practice-audio-stream|streaming_file_key/);
   });
 
+  test("leading blank lines are accepted and served as trimmed WebVTT", async () => {
+    const runtime = require("../../api/_lib/runtime.js").getRuntime();
+    runtime.downloadPracticeCaptionText = async () => "\n\n" + SAMPLE_VTT;
+    const res = await call({
+      method: "GET",
+      url: "/api/member/practice-play?slug=published-video&captions=1",
+      query: { path: ["practice-play"], slug: "published-video", captions: "1" },
+      headers: memberHeaders()
+    });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.equal(res.body, SAMPLE_VTT);
+  });
+
+  test("non-WEBVTT caption text is rejected as not_webvtt", async () => {
+    const runtime = require("../../api/_lib/runtime.js").getRuntime();
+    runtime.downloadPracticeCaptionText = async () => "This is not a caption file.";
+    const logs = [];
+    const original = console.error;
+    console.error = function () {
+      logs.push(Array.from(arguments));
+    };
+    try {
+      const res = await call({
+        method: "GET",
+        url: "/api/member/practice-play?slug=published-video&captions=1",
+        query: { path: ["practice-play"], slug: "published-video", captions: "1" },
+        headers: memberHeaders()
+      });
+      assert.equal(res.statusCode, 404, res.body);
+      const body = parseBody(res);
+      assert.equal(body.error, "not_webvtt");
+      assert.equal(logs.length, 1);
+      assert.deepEqual(logs[0], ["[csl-captions] failed", "not_webvtt"]);
+      assert.doesNotMatch(JSON.stringify(logs), /published-video|practices\/|example\.test|captions\.vtt/);
+    } finally {
+      console.error = original;
+    }
+  });
+
+  test("caption failures log one safe reason code for each case", async () => {
+    const runtime = require("../../api/_lib/runtime.js").getRuntime();
+    const original = console.error;
+
+    async function expectFail(req, status, reason) {
+      const logs = [];
+      console.error = function () {
+        logs.push(Array.from(arguments));
+      };
+      try {
+        const res = await call(req);
+        assert.equal(res.statusCode, status, res.body);
+        const body = parseBody(res);
+        assert.equal(body.error, reason);
+        assert.equal(logs.length, 1);
+        assert.deepEqual(logs[0], ["[csl-captions] failed", reason]);
+        assert.doesNotMatch(
+          JSON.stringify(logs),
+          /published-video|daily-video|no-vtt-video|practices\/|example\.test|captions\.vtt|clip\.mp4/
+        );
+      } finally {
+        console.error = original;
+      }
+    }
+
+    await expectFail(
+      {
+        method: "GET",
+        url: "/api/member/practice-play?slug=missing-video&captions=1",
+        query: { path: ["practice-play"], slug: "missing-video", captions: "1" },
+        headers: memberHeaders()
+      },
+      404,
+      "not_published"
+    );
+
+    const locked = await store.createPractice({
+      slug: "daily-video",
+      title: "Daily Video",
+      duration_seconds: 40,
+      access_level: "daily_member",
+      language: "en",
+      publication_status: "published",
+      is_published: true,
+      metadata: { content_type: "video" }
+    });
+    await store.upsertPracticeMedia({
+      practice_id: locked.id,
+      streaming_file_key: "practices/" + locked.id + "/v1/clip.mp4",
+      transcript_key: "practices/" + locked.id + "/v1/captions.vtt",
+      rights_confirmed: true,
+      approved_by: STAFF_ID
+    });
+    await expectFail(
+      {
+        method: "GET",
+        url: "/api/member/practice-play?slug=daily-video&captions=1",
+        query: { path: ["practice-play"], slug: "daily-video", captions: "1" },
+        headers: memberHeaders()
+      },
+      403,
+      "no_access"
+    );
+
+    const noVtt = await store.createPractice({
+      slug: "no-vtt-video",
+      title: "No VTT Video",
+      duration_seconds: 40,
+      access_level: "open",
+      language: "en",
+      publication_status: "published",
+      is_published: true,
+      metadata: { content_type: "video" }
+    });
+    await store.upsertPracticeMedia({
+      practice_id: noVtt.id,
+      streaming_file_key: "practices/" + noVtt.id + "/v1/clip.mp4",
+      rights_confirmed: true,
+      approved_by: STAFF_ID
+    });
+    await expectFail(
+      {
+        method: "GET",
+        url: "/api/member/practice-play?slug=no-vtt-video&captions=1",
+        query: { path: ["practice-play"], slug: "no-vtt-video", captions: "1" },
+        headers: memberHeaders()
+      },
+      404,
+      "no_caption_key"
+    );
+
+    runtime.downloadPracticeCaptionText = async () => {
+      throw new Error("storage down");
+    };
+    await expectFail(
+      {
+        method: "GET",
+        url: "/api/member/practice-play?slug=published-video&captions=1",
+        query: { path: ["practice-play"], slug: "published-video", captions: "1" },
+        headers: memberHeaders()
+      },
+      502,
+      "storage_error"
+    );
+
+    runtime.downloadPracticeCaptionText = async () => "plain text without a header";
+    await expectFail(
+      {
+        method: "GET",
+        url: "/api/member/practice-play?slug=published-video&captions=1",
+        query: { path: ["practice-play"], slug: "published-video", captions: "1" },
+        headers: memberHeaders()
+      },
+      404,
+      "not_webvtt"
+    );
+
+    runtime.downloadPracticeCaptionText = async () => {
+      const err = new Error("caption_too_large");
+      err.code = "caption_too_large";
+      throw err;
+    };
+    await expectFail(
+      {
+        method: "GET",
+        url: "/api/member/practice-play?slug=published-video&captions=1",
+        query: { path: ["practice-play"], slug: "published-video", captions: "1" },
+        headers: memberHeaders()
+      },
+      502,
+      "too_large"
+    );
+  });
+
   test("player page has a video element, captions track, no autoplay, and still counts real time", () => {
     const html = fs.readFileSync(path.join(root, "app/practices/player/index.html"), "utf8");
     const js = fs.readFileSync(path.join(root, "js/practice-player.js"), "utf8");
@@ -507,6 +684,14 @@ describe("video play API and player markup", () => {
     assert.equal(player.countRealPlaybackDelta(4, 5, false, true), 1);
     const htmlNote = fs.readFileSync(path.join(root, "app/practices/player/index.html"), "utf8");
     assert.match(htmlNote, /data-player-captions-note/);
+    const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
+    assert.match(css, /\.player-page\s*\{[^}]*min-width:\s*0/);
+    assert.match(css, /\.aplay\s*\{[^}]*min-width:\s*0/);
+    assert.match(css, /\.aplay-live\s*\{[^}]*max-width:\s*100%/);
+    assert.match(css, /\.aplay-video-stage\s*\{[^}]*overflow:\s*hidden/);
+    assert.match(css, /\.aplay-video-stage video\s*\{[^}]*object-fit:\s*contain/);
+    assert.match(css, /max-height:\s*min\(70vh,\s*480px\)/);
+    assert.match(css, /max-height:\s*min\(60vh,\s*420px\)/);
     const adminJs = fs.readFileSync(path.join(root, "js/admin-practices.js"), "utf8");
     assert.match(adminJs, /form\.media_kind\.disabled = !!practice\.content_type_locked/);
     const headers = fs.readFileSync(path.join(root, "api/_lib/security-headers.js"), "utf8");

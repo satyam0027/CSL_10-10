@@ -13,7 +13,7 @@ const {
 const { noStore, methodNotAllowed } = require("../../_lib/http");
 const { applySecurityHeaders } = require("../../_lib/security-headers");
 const { requireSignedIn } = require("../../_lib/authorize");
-const { createPracticePlayService } = require("../../_lib/practice-play-service");
+const { createPracticePlayService, logCaptionFailure } = require("../../_lib/practice-play-service");
 const storage = require("../../_lib/practice-media-storage");
 const { createClient } = require("@supabase/supabase-js");
 
@@ -117,7 +117,12 @@ module.exports = async function handler(req, res) {
   if (req.method === "GET") {
     if (captionsRequested(req)) {
       const captions = await play.issueCaptions(resolved.user, slugFromReq(req));
-      if (!captions.ok) return json(res, captions.status, captions.body);
+      if (!captions.ok) {
+        const reason =
+          captions.body && captions.body.error ? String(captions.body.error) : "storage_error";
+        logCaptionFailure(reason);
+        return json(res, captions.status, captions.body);
+      }
       return textVtt(res, captions.status, captions.text);
     }
     const result = await play.issueLink(resolved.user, slugFromReq(req), { refresh: false });
