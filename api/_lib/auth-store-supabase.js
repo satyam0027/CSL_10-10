@@ -4,6 +4,86 @@ function quotePostgrestFilterValue(value) {
   return '"' + String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
 }
 
+// Part 7 learning modules (learning_items with item_kind = 'module').
+const MODULE_COLUMNS = [
+  "id",
+  "slug",
+  "title",
+  "summary",
+  "item_kind",
+  "is_published",
+  "sort_order",
+  "created_at",
+  "updated_at",
+  "module_code",
+  "sequence_number",
+  "language",
+  "knowledge_domain_id",
+  "publication_status",
+  "access_level",
+  "estimated_minutes",
+  "main_media_kind",
+  "youtube_video_id",
+  "media_id",
+  "written_content",
+  "key_insights",
+  "reflection_questions",
+  "daily_action",
+  "references_list",
+  "knowledge_types",
+  "author_name",
+  "reviewer_name",
+  "expert_review_required",
+  "expert_type",
+  "expert_reviewer_name",
+  "last_reviewed_at",
+  "rights_confirmed",
+  "approved_by",
+  "approved_at",
+  "content_version",
+  "published_at",
+  "translation_group_id"
+].join(",");
+
+const MODULE_LIST_COLUMNS =
+  "id,slug,title,module_code,sequence_number,language,knowledge_domain_id,publication_status,access_level,content_version,published_at,updated_at";
+
+// is_published is never written directly: the database derives it from publication_status.
+const MODULE_UPDATABLE = [
+  "title",
+  "summary",
+  "language",
+  "knowledge_domain_id",
+  "estimated_minutes",
+  "main_media_kind",
+  "youtube_video_id",
+  "written_content",
+  "key_insights",
+  "reflection_questions",
+  "daily_action",
+  "references_list",
+  "knowledge_types",
+  "author_name",
+  "reviewer_name",
+  "expert_review_required",
+  "expert_type",
+  "expert_reviewer_name",
+  "last_reviewed_at",
+  "rights_confirmed",
+  "publication_status",
+  "approved_by",
+  "approved_at",
+  "content_version"
+];
+
+const MODULE_LINK_TABLES = {
+  dimensions: { table: "learning_item_dimensions", column: "dimension_id" },
+  practices: { table: "learning_item_practices", column: "practice_id" },
+  related: { table: "learning_item_related", column: "related_item_id" }
+};
+
+const REVISION_LIST_COLUMNS = "id,learning_item_id,version,change_summary,edited_by,approved_by,created_at";
+
 function createSupabaseAuthStore(client) {
   return {
     async findVerifiedContactByEmail(email) {
@@ -880,6 +960,240 @@ function createSupabaseAuthStore(client) {
         .maybeSingle();
       if (error) throw error;
       return data || null;
+    },
+
+    async listModulesAdmin(opts) {
+      const limit = (opts && opts.limit) || 500;
+      let query = client.from("learning_items").select(MODULE_LIST_COLUMNS).eq("item_kind", "module");
+      if (opts && opts.status) query = query.eq("publication_status", opts.status);
+      if (opts && opts.knowledge_domain_id) {
+        query = query.eq("knowledge_domain_id", opts.knowledge_domain_id);
+      }
+      const { data, error } = await query.order("sequence_number", { ascending: true }).limit(limit);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async getModuleById(moduleId) {
+      const { data, error } = await client
+        .from("learning_items")
+        .select(MODULE_COLUMNS)
+        .eq("id", moduleId)
+        .eq("item_kind", "module")
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async findLearningItemBySlug(slug) {
+      const { data, error } = await client
+        .from("learning_items")
+        .select("id,slug,item_kind")
+        .eq("slug", slug)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async findLearningItemBySequence(sequenceNumber) {
+      const { data, error } = await client
+        .from("learning_items")
+        .select("id,sequence_number,module_code")
+        .eq("sequence_number", sequenceNumber)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async findLearningItemByModuleCode(moduleCode) {
+      const { data, error } = await client
+        .from("learning_items")
+        .select("id,sequence_number,module_code")
+        .eq("module_code", moduleCode)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async getMaxSequenceNumber() {
+      const { data, error } = await client
+        .from("learning_items")
+        .select("sequence_number")
+        .not("sequence_number", "is", null)
+        .order("sequence_number", { ascending: false })
+        .limit(1);
+      if (error) throw error;
+      const row = (data || [])[0];
+      return row && row.sequence_number != null ? Number(row.sequence_number) : 0;
+    },
+
+    async createModule(row) {
+      const { data, error } = await client
+        .from("learning_items")
+        .insert({
+          slug: row.slug,
+          title: row.title,
+          item_kind: "module",
+          publication_status: "draft",
+          access_level: "free_member",
+          language: row.language,
+          knowledge_domain_id: row.knowledge_domain_id || null,
+          sequence_number: row.sequence_number,
+          module_code: row.module_code,
+          sort_order: row.sequence_number,
+          main_media_kind: "none",
+          content_version: 1,
+          metadata: {},
+          updated_at: new Date().toISOString()
+        })
+        .select(MODULE_COLUMNS)
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    /**
+     * Returns null when no row matched (wrong id, or the expected status /
+     * content_version no longer match because someone else saved first).
+     */
+    async updateModule(moduleId, patch, opts) {
+      const payload = { updated_at: new Date().toISOString() };
+      MODULE_UPDATABLE.forEach(function (key) {
+        if (patch && Object.prototype.hasOwnProperty.call(patch, key)) payload[key] = patch[key];
+      });
+      let query = client
+        .from("learning_items")
+        .update(payload)
+        .eq("id", moduleId)
+        .eq("item_kind", "module");
+      if (opts && opts.expected_status) query = query.eq("publication_status", opts.expected_status);
+      if (opts && opts.expected_content_version != null) {
+        query = query.eq("content_version", opts.expected_content_version);
+      }
+      const { data, error } = await query.select(MODULE_COLUMNS).maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async listModuleLinks(moduleId) {
+      const out = { dimension_ids: [], practice_ids: [], related_ids: [] };
+      const plan = [
+        ["dimensions", "dimension_ids"],
+        ["practices", "practice_ids"],
+        ["related", "related_ids"]
+      ];
+      for (let i = 0; i < plan.length; i += 1) {
+        const cfg = MODULE_LINK_TABLES[plan[i][0]];
+        const { data, error } = await client
+          .from(cfg.table)
+          .select(cfg.column)
+          .eq("learning_item_id", moduleId);
+        if (error) throw error;
+        out[plan[i][1]] = (data || []).map(function (row) {
+          return row[cfg.column];
+        });
+      }
+      return out;
+    },
+
+    /**
+     * Replace one link set. New rows go in first (ON CONFLICT DO NOTHING), then
+     * rows outside the new set are removed, so a failure part-way leaves a
+     * superset rather than losing links.
+     */
+    async replaceModuleLinkSet(moduleId, kind, ids) {
+      const cfg = MODULE_LINK_TABLES[kind];
+      if (!cfg) throw new Error("unknown_link_kind");
+      const list = Array.isArray(ids) ? ids : [];
+      if (list.length) {
+        const rows = list.map(function (value) {
+          const row = { learning_item_id: moduleId };
+          row[cfg.column] = value;
+          return row;
+        });
+        const { error: insertError } = await client
+          .from(cfg.table)
+          .upsert(rows, { onConflict: "learning_item_id," + cfg.column, ignoreDuplicates: true });
+        if (insertError) throw insertError;
+        const { error: deleteError } = await client
+          .from(cfg.table)
+          .delete()
+          .eq("learning_item_id", moduleId)
+          .not(cfg.column, "in", "(" + list.map(quotePostgrestFilterValue).join(",") + ")");
+        if (deleteError) throw deleteError;
+        return;
+      }
+      const { error } = await client.from(cfg.table).delete().eq("learning_item_id", moduleId);
+      if (error) throw error;
+    },
+
+    async listKnowledgeDomains() {
+      const { data, error } = await client
+        .from("knowledge_domains")
+        .select("id,slug,title_en,title_hi,sort_order")
+        .order("sort_order", { ascending: true });
+      if (error) throw error;
+      return data || [];
+    },
+
+    async listHosDimensions() {
+      const { data, error } = await client
+        .from("hos_dimensions")
+        .select("id,key,title_en,title_hi,sort_order")
+        .order("sort_order", { ascending: true });
+      if (error) throw error;
+      return data || [];
+    },
+
+    async listPracticePublicationByIds(ids) {
+      const list = Array.isArray(ids) ? ids : [];
+      if (!list.length) return [];
+      const { data, error } = await client
+        .from("practices")
+        .select("id,slug,title,publication_status")
+        .in("id", list);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async listLearningItemKindsByIds(ids) {
+      const list = Array.isArray(ids) ? ids : [];
+      if (!list.length) return [];
+      const { data, error } = await client
+        .from("learning_items")
+        .select("id,slug,title,item_kind,publication_status")
+        .in("id", list);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async listKnowledgeRevisions(moduleId, opts) {
+      const { data, error } = await client
+        .from("knowledge_revisions")
+        .select(REVISION_LIST_COLUMNS)
+        .eq("learning_item_id", moduleId)
+        .order("version", { ascending: false })
+        .limit((opts && opts.limit) || 50);
+      if (error) throw error;
+      return data || [];
+    },
+
+    /** knowledge_revisions is INSERT/SELECT only: plain insert, never upsert. */
+    async insertKnowledgeRevision(row) {
+      const { data, error } = await client
+        .from("knowledge_revisions")
+        .insert({
+          learning_item_id: row.learning_item_id,
+          version: row.version,
+          change_summary: row.change_summary || null,
+          snapshot: row.snapshot || {},
+          edited_by: row.edited_by || null,
+          approved_by: row.approved_by || null
+        })
+        .select("id,learning_item_id,version,created_at")
+        .single();
+      if (error) throw error;
+      return data;
     },
 
     async listRecommendationTargets(opts) {

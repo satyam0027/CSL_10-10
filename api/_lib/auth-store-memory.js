@@ -6,6 +6,66 @@ function id() {
   return crypto.randomUUID();
 }
 
+// Mirrors the Part 7 seed migrations (knowledge_domains, hos_dimensions).
+const KNOWLEDGE_DOMAIN_SEED = [
+  ["understanding-the-human-being", "Understanding the Human Being", "मनुष्य को समझना"],
+  ["living-well", "Living Well", "बेहतर जीवन जीना"],
+  ["meaning-and-inner-development", "Meaning and Inner Development", "जीवन का अर्थ और आंतरिक विकास"],
+  ["relationships-and-society", "Relationships and Society", "रिश्ते और समाज"],
+  ["future-and-contribution", "Future and Contribution", "भविष्य और योगदान"]
+];
+const HOS_DIMENSION_SEED = [
+  ["body", "Body"],
+  ["mind", "Mind"],
+  ["emotion", "Emotion"],
+  ["energy", "Energy"],
+  ["relationships", "Relationships"],
+  ["purpose", "Purpose"],
+  ["work", "Work & Wealth"],
+  ["consciousness", "Consciousness"],
+  ["legacy", "Legacy"]
+];
+const MEMORY_MODULE_UPDATABLE = [
+  "title",
+  "summary",
+  "language",
+  "knowledge_domain_id",
+  "estimated_minutes",
+  "main_media_kind",
+  "youtube_video_id",
+  "written_content",
+  "key_insights",
+  "reflection_questions",
+  "daily_action",
+  "references_list",
+  "knowledge_types",
+  "author_name",
+  "reviewer_name",
+  "expert_review_required",
+  "expert_type",
+  "expert_reviewer_name",
+  "last_reviewed_at",
+  "rights_confirmed",
+  "publication_status",
+  "approved_by",
+  "approved_at",
+  "content_version"
+];
+
+function uniqueViolation(constraint) {
+  const err = new Error("duplicate key value violates unique constraint \"" + constraint + "\"");
+  err.code = "23505";
+  return err;
+}
+
+function cloneModuleRow(row) {
+  const out = { ...row };
+  ["key_insights", "reflection_questions", "references_list", "knowledge_types"].forEach(function (key) {
+    if (Array.isArray(row[key])) out[key] = row[key].slice();
+  });
+  return out;
+}
+
 function monthBoundsUtc(pMonth) {
   const raw = String(pMonth || "").slice(0, 10);
   const start = new Date(raw + "T00:00:00.000Z");
@@ -904,6 +964,278 @@ function createMemoryAuthStore() {
         if (row.slug === slug) return { ...row };
       }
       return null;
+    },
+
+    _taxonomy() {
+      if (!this._knowledgeDomains) {
+        this._knowledgeDomains = KNOWLEDGE_DOMAIN_SEED.map(function (row, index) {
+          return { id: id(), slug: row[0], title_en: row[1], title_hi: row[2], sort_order: index + 1 };
+        });
+      }
+      if (!this._hosDimensions) {
+        this._hosDimensions = HOS_DIMENSION_SEED.map(function (row, index) {
+          return { id: id(), key: row[0], title_en: row[1], title_hi: null, sort_order: index + 1 };
+        });
+      }
+      return { domains: this._knowledgeDomains, dimensions: this._hosDimensions };
+    },
+
+    _moduleLinks() {
+      if (!this._learningItemLinks) {
+        this._learningItemLinks = { dimensions: new Map(), practices: new Map(), related: new Map() };
+      }
+      return this._learningItemLinks;
+    },
+
+    async listKnowledgeDomains() {
+      return this._taxonomy().domains.map(function (row) {
+        return { ...row };
+      });
+    },
+
+    async listHosDimensions() {
+      return this._taxonomy().dimensions.map(function (row) {
+        return { ...row };
+      });
+    },
+
+    async listModulesAdmin(opts) {
+      const map = this._learningItems || (this._learningItems = new Map());
+      const limit = (opts && opts.limit) || 500;
+      return Array.from(map.values())
+        .filter(function (row) {
+          if (row.item_kind !== "module") return false;
+          if (opts && opts.status && row.publication_status !== opts.status) return false;
+          if (opts && opts.knowledge_domain_id && row.knowledge_domain_id !== opts.knowledge_domain_id) {
+            return false;
+          }
+          return true;
+        })
+        .sort(function (a, b) {
+          return (a.sequence_number || 0) - (b.sequence_number || 0);
+        })
+        .slice(0, limit)
+        .map(cloneModuleRow);
+    },
+
+    async getModuleById(moduleId) {
+      const map = this._learningItems || (this._learningItems = new Map());
+      const row = map.get(moduleId);
+      return row && row.item_kind === "module" ? cloneModuleRow(row) : null;
+    },
+
+    async findLearningItemBySlug(slug) {
+      const map = this._learningItems || (this._learningItems = new Map());
+      for (const row of map.values()) {
+        if (row.slug === slug) return { id: row.id, slug: row.slug, item_kind: row.item_kind };
+      }
+      return null;
+    },
+
+    async findLearningItemBySequence(sequenceNumber) {
+      const map = this._learningItems || (this._learningItems = new Map());
+      for (const row of map.values()) {
+        if (row.sequence_number != null && Number(row.sequence_number) === Number(sequenceNumber)) {
+          return { id: row.id, sequence_number: row.sequence_number, module_code: row.module_code || null };
+        }
+      }
+      return null;
+    },
+
+    async findLearningItemByModuleCode(moduleCode) {
+      const map = this._learningItems || (this._learningItems = new Map());
+      for (const row of map.values()) {
+        if (row.module_code === moduleCode) {
+          return { id: row.id, sequence_number: row.sequence_number, module_code: row.module_code };
+        }
+      }
+      return null;
+    },
+
+    async getMaxSequenceNumber() {
+      const map = this._learningItems || (this._learningItems = new Map());
+      let max = 0;
+      for (const row of map.values()) {
+        if (row.sequence_number != null && Number(row.sequence_number) > max) max = Number(row.sequence_number);
+      }
+      return max;
+    },
+
+    async createModule(row) {
+      const map = this._learningItems || (this._learningItems = new Map());
+      for (const existing of map.values()) {
+        if (existing.slug === row.slug) throw uniqueViolation("learning_items_slug_unique");
+        if (existing.sequence_number != null && Number(existing.sequence_number) === Number(row.sequence_number)) {
+          throw uniqueViolation("learning_items_sequence_number_uidx");
+        }
+        if (existing.module_code && existing.module_code === row.module_code) {
+          throw uniqueViolation("learning_items_module_code_uidx");
+        }
+      }
+      const now = new Date().toISOString();
+      const item = {
+        id: id(),
+        slug: row.slug,
+        title: row.title,
+        summary: null,
+        item_kind: "module",
+        is_published: false,
+        sort_order: row.sequence_number,
+        metadata: {},
+        created_at: now,
+        updated_at: now,
+        module_code: row.module_code,
+        sequence_number: row.sequence_number,
+        language: row.language,
+        knowledge_domain_id: row.knowledge_domain_id || null,
+        publication_status: "draft",
+        access_level: "free_member",
+        estimated_minutes: null,
+        main_media_kind: "none",
+        youtube_video_id: null,
+        media_id: null,
+        written_content: null,
+        key_insights: null,
+        reflection_questions: null,
+        daily_action: null,
+        references_list: null,
+        knowledge_types: null,
+        author_name: null,
+        reviewer_name: null,
+        expert_review_required: false,
+        expert_type: null,
+        expert_reviewer_name: null,
+        last_reviewed_at: null,
+        rights_confirmed: false,
+        approved_by: null,
+        approved_at: null,
+        content_version: 1,
+        published_at: null,
+        translation_group_id: null
+      };
+      map.set(item.id, item);
+      return cloneModuleRow(item);
+    },
+
+    async updateModule(moduleId, patch, opts) {
+      const map = this._learningItems || (this._learningItems = new Map());
+      const existing = map.get(moduleId);
+      if (!existing || existing.item_kind !== "module") return null;
+      if (opts && opts.expected_status && existing.publication_status !== opts.expected_status) return null;
+      if (
+        opts &&
+        opts.expected_content_version != null &&
+        Number(existing.content_version) !== Number(opts.expected_content_version)
+      ) {
+        return null;
+      }
+      const next = { ...existing, updated_at: new Date().toISOString() };
+      MEMORY_MODULE_UPDATABLE.forEach(function (key) {
+        if (patch && Object.prototype.hasOwnProperty.call(patch, key)) {
+          next[key] = Array.isArray(patch[key]) ? patch[key].slice() : patch[key];
+        }
+      });
+      // Same as learning_items_a_sync_publication_trg.
+      next.is_published = next.publication_status === "published";
+      if (next.is_published && !next.published_at) next.published_at = new Date().toISOString();
+      map.set(moduleId, next);
+      return cloneModuleRow(next);
+    },
+
+    async listModuleLinks(moduleId) {
+      const links = this._moduleLinks();
+      return {
+        dimension_ids: Array.from(links.dimensions.get(moduleId) || []),
+        practice_ids: Array.from(links.practices.get(moduleId) || []),
+        related_ids: Array.from(links.related.get(moduleId) || [])
+      };
+    },
+
+    async replaceModuleLinkSet(moduleId, kind, ids) {
+      const links = this._moduleLinks();
+      if (!links[kind]) throw new Error("unknown_link_kind");
+      links[kind].set(moduleId, new Set(Array.isArray(ids) ? ids : []));
+    },
+
+    async listPracticePublicationByIds(ids) {
+      const map = this._practices || (this._practices = new Map());
+      const wanted = Array.isArray(ids) ? ids : [];
+      return wanted
+        .map(function (practiceId) {
+          return map.get(practiceId);
+        })
+        .filter(Boolean)
+        .map(function (row) {
+          return {
+            id: row.id,
+            slug: row.slug,
+            title: row.title,
+            publication_status: row.publication_status
+          };
+        });
+    },
+
+    async listLearningItemKindsByIds(ids) {
+      const map = this._learningItems || (this._learningItems = new Map());
+      const wanted = Array.isArray(ids) ? ids : [];
+      return wanted
+        .map(function (itemId) {
+          return map.get(itemId);
+        })
+        .filter(Boolean)
+        .map(function (row) {
+          return {
+            id: row.id,
+            slug: row.slug,
+            title: row.title,
+            item_kind: row.item_kind,
+            publication_status: row.publication_status || null
+          };
+        });
+    },
+
+    async listKnowledgeRevisions(moduleId, opts) {
+      const rows = this._knowledgeRevisions || (this._knowledgeRevisions = []);
+      return rows
+        .filter(function (row) {
+          return row.learning_item_id === moduleId;
+        })
+        .sort(function (a, b) {
+          return b.version - a.version;
+        })
+        .slice(0, (opts && opts.limit) || 50)
+        .map(function (row) {
+          return {
+            id: row.id,
+            learning_item_id: row.learning_item_id,
+            version: row.version,
+            change_summary: row.change_summary,
+            edited_by: row.edited_by,
+            approved_by: row.approved_by,
+            created_at: row.created_at
+          };
+        });
+    },
+
+    /** Append-only, like the table: there is no update or delete method. */
+    async insertKnowledgeRevision(row) {
+      const rows = this._knowledgeRevisions || (this._knowledgeRevisions = []);
+      const clash = rows.some(function (existing) {
+        return existing.learning_item_id === row.learning_item_id && existing.version === row.version;
+      });
+      if (clash) throw uniqueViolation("knowledge_revisions_item_version_unique");
+      const entry = {
+        id: id(),
+        learning_item_id: row.learning_item_id,
+        version: row.version,
+        change_summary: row.change_summary || null,
+        snapshot: JSON.parse(JSON.stringify(row.snapshot || {})),
+        edited_by: row.edited_by || null,
+        approved_by: row.approved_by || null,
+        created_at: new Date().toISOString()
+      };
+      rows.push(entry);
+      return { id: entry.id, learning_item_id: entry.learning_item_id, version: entry.version, created_at: entry.created_at };
     },
 
     async listRecommendationMapActive(opts) {

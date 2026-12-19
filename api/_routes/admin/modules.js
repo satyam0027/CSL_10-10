@@ -1,0 +1,163 @@
+"use strict";
+
+const {
+  getRuntime,
+  guardPost,
+  json,
+  readJsonBody,
+  sessionTokenFromReq,
+  sessionOptsFromReq,
+  maybeRenewSessionCookie,
+  hitApiRateLimit,
+  logDeviceMismatch
+} = require("../../_lib/runtime");
+const { noStore, methodNotAllowed } = require("../../_lib/http");
+const { actorFromResolved, requirePermission } = require("../../_lib/authorize");
+const { mfaSessionFailure } = require("../../_lib/auth-service");
+const { createAdminModulesService } = require("../../_lib/admin-modules-service");
+const { safeLog } = require("../../_lib/safe-log");
+
+/**
+ * Admin learning modules CMS — single segment /api/admin/modules (no rewrite).
+ * GET  ?id=               one module with links and revision list
+ * GET  ?status=&domain=   list
+ * POST action — create | save | set_links | submit_for_review | publish |
+ *               unpublish | archive | back_to_draft
+ */
+
+// Written content may be 20,000 characters; Hindi is 3 bytes a character in UTF-8.
+const MODULE_BODY_LIMIT = 160000;
+
+const MODULE_PERMISSIONS = ["module:edit", "module:review", "module:publish"];
+
+const ACTION_PERMISSIONS = {
+  create: "module:edit",
+  save: "module:edit",
+  set_links: "module:edit",
+  submit_for_review: "module:edit",
+  back_to_draft: "module:review",
+  publish: "module:publish",
+  unpublish: "module:publish",
+  archive: "module:publish"
+};
+
+function permissionForAction(action) {
+  return Object.prototype.hasOwnProperty.call(ACTION_PERMISSIONS, action)
+    ? ACTION_PERMISSIONS[action]
+    : null;
+}
+
+/** Staff MFA first (inside requirePermission), then at least one module permission. */
+function requireAnyModulePermission(actor) {
+  let firstDenied = null;
+  for (let i = 0; i < MODULE_PERMISSIONS.length; i += 1) {
+    const denied = requirePermission(actor, MODULE_PERMISSIONS[i]);
+    if (!denied) return null;
+    if (!firstDenied) firstDenied = denied;
+  }
+  return firstDenied;
+}
+
+function queryValue(req, key) {
+  if (req.query && req.query[key] != null && req.query[key] !== "") {
+    const raw = req.query[key];
+    return String(Array.isArray(raw) ? raw[0] : raw);
+  }
+  try {
+    const url = new URL(req.url || "/", "http://localhost");
+    return String(url.searchParams.get(key) || "");
+  } catch (_err) {
+    return "";
+  }
+}
+
+function errorCode(err) {
+  const code = err && err.code ? String(err.code) : "";
+  return /^[A-Za-z0-9_]{1,16}$/.test(code) ? code : "unknown";
+}
+
+async function runAction(service, actor, action, body) {
+  const moduleId = body.id || body.module_id;
+  if (action === "create") return service.createModule(actor, body);
+  if (action === "save") return service.saveModule(actor, moduleId, body);
+  if (action === "set_links") return service.setLinks(actor, moduleId, body);
+  if (action === "submit_for_review") return service.submitForReview(actor, moduleId, body);
+  if (action === "publish") return service.publish(actor, moduleId, body);
+  if (action === "unpublish") return service.unpublish(actor, moduleId, body);
+  if (action === "archive") return service.archive(actor, moduleId);
+  if (action === "back_to_draft") return service.backToDraft(actor, moduleId);
+  throw new Error("unmapped_action");
+}
+
+module.exports = async function handler(req, res) {
+  noStore(res);
+  const runtime = getRuntime();
+  const { env, auth, store } = runtime;
+  if (!hitApiRateLimit(req, res, runtime)) return;
+
+  const token = sessionTokenFromReq(req);
+  const resolved = await auth.resolveSession(token, sessionOptsFromReq(req));
+  maybeRenewSessionCookie(res, env, resolved, token);
+
+  if (!resolved.signed_in) {
+    if (resolved.reason === "device_mismatch") {
+      await logDeviceMismatch(req, runtime, "admin/modules");
+    }
+    const denied = mfaSessionFailure(resolved);
+    return json(res, denied.status, denied.body);
+  }
+
+  const roleRows = store.listRoleGrants ? await store.listRoleGrants(resolved.user.id) : [];
+  const actor = actorFromResolved(resolved, roleRows);
+
+  // Members, visitors, experts and staff without MFA stop here, before any module data is read.
+  const baseDenied = requireAnyModulePermission(actor);
+  if (baseDenied) return json(res, baseDenied.status, baseDenied.body);
+
+  if (req.method !== "GET" && req.method !== "POST") {
+    return methodNotAllowed(res, "GET, POST");
+  }
+
+  const service = createAdminModulesService({ store: store });
+
+  try {
+    if (req.method === "GET") {
+      const id = queryValue(req, "id");
+      const result = id
+        ? await service.getModule(id)
+        : await service.listModules({
+            status: queryValue(req, "status"),
+            domain: queryValue(req, "domain")
+          });
+      return json(res, result.status || 200, result.body);
+    }
+
+    if (!guardPost(req, res, env, { maxBody: MODULE_BODY_LIMIT })) return;
+    const body = readJsonBody(req) || {};
+    const action = String(body.action || "").trim();
+    const needed = permissionForAction(action);
+    if (!needed) {
+      return json(res, 400, {
+        ok: false,
+        error: "unknown_action",
+        message: "Unknown action.",
+        allowed: Object.keys(ACTION_PERMISSIONS)
+      });
+    }
+    const forbidden = requirePermission(actor, needed);
+    if (forbidden) return json(res, forbidden.status, forbidden.body);
+
+    const result = await runAction(service, actor, action, body);
+    return json(res, result.status || (result.ok ? 200 : 400), result.body);
+  } catch (err) {
+    safeLog("admin_modules:error", { error_code: errorCode(err) });
+    return json(res, 500, {
+      ok: false,
+      error: "server_error",
+      message: "Something went wrong. Nothing was changed unless the module shows otherwise. Reload and try again."
+    });
+  }
+};
+
+module.exports.permissionForAction = permissionForAction;
+module.exports.ACTION_PERMISSIONS = ACTION_PERMISSIONS;

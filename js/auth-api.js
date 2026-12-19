@@ -686,6 +686,25 @@
     return post("/api/admin/practices", body);
   }
 
+  async function adminModulesGet(params) {
+    var query = [];
+    ["id", "status", "domain"].forEach(function (key) {
+      if (params && params[key]) query.push(key + "=" + encodeURIComponent(params[key]));
+    });
+    var url = "/api/admin/modules" + (query.length ? "?" + query.join("&") : "");
+    var response = await fetch(url, {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
+    });
+    return parseJson(response);
+  }
+
+  function adminModulesPost(action, payload) {
+    var body = Object.assign({}, payload || {}, { action: action });
+    return post("/api/admin/modules", body);
+  }
+
   async function adminDiscomfortReportsGet() {
     var response = await fetch("/api/admin/practices?view=discomfort", {
       method: "GET",
@@ -801,6 +820,8 @@
     adminPracticesList: adminPracticesList,
     adminPracticeGet: adminPracticeGet,
     adminPracticesAction: adminPracticesAction,
+    adminModulesGet: adminModulesGet,
+    adminModulesPost: adminModulesPost,
     adminDiscomfortReportsGet: adminDiscomfortReportsGet,
     adminDiscomfortReviewedPost: adminDiscomfortReviewedPost,
     adminPracticeAnalyticsGet: adminPracticeAnalyticsGet,

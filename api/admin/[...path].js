@@ -7,7 +7,8 @@ const routeMap = {
   roles: require("../_routes/admin/roles"),
   settings: require("../_routes/admin/settings"),
   checkin: require("../_routes/admin/checkin"),
-  practices: require("../_routes/admin/practices")
+  practices: require("../_routes/admin/practices"),
+  modules: require("../_routes/admin/modules")
 };
 
 module.exports = createCatchAllDispatcher(routeMap, {

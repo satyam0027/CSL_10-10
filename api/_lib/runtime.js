@@ -214,13 +214,13 @@ function clearSessionCookie(res, env) {
   void env;
 }
 
-function guardMutation(req, res, env, allowMethods) {
+function guardMutation(req, res, env, allowMethods, options) {
   const allowed = allowMethods || ["POST"];
   if (allowed.indexOf(req.method) === -1) {
     methodNotAllowed(res, allowed.join(", "));
     return false;
   }
-  if (bodyTooLarge(req)) {
+  if (bodyTooLarge(req, options && options.maxBody)) {
     json(res, 413, { ok: false, error: "too_large" });
     return false;
   }
@@ -231,8 +231,8 @@ function guardMutation(req, res, env, allowMethods) {
   return true;
 }
 
-function guardPost(req, res, env) {
-  return guardMutation(req, res, env, ["POST"]);
+function guardPost(req, res, env, options) {
+  return guardMutation(req, res, env, ["POST"], options);
 }
 
 function hitApiRateLimit(req, res, runtime) {

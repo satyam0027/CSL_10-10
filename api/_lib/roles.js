@@ -65,6 +65,12 @@ const PERMISSIONS = {
   "practice:review": ["staff", "admin"],
   "practice:publish": ["staff", "admin"],
 
+  // Part 7 learning modules and IP register — no new roles; staff and admin only.
+  "module:edit": ["staff", "admin"],
+  "module:review": ["staff", "admin"],
+  "module:publish": ["staff", "admin"],
+  "ip:manage": ["staff", "admin"],
+
   "admin:console": ["admin"],
   "admin:owner": ["admin"],
   "admin:content": ["admin"],

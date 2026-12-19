@@ -53,11 +53,12 @@ function readJsonBody(req) {
   return {};
 }
 
-function bodyTooLarge(req) {
+function bodyTooLarge(req, maxBody) {
+  const limit = Number(maxBody) > 0 ? Number(maxBody) : MAX_BODY;
   const declared = Number(req.headers && req.headers["content-length"]);
-  if (Number.isFinite(declared) && declared > MAX_BODY) return true;
+  if (Number.isFinite(declared) && declared > limit) return true;
   try {
-    if (JSON.stringify(readJsonBody(req)).length > MAX_BODY) return true;
+    if (JSON.stringify(readJsonBody(req)).length > limit) return true;
   } catch (_err) {
     return true;
   }
