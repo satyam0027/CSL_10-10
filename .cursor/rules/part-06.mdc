@@ -2,7 +2,7 @@
 description: Part 6 Digital Practices Library rules
 alwaysApply: true
 ---
-- Work only on branch feature/part-6-practices. Never touch main.
+- Never push or merge to main. Work on the current Part's feature branch.
 - Never print, log or ask for secret keys. Secrets live only in .env.local and Vercel Preview.
 - Media goes in private Supabase Storage buckets behind a storage adapter. No AWS. No public media addresses.
 - Keep existing public URLs /guided-practices/<slug>.

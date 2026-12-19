@@ -1,0 +1,25 @@
+---
+description: Part 7 Human Transformation Learning Library rules
+alwaysApply: true
+---
+- Never push or merge to main. Work on feature/part-7-learning.
+- No AWS. Media only in the private Supabase Storage buckets behind the storage adapter. A YouTube video is stored as its 11-character id only (never a pasted URL) and played from youtube-nocookie.com.
+- Modules EXTEND the existing learning_items table (item_kind = 'module'). No separate modules table.
+- The 5 Knowledge Domains and the 9 HOS dimensions are separate structures; never merge or rename them without Sarvesh's approval. A module links to a domain with knowledge_domain_id (never domain_key; domain_key is the Part 5 check-in area).
+- Module codes CSL-KM-### and the 60-topic sequence number cannot change after creation; re-ordering is admin only.
+- Publish gate: the database enforces structure only (title, knowledge domain, at least one dimension, language, main media or written content, author, reviewer, last-reviewed date, rights confirmed, approval, and a named expert reviewer when expert review is required). Server code refuses text containing [REVIEW NEEDED], with a test.
+- Written content is limited Markdown only (no raw HTML), always escaped when shown.
+- Keep all existing public URLs. Sitemap stays generated and lists only published public pages. Member pages and unpublished items are noindex; drafts return 404 to the public.
+- No knowledge_articles table and no /knowledge/articles route in V1. The public articles are the existing /blog posts.
+- Test data only when APP_ENV=test. New modules use the zz- prefix; the existing test-learn-* seeds stay. Both are removed before production. Never mix test data with the real 60.
+- Bulk import: CSV UTF-8 only, max 500 rows and 1 MB, dry run first, creates drafts only.
+- Never store reflection answers. No health profiling. Nothing about a member goes to ad platforms. Analytics are anonymous (HMAC anon id): no names, emails or search text.
+- Row security enabled and forced on every new table. Members read only published modules and their own progress and saves.
+- Routes go into the existing catch-all files; function count stays at 12 or less (now 9). Every address with two or more segments needs a vercel.json rewrite with path=<route> and a routing test that simulates Vercel (original req.url kept, rewrite query merged into req.query).
+- The access field is access_level (open | free_member), default free_member. No payment or certificate code (that is Part 10).
+- Each module can carry knowledge-type labels (Established science, Emerging research, Ancient wisdom, Philosophical interpretation, Founder perspective, Expert experience, Practical exercise). Never present a spiritual idea as scientifically proven.
+- No new roles, only permissions: module:edit, module:review, module:publish, ip:manage on existing staff/admin.
+- Show every migration for review before applying; apply to csl-test only.
+- Unit tests with the in-memory store are not enough: add a store-double test that mimics PostgREST and checks select() columns against the migrations.
+- Before any push that changes a file in the service worker SHELL list, run npm run stamp and commit app/sw.js. Never add buildCommand to vercel.json.
+- Never print or ask for secrets or .env.local contents.

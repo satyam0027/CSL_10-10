@@ -145,7 +145,7 @@ const PRACTICE_SEEDS = [
 const LEARNING_SEEDS = [
   { slug: "test-learn-breath-basics", title: "Breath Basics (TEST)", item_kind: "article", sort_order: 1, tags: ["breath", "learning"] },
   { slug: "test-learn-nidra-intro", title: "Yoga Nidra Intro (TEST)", item_kind: "article", sort_order: 2, tags: ["sleep", "nidra", "learning"] },
-  { slug: "test-learn-daily-rhythm", title: "Daily Rhythm (TEST)", item_kind: "module", sort_order: 3, tags: ["growth", "learning"] },
+  { slug: "test-learn-daily-rhythm", title: "Daily Rhythm (TEST)", item_kind: "article", sort_order: 3, tags: ["growth", "learning"] },
   { slug: "test-learn-ayurveda-start", title: "Ayurveda Start (TEST)", item_kind: "article", sort_order: 4, tags: ["yoga_ayurveda", "learning"] },
   { slug: "test-learn-attention", title: "Attention Skills (TEST)", item_kind: "course_unit", sort_order: 5, tags: ["clarity", "learning"] },
   { slug: "test-learn-rest", title: "Rest Literacy (TEST)", item_kind: "article", sort_order: 6, tags: ["rest", "sleep", "learning"] }
