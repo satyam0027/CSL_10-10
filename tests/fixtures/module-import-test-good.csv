@@ -1,0 +1,7 @@
+sequence_number,title,language,knowledge_domain,hos_dimensions,summary,estimated_minutes,slug
+911,zz-Import Test One,en,understanding-the-human-being,body;mind,"Fake test row, with a comma in the summary.",10,
+912,zz-Import Test Two,en,living-well,emotion,,,
+913,zz-Import Test हिंदी परीक्षण,hi,meaning-and-inner-development,consciousness;purpose,नकली परीक्षण पंक्ति।,15,
+914,zz-Import Test Four,en,relationships-and-society,relationships;work,"Fake test row with ""quoted"" words.",,
+915,zz-Import Test Five,en,future-and-contribution,legacy,"Fake test row
+on two lines.",20,zz-import-test-five

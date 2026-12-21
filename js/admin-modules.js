@@ -95,6 +95,14 @@
     references: "references"
   };
   var LANGUAGE_LABELS = { en: "English", hi: "Hindi" };
+  var IMPORT_TEMPLATE =
+    "sequence_number,title,language,knowledge_domain,hos_dimensions,summary,estimated_minutes,slug";
+  var IMPORT_MAX_CHARS = 300000;
+  // A UTF-8 character is at most 3 bytes per JavaScript character, plus a 3-byte BOM.
+  var IMPORT_MAX_BYTES = IMPORT_MAX_CHARS * 3 + 3;
+  var IMPORT_TOO_BIG = "The file is too big. A CSV import can have at most 300,000 characters and 500 rows.";
+  var IMPORT_NOT_TEXT = "This does not look like a CSV text file. In your spreadsheet choose Save As, then CSV UTF-8.";
+  var IMPORT_NOT_UTF8 = "The file is not UTF-8 text. In your spreadsheet choose Save As, then CSV UTF-8, and try again.";
   var GATE_MESSAGE = "Sign in with a staff account that can edit learning modules. Staff accounts need MFA.";
 
   function $(scope, sel) {
@@ -483,6 +491,50 @@
     });
   }
 
+  function importProblemText(p) {
+    return (
+      (p.row ? "Line " + p.row : "File") + (p.column ? ", " + p.column : "") + ": " + (p.message || "Problem")
+    );
+  }
+
+  function templateHref() {
+    return "data:text/csv;charset=utf-8," + encodeURIComponent(IMPORT_TEMPLATE + "\n");
+  }
+
+  function readFileText(file) {
+    if (file && typeof file.text === "function") return file.text();
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        resolve(String(reader.result || ""));
+      };
+      reader.onerror = function () {
+        reject(reader.error);
+      };
+      reader.readAsText(file, "utf-8");
+    });
+  }
+
+  /** { text } or { error } with a message for the person. */
+  async function readImportFile(file) {
+    if (!file) return { error: "Choose a CSV file first." };
+    if (!/\.csv$/i.test(String(file.name || ""))) return { error: "Choose a .csv file saved as CSV UTF-8." };
+    if (Number(file.size) > IMPORT_MAX_BYTES) return { error: IMPORT_TOO_BIG };
+    var text;
+    try {
+      text = await readFileText(file);
+    } catch (_err) {
+      return { error: "The file could not be read. Choose it again." };
+    }
+    text = String(text || "");
+    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+    if (text.length > IMPORT_MAX_CHARS) return { error: IMPORT_TOO_BIG };
+    if (/\uFFFD/.test(text)) return { error: IMPORT_NOT_UTF8 };
+    if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(text)) return { error: IMPORT_NOT_TEXT };
+    if (!text.trim()) return { error: "The file is empty. It needs the header row and at least one data row." };
+    return { text: text };
+  }
+
   function renderProblems(doc, list, problems) {
     clear(list);
     (problems || []).forEach(function (p) {
@@ -507,7 +559,9 @@
       confirmAction: null,
       leave: null,
       busy: false,
-      pendingSecret: null
+      pendingSecret: null,
+      importText: null,
+      importBusy: false
     };
 
     var status = $(root, "[data-admin-status]");
@@ -611,6 +665,157 @@
       var reason = $(root, "[data-new-module-reason]");
       setText(reason, canEdit ? "" : PERMISSION_REASONS.edit);
       show(reason, !canEdit);
+      var checkBtn = $(root, "[data-import-check]");
+      if (checkBtn) checkBtn.disabled = !canEdit;
+      var importReason = $(root, "[data-import-reason]");
+      setText(importReason, canEdit ? "" : PERMISSION_REASONS.edit);
+      show(importReason, !canEdit);
+      if (!canEdit) setImportReady(false);
+    }
+
+    // ---- CSV import ----
+
+    var importSummary = $(root, "[data-import-summary]");
+    var importProblems = $(root, "[data-import-problems]");
+    var importMore = $(root, "[data-import-more]");
+
+    function setImportReady(on) {
+      var commitBtn = $(root, "[data-import-commit]");
+      if (commitBtn) commitBtn.disabled = !on;
+      if (!on) state.importText = null;
+    }
+
+    function importMessage(text) {
+      show($(root, "[data-import-results]"), true);
+      setText(importSummary, text);
+    }
+
+    function resetImportResults() {
+      show($(root, "[data-import-results]"), false);
+      setText(importSummary, "");
+      clear(importProblems);
+      setText(importMore, "");
+    }
+
+    function renderImportProblems(problems, total) {
+      clear(importProblems);
+      (problems || []).forEach(function (p) {
+        importProblems.appendChild(make(doc, "li", importProblemText(p)));
+      });
+      var listed = (problems || []).length;
+      setText(importMore, total > listed ? "Showing the first " + listed + " of " + total + " problems." : "");
+    }
+
+    function showImportFailure(res) {
+      var body = bodyOf(res);
+      show($(root, "[data-import-results]"), true);
+      if (authFailure(res, importSummary)) return;
+      if (res && res.status === 413) {
+        setText(importSummary, body.message || IMPORT_TOO_BIG);
+        return;
+      }
+      setText(importSummary, messageOf(res, "The file could not be checked. Try again."));
+      if (body.problems) renderImportProblems(body.problems, body.problem_total || body.problems.length);
+    }
+
+    function lineList(rows) {
+      return (rows || [])
+        .map(function (r) {
+          return typeof r === "object" ? r.row : r;
+        })
+        .join(", ");
+    }
+
+    async function runImportCheck() {
+      if (state.importBusy) return;
+      state.importBusy = true;
+      setImportReady(false);
+      resetImportResults();
+      try {
+        var fileInput = $(root, "[data-import-file]");
+        var file = fileInput && fileInput.files ? fileInput.files[0] : null;
+        var read = await readImportFile(file);
+        if (read.error) {
+          importMessage(read.error);
+          return;
+        }
+        importMessage("Checking the file…");
+        var res = await AuthApi.adminModulesPost("import_check", { csv_text: read.text });
+        if (!okResult(res)) {
+          showImportFailure(res);
+          return;
+        }
+        var data = bodyOf(res);
+        var c = data.counts || {};
+        renderImportProblems(data.problems, data.problem_total || 0);
+        if (!data.valid) {
+          importMessage(
+            data.problem_total +
+              (data.problem_total === 1 ? " problem" : " problems") +
+              " found. Fix the file and check it again. Nothing was imported."
+          );
+          return;
+        }
+        var skipped = c.already_imported
+          ? " " + c.already_imported + " already imported row" + (c.already_imported === 1 ? " will" : "s will") + " be skipped."
+          : "";
+        if (!c.will_create && !c.links_to_complete) {
+          importMessage("Nothing to import: every row is already imported.");
+          return;
+        }
+        state.importText = read.text;
+        setImportReady(true);
+        importMessage(
+          "No problems found. Ready to create " +
+            c.will_create +
+            " draft module" +
+            (c.will_create === 1 ? "." : "s.") +
+            skipped
+        );
+      } finally {
+        state.importBusy = false;
+      }
+    }
+
+    async function runImportCommit() {
+      if (state.importBusy || !state.importText) return;
+      state.importBusy = true;
+      var text = state.importText;
+      setImportReady(false);
+      clear(importProblems);
+      setText(importMore, "");
+      importMessage("Importing…");
+      try {
+        var res = await AuthApi.adminModulesPost("import_commit", { csv_text: text });
+        var body = bodyOf(res);
+        if (okResult(res)) {
+          var c = body.counts || {};
+          importMessage(
+            "Imported " +
+              c.created +
+              " draft module" +
+              (c.created === 1 ? "." : "s.") +
+              (c.already_imported ? " Skipped " + c.already_imported + " already imported." : "") +
+              (c.links_completed ? " Added missing dimensions to " + c.links_completed + "." : "")
+          );
+          await loadList();
+          return;
+        }
+        showImportFailure(res);
+        if (body.error === "import_incomplete") {
+          setText(
+            importMore,
+            "Created lines: " +
+              (lineList(body.created) || "none") +
+              ". Not created lines: " +
+              (lineList(body.not_created) || "none") +
+              "."
+          );
+          await loadList();
+        }
+      } finally {
+        state.importBusy = false;
+      }
     }
 
     async function loadList() {
@@ -1020,6 +1225,21 @@
     var newBtn = $(root, "[data-new-module]");
     if (newBtn) newBtn.addEventListener("click", openNew);
 
+    var templateLink = $(root, "[data-import-template]");
+    if (templateLink) templateLink.setAttribute("href", templateHref());
+
+    var importFile = $(root, "[data-import-file]");
+    if (importFile) {
+      importFile.addEventListener("change", function () {
+        setImportReady(false);
+        resetImportResults();
+      });
+    }
+    var importCheckBtn = $(root, "[data-import-check]");
+    if (importCheckBtn) importCheckBtn.addEventListener("click", runImportCheck);
+    var importCommitBtn = $(root, "[data-import-commit]");
+    if (importCommitBtn) importCommitBtn.addEventListener("click", runImportCommit);
+
     var newCancel = $(root, "[data-new-cancel]");
     if (newCancel) {
       newCancel.addEventListener("click", function () {
@@ -1134,6 +1354,8 @@
     renderPreview: renderPreview,
     buttonsForStatus: buttonsForStatus,
     collectFields: collectFields,
+    readImportFile: readImportFile,
+    IMPORT_TEMPLATE: IMPORT_TEMPLATE,
     STATUS_ACTIONS: STATUS_ACTIONS
   };
 });

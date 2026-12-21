@@ -160,6 +160,8 @@ describe("module permissions (no new roles)", () => {
       "archive",
       "back_to_draft",
       "create",
+      "import_check",
+      "import_commit",
       "preview",
       "publish",
       "save",
@@ -167,6 +169,8 @@ describe("module permissions (no new roles)", () => {
       "submit_for_review",
       "unpublish"
     ]);
+    assert.equal(modulesRoute.permissionForAction("import_check"), "module:edit");
+    assert.equal(modulesRoute.permissionForAction("import_commit"), "module:edit");
     assert.equal(modulesRoute.permissionForAction("publish"), "module:publish");
     assert.equal(modulesRoute.permissionForAction("back_to_draft"), "module:review");
     assert.equal(modulesRoute.permissionForAction("save"), "module:edit");
@@ -846,7 +850,9 @@ const MODULE_STORE_METHODS = [
   "findLearningItemByModuleCode",
   "listPracticePublicationByIds",
   "listLearningItemKindsByIds",
-  "listModuleLinkOptions"
+  "listModuleLinkOptions",
+  "findLearningItemsForImport",
+  "listModuleIdsWithDimensions"
 ];
 
 async function httpHarness() {
@@ -1139,6 +1145,18 @@ describe("Vercel-style routing for /api/admin/modules", () => {
     assert.equal(deeper.status, 404);
   });
 
+  test("the admin function keeps maxDuration 120 (CSV import makes about 3 calls per row) and the other entries are untouched", () => {
+    const vercel = JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "utf8"));
+    const fns = vercel.functions || {};
+    assert.ok(fns["api/admin/[...path].js"], "api/admin/[...path].js must stay in the functions block");
+    assert.equal(fns["api/admin/[...path].js"].maxDuration, 120);
+    assert.deepEqual(Object.keys(fns["api/admin/[...path].js"]), ["maxDuration"]);
+    assert.equal(fns["api/checkin/[...path].js"].includeFiles, "assets/{fonts/**,logo.png}");
+    assert.equal(fns["api/checkout/[...path].js"].includeFiles, "assets/{fonts/**,logo.png}");
+    assert.equal("buildCommand" in vercel, false);
+    assert.ok(fs.existsSync(path.join(root, "api/admin/[...path].js")), "the configured file exists");
+  });
+
   test("function count stays at 9 (limit 12)", () => {
     const apiDir = path.join(root, "api");
     const found = [];
@@ -1316,6 +1334,371 @@ describe("HTTP GET ?view=link_options and permissions", () => {
       const result = await h.call({ method: "GET", token: staff, url, query });
       assert.equal(result.status, 200, JSON.stringify(query) + " " + JSON.stringify(result.body));
       assert.ok(Array.isArray(result.body.modules) && Array.isArray(result.body.practices));
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Step 3: CSV bulk import (import_check / import_commit).
+
+const GOOD_CSV = fs.readFileSync(path.join(root, "tests/fixtures/module-import-test-good.csv"), "utf8");
+const BAD_CSV = fs.readFileSync(path.join(root, "tests/fixtures/module-import-test-bad.csv"), "utf8");
+const UNTERMINATED_CSV = fs.readFileSync(path.join(root, "tests/fixtures/module-import-test-unterminated.csv"), "utf8");
+const IMPORT_HEADER = "sequence_number,title,language,knowledge_domain,hos_dimensions";
+const WRITE_METHODS = ["createModule", "updateModule", "replaceModuleLinkSet", "insertKnowledgeRevision"];
+
+function spyStore(store) {
+  const calls = [];
+  for (const name of MODULE_STORE_METHODS.concat(["writeAuditLog"])) {
+    const real = store[name].bind(store);
+    store[name] = async (...args) => {
+      calls.push(name);
+      return real(...args);
+    };
+  }
+  return calls;
+}
+
+describe("CSV import: check is a dry run", () => {
+  test("the good fixture checks clean and nothing is written, audited or logged", async () => {
+    const ctx = makeService();
+    const calls = spyStore(ctx.store);
+    const result = await ctx.service.importCheck({ csv_text: GOOD_CSV });
+    assert.equal(result.status, 200, JSON.stringify(result.body));
+    assert.equal(result.body.valid, true);
+    assert.deepEqual(result.body.counts, { rows: 5, will_create: 5, already_imported: 0, links_to_complete: 0, errors: 0, rows_with_errors: 0 });
+    assert.deepEqual(result.body.problems, []);
+    assert.equal(calls.some((c) => WRITE_METHODS.includes(c) || c === "writeAuditLog"), false, calls.join(","));
+    assert.equal(ctx.audits.length, 0);
+    assert.equal(ctx.logs.length, 0);
+  });
+
+  test("the bad fixture lists every problem with its line and column", async () => {
+    const { service } = makeService();
+    const result = await service.importCheck({ csv_text: BAD_CSV });
+    assert.equal(result.body.valid, false);
+    assert.deepEqual(
+      result.body.problems.map((p) => [p.row, p.column]),
+      [[3, "sequence_number"], [4, "knowledge_domain"], [5, "hos_dimensions"], [6, "title"], [7, "language"]]
+    );
+    const text = result.body.problems.map((p) => p.message).join(" | ");
+    assert.match(text, /Sequence number 921 is also used on line 2/);
+    assert.match(text, /Unknown knowledge domain "not-a-domain"/);
+    assert.match(text, /Unknown HOS dimension key: spirit/);
+    assert.match(text, /Title is required/);
+    assert.match(text, /Language must be en or hi/);
+    assert.equal(result.body.counts.errors, 5);
+    assert.equal(result.body.counts.will_create, 1);
+  });
+
+  test("every row rule is collected, not only the first", async () => {
+    const { service } = makeService();
+    const csv =
+      IMPORT_HEADER + ",summary,estimated_minutes,slug\n" +
+      "0,,xx,nope,,,," + "\n" +
+      '1000,"' + "t".repeat(121) + '",hi,living-well,body;nope;zz,"' + "s".repeat(301) + '",601,Bad Slug\n' +
+      "abc,zz-Import Test Ok,en,living-well,body,,0,-bad-\n" +
+      "5,zz-Import Test Dup,en,living-well,body,,,zz-same\n" +
+      "6,ZZ-IMPORT TEST DUP,en,living-well,mind,,,zz-same\n";
+    const result = await service.importCheck({ csv_text: csv });
+    const pairs = result.body.problems.map((p) => p.row + ":" + p.column);
+    assert.deepEqual(pairs, [
+      "2:sequence_number", "2:title", "2:language", "2:knowledge_domain", "2:hos_dimensions",
+      "3:sequence_number", "3:title", "3:hos_dimensions", "3:summary", "3:estimated_minutes", "3:slug",
+      "4:sequence_number", "4:estimated_minutes", "4:slug",
+      "6:title", "6:slug"
+    ]);
+    assert.match(result.body.problems.find((p) => p.row === 3 && p.column === "hos_dimensions").message, /keys: nope, zz\./);
+  });
+
+  test("problems are capped at 100 with the true total", async () => {
+    const { service } = makeService();
+    const rows = Array.from({ length: 150 }, (_v, i) => (i + 1) + ",zz-Import Test Cap " + i + ",xx,living-well,body");
+    const result = await service.importCheck({ csv_text: IMPORT_HEADER + "\n" + rows.join("\n") });
+    assert.equal(result.body.problems.length, 100);
+    assert.equal(result.body.problem_total, 150);
+    assert.equal(result.body.counts.errors, 150);
+  });
+
+  test("file-level refusals: missing text, too big, too many rows, header-only, unterminated quote", async () => {
+    const { service } = makeService();
+    assert.equal((await service.importCheck({})).body.error, "csv_required");
+    assert.equal((await service.importCheck({ csv_text: 42 })).body.error, "csv_required");
+    const big = await service.importCheck({ csv_text: "x".repeat(300001) });
+    assert.equal(big.status, 413);
+    const many = await service.importCheck({ csv_text: IMPORT_HEADER + "\n" + "1,t,en,living-well,body\n".repeat(501) });
+    assert.equal(many.body.error, "too_many_rows");
+    const headerOnly = await service.importCheck({ csv_text: IMPORT_HEADER + "\n" });
+    assert.equal(headerOnly.body.valid, false);
+    assert.match(headerOnly.body.problems[0].message, /no data rows/);
+    const broken = await service.importCheck({ csv_text: UNTERMINATED_CSV });
+    assert.equal(broken.body.valid, false);
+    assert.equal(broken.body.problems[0].row, 2);
+    assert.match(broken.body.problems[0].message, /never closed/);
+    const unknown = await service.importCheck({ csv_text: "sequence_number,title,colour\n1,a,b" });
+    assert.match(unknown.body.problems.map((p) => p.message).join(" "), /Unknown column name: colour/);
+  });
+});
+
+describe("CSV import: commit", () => {
+  test("creates drafts only, with dimensions, codes, summary and minutes; one audit row with counts only", async () => {
+    const ctx = makeService();
+    const { store, service } = ctx;
+    const result = await service.importCommit(STAFF, { csv_text: GOOD_CSV });
+    assert.equal(result.status, 200, JSON.stringify(result.body));
+    assert.deepEqual(result.body.counts, { rows: 5, created: 5, already_imported: 0, links_completed: 0, not_created: 0, failed: 0 });
+    assert.deepEqual(result.body.created.map((c) => [c.row, c.module_code]), [
+      [2, "CSL-KM-911"], [3, "CSL-KM-912"], [4, "CSL-KM-913"], [5, "CSL-KM-914"], [6, "CSL-KM-915"]
+    ]);
+    const { dimensions } = await taxonomy(store);
+    const keyOf = new Map(dimensions.map((d) => [d.id, d.key]));
+    const domains = await store.listKnowledgeDomains();
+    const slugOf = new Map(domains.map((d) => [d.id, d.slug]));
+    const rows = [];
+    for (const c of result.body.created) {
+      const item = await store.getModuleById(c.id);
+      const links = await store.listModuleLinks(c.id);
+      rows.push({ item, keys: links.dimension_ids.map((id) => keyOf.get(id)).sort() });
+    }
+    for (const { item } of rows) {
+      assert.equal(item.item_kind, "module");
+      assert.equal(item.publication_status, "draft");
+      assert.equal(item.is_published, false);
+      assert.equal(item.access_level, "free_member");
+      assert.equal(item.approved_by, null);
+      assert.equal(item.approved_at, null);
+      assert.ok(item.title.startsWith("zz-Import Test"));
+    }
+    assert.equal(rows[0].item.summary, "Fake test row, with a comma in the summary.");
+    assert.equal(rows[0].item.estimated_minutes, 10);
+    assert.deepEqual(rows[0].keys, ["body", "mind"]);
+    assert.equal(slugOf.get(rows[0].item.knowledge_domain_id), "understanding-the-human-being");
+    assert.equal(rows[2].item.title, "zz-Import Test हिंदी परीक्षण");
+    assert.equal(rows[2].item.language, "hi");
+    assert.deepEqual(rows[2].keys, ["consciousness", "purpose"]);
+    assert.equal(rows[3].item.summary, 'Fake test row with "quoted" words.');
+    assert.equal(rows[4].item.summary, "Fake test row on two lines.");
+    assert.equal(rows[4].item.slug, "zz-import-test-five");
+    assert.equal(rows[0].item.slug, "zz-import-test-one");
+    assert.equal(new Set(rows.map((r) => r.item.slug)).size, 5);
+
+    assert.equal(ctx.audits.length, 1);
+    assert.equal(ctx.audits[0].action, "module_import");
+    assert.deepEqual(ctx.audits[0].details, result.body.counts);
+    assert.doesNotMatch(JSON.stringify(ctx.audits), /zz-Import|Fake test|परीक्षण/);
+    assert.equal(ctx.logs.length, 0);
+  });
+
+  test("a repeated run skips everything already imported and creates nothing", async () => {
+    const ctx = makeService();
+    await ctx.service.importCommit(STAFF, { csv_text: GOOD_CSV });
+    const check = await ctx.service.importCheck({ csv_text: GOOD_CSV });
+    assert.equal(check.body.valid, true);
+    assert.equal(check.body.counts.already_imported, 5);
+    assert.equal(check.body.counts.will_create, 0);
+    assert.deepEqual(check.body.already_imported.map((a) => a.module_code), ["CSL-KM-911", "CSL-KM-912", "CSL-KM-913", "CSL-KM-914", "CSL-KM-915"]);
+    const again = await ctx.service.importCommit(STAFF, { csv_text: GOOD_CSV });
+    assert.equal(again.status, 200);
+    assert.equal(again.body.counts.created, 0);
+    assert.equal(again.body.counts.already_imported, 5);
+    assert.equal((await ctx.store.listModulesAdmin({ limit: 500 })).length, 5);
+    assert.equal(ctx.audits.length, 2);
+  });
+
+  test("commit refuses on any problem and never trusts a client 'valid' flag", async () => {
+    const ctx = makeService();
+    const calls = spyStore(ctx.store);
+    const result = await ctx.service.importCommit(STAFF, { csv_text: BAD_CSV, valid: true, checked: true, problems: [] });
+    assert.equal(result.status, 400);
+    assert.equal(result.body.error, "import_has_errors");
+    assert.match(result.body.message, /Nothing was imported\. Fix the 5 problems/);
+    assert.equal(result.body.problems.length, 5);
+    assert.equal(calls.some((c) => WRITE_METHODS.includes(c)), false);
+    assert.equal(ctx.audits.length, 0);
+    assert.equal((await ctx.service.importCommit(STAFF, { csv_text: UNTERMINATED_CSV })).body.error, "import_has_errors");
+  });
+
+  test("database clashes: sequence or code used, slug used; same sequence + title + domain is already imported", async () => {
+    const ctx = makeService();
+    const { domains } = await taxonomy(ctx.store);
+    const living = domains.find((d) => d.slug === "living-well");
+    await createDraft(ctx.service, "zz-Import Test Existing", { sequence_number: 941, knowledge_domain_id: living.id, slug: "zz-taken" });
+    await createDraft(ctx.service, "zz-Import Test Other", { sequence_number: 942, knowledge_domain_id: living.id });
+    seedArticle(ctx.store, "zz-article-slug");
+    const csv =
+      IMPORT_HEADER + ",slug\n" +
+      "941,zz-Import Test Existing,en,living-well,body,\n" +
+      "942,zz-Import Test Different Title,en,living-well,body,\n" +
+      "943,zz-Import Test Slug Clash,en,living-well,body,zz-article-slug\n" +
+      "944,zz-Import Test Fine,en,living-well,body,\n";
+    const check = await ctx.service.importCheck({ csv_text: csv });
+    assert.deepEqual(check.body.problems.map((p) => [p.row, p.column]), [[3, "sequence_number"], [4, "slug"]]);
+    assert.match(check.body.problems[0].message, /942 \(CSL-KM-942\) is already used/);
+    assert.equal(check.body.counts.already_imported, 1);
+    assert.equal(check.body.counts.will_create, 1);
+
+    const otherDomain = IMPORT_HEADER + "\n941,zz-Import Test Existing,en,future-and-contribution,body\n";
+    const moved = await ctx.service.importCheck({ csv_text: otherDomain });
+    assert.equal(moved.body.counts.already_imported, 0, "a different domain is not the same module");
+    assert.equal(moved.body.problems[0].column, "sequence_number");
+  });
+
+  test("an auto slug that is taken gets a suffix and never steals a later row's own slug", async () => {
+    const ctx = makeService();
+    seedArticle(ctx.store, "zz-import-test-same");
+    const csv =
+      IMPORT_HEADER + ",slug\n" +
+      "951,zz-Import Test Same,en,living-well,body,\n" +
+      "952,zz-Import Test Other,en,living-well,body,zz-import-test-same-2\n";
+    const result = await ctx.service.importCommit(STAFF, { csv_text: csv });
+    assert.equal(result.status, 200, JSON.stringify(result.body));
+    const slugs = [];
+    for (const c of result.body.created) slugs.push((await ctx.store.getModuleById(c.id)).slug);
+    assert.deepEqual(slugs, ["zz-import-test-same-3", "zz-import-test-same-2"]);
+  });
+
+  test("a failure mid-way reports created and not created rows; a re-run continues", async () => {
+    const ctx = makeService();
+    const realCreate = ctx.store.createModule.bind(ctx.store);
+    let n = 0;
+    ctx.store.createModule = async (row) => {
+      n += 1;
+      if (n === 3) {
+        const err = new Error("boom " + row.title);
+        err.code = "08006";
+        throw err;
+      }
+      return realCreate(row);
+    };
+    const failed = await ctx.service.importCommit(STAFF, { csv_text: GOOD_CSV });
+    assert.equal(failed.status, 500);
+    assert.equal(failed.body.error, "import_incomplete");
+    assert.equal(failed.body.failed_row, 4);
+    assert.deepEqual(failed.body.created.map((c) => c.row), [2, 3]);
+    assert.deepEqual(failed.body.not_created, [4, 5, 6]);
+    assert.match(failed.body.message, /stopped at line 4\. 2 modules were created/);
+    assert.deepEqual(ctx.logs.map((l) => l.details), [{ reason: "import_create_failed", db_code: "08006" }]);
+    assert.doesNotMatch(JSON.stringify(ctx.logs), /zz-Import/);
+    assert.equal(ctx.audits.length, 1);
+    assert.deepEqual(ctx.audits[0].details, { rows: 5, created: 2, already_imported: 0, links_completed: 0, not_created: 3, failed: 1 });
+
+    ctx.store.createModule = realCreate;
+    const rerun = await ctx.service.importCommit(STAFF, { csv_text: GOOD_CSV });
+    assert.equal(rerun.status, 200, JSON.stringify(rerun.body));
+    assert.equal(rerun.body.counts.already_imported, 2);
+    assert.equal(rerun.body.counts.created, 3);
+    assert.equal((await ctx.store.listModulesAdmin({ limit: 500 })).length, 5);
+  });
+
+  test("a module created without its dimensions is completed by the re-run", async () => {
+    const ctx = makeService();
+    const realLinks = ctx.store.replaceModuleLinkSet.bind(ctx.store);
+    let n = 0;
+    ctx.store.replaceModuleLinkSet = async (...args) => {
+      n += 1;
+      if (n === 2) throw Object.assign(new Error("links"), { code: "57014" });
+      return realLinks(...args);
+    };
+    const failed = await ctx.service.importCommit(STAFF, { csv_text: GOOD_CSV });
+    assert.equal(failed.body.error, "import_incomplete");
+    assert.deepEqual(failed.body.created.map((c) => [c.row, c.links_saved !== false]), [[2, true], [3, false]]);
+    assert.deepEqual(failed.body.not_created, [4, 5, 6]);
+
+    ctx.store.replaceModuleLinkSet = realLinks;
+    const check = await ctx.service.importCheck({ csv_text: GOOD_CSV });
+    assert.equal(check.body.counts.links_to_complete, 1);
+    const rerun = await ctx.service.importCommit(STAFF, { csv_text: GOOD_CSV });
+    assert.equal(rerun.status, 200, JSON.stringify(rerun.body));
+    assert.deepEqual(rerun.body.links_completed.map((c) => c.module_code), ["CSL-KM-912"]);
+    assert.equal(rerun.body.counts.created, 3);
+    const second = await ctx.store.getModuleById(failed.body.created[1].id);
+    assert.equal((await ctx.store.listModuleLinks(second.id)).dimension_ids.length, 1);
+  });
+});
+
+describe("HTTP CSV import: permission before data, limits", () => {
+  test("signed out, member, expert, staff without MFA and staff without module:edit: no store method runs", async () => {
+    const h = await httpHarness();
+    const member = await h.user("member.import.modules@curesoullife.test", null, false);
+    const expert = await h.user("expert.import.modules@curesoullife.test", "expert", true);
+    const staffNoMfa = await h.user("staff.nomfa.import.modules@curesoullife.test", "staff", false);
+    const staff = await h.user("staff.noedit.import.modules@curesoullife.test", "staff", true);
+    h.calls.length = 0;
+    for (const action of ["import_check", "import_commit"]) {
+      const body = { action, csv_text: GOOD_CSV };
+      assert.equal((await h.call({ method: "POST", body })).status, 401, action);
+      for (const token of [member, expert, staffNoMfa]) {
+        const result = await h.call({ method: "POST", token, body });
+        assert.equal(result.status, 403, action);
+      }
+    }
+    const saved = roles.PERMISSIONS["module:edit"];
+    roles.PERMISSIONS["module:edit"] = ["admin"];
+    try {
+      for (const action of ["import_check", "import_commit"]) {
+        const result = await h.call({ method: "POST", token: staff, body: { action, csv_text: GOOD_CSV } });
+        assert.equal(result.status, 403, action);
+        assert.equal(result.body.error, "forbidden");
+      }
+    } finally {
+      roles.PERMISSIONS["module:edit"] = saved;
+    }
+    assert.deepEqual(h.calls, [], "no store method may run before the permission check");
+  });
+
+  test("staff with MFA: check then commit over HTTP with CSRF and no-store", async () => {
+    const h = await httpHarness();
+    const staff = await h.user("staff.import.modules@curesoullife.test", "staff", true);
+    const noCsrf = await h.call({ method: "POST", token: staff, csrf: false, body: { action: "import_commit", csv_text: GOOD_CSV } });
+    assert.equal(noCsrf.status, 403);
+    assert.equal(h.calls.includes("createModule"), false);
+    const check = await h.call({ method: "POST", token: staff, body: { action: "import_check", csv_text: GOOD_CSV } });
+    assert.equal(check.status, 200, JSON.stringify(check.body));
+    assert.match(String(check.headers["cache-control"]), /no-store/);
+    assert.equal(check.body.counts.will_create, 5);
+    assert.equal(h.calls.includes("createModule"), false, "check writes nothing");
+    const commit = await h.call({ method: "POST", token: staff, body: { action: "import_commit", csv_text: GOOD_CSV } });
+    assert.equal(commit.status, 200, JSON.stringify(commit.body));
+    assert.equal(commit.body.counts.created, 5);
+    const list = await h.call({ method: "GET", token: staff });
+    assert.equal(list.body.modules.length, 5);
+    assert.ok(list.body.modules.every((m) => m.publication_status === "draft"));
+  });
+
+  test("import gets the larger body limit; every other action keeps 160,000", async () => {
+    assert.equal(modulesRoute.MODULE_BODY_LIMIT, 160000);
+    assert.equal(modulesRoute.IMPORT_BODY_LIMIT, 920000);
+    const h = await httpHarness();
+    const staff = await h.user("staff.limit.import.modules@curesoullife.test", "staff", true);
+    const rows = Array.from(
+      { length: 450 },
+      (_v, i) => (i + 1) + ",zz-Import Test " + "ध्यान".repeat(20) + " " + i + ",hi,living-well,body," + "ध्यान".repeat(18)
+    );
+    const csvText = IMPORT_HEADER + ",summary\n" + rows.join("\n");
+    const importBody = { action: "import_check", csv_text: csvText };
+    const importText = JSON.stringify(importBody);
+    assert.ok(Buffer.byteLength(importText) > 160000 && csvText.length <= 300000);
+    const check = await h.call({ method: "POST", token: staff, body: importBody, bodyText: importText });
+    assert.equal(check.status, 200, JSON.stringify(check.body).slice(0, 300));
+    assert.equal(check.body.counts.will_create, 450);
+
+    const saveBody = { action: "save", id: "11111111-1111-4111-8111-111111111111", fields: { summary: csvText } };
+    const save = await h.call({ method: "POST", token: staff, body: saveBody, bodyText: JSON.stringify(saveBody) });
+    assert.equal(save.status, 413, "save keeps the 160,000 limit");
+
+    const hugeBody = { action: "import_commit", csv_text: "ध".repeat(310000) };
+    const huge = await h.call({ method: "POST", token: staff, body: hugeBody, bodyText: JSON.stringify(hugeBody) });
+    assert.equal(huge.status, 413);
+    assert.match(huge.body.message, /300,000 characters and 500 rows/);
+    assert.equal(h.calls.includes("createModule"), false);
+  });
+
+  test("Vercel-style: the import reaches the route with the original url and path as array, string or absent", async () => {
+    const h = await httpHarness();
+    const staff = await h.user("staff.route.import.modules@curesoullife.test", "staff", true);
+    for (const query of [{ path: ["modules"] }, { path: "modules" }, {}]) {
+      const result = await h.call({ method: "POST", token: staff, url: "/api/admin/modules", query, body: { action: "import_check", csv_text: GOOD_CSV } });
+      assert.equal(result.status, 200, JSON.stringify(query) + " " + JSON.stringify(result.body));
     }
   });
 });

@@ -294,6 +294,46 @@
   color: var(--color-forest);
 }
 
+.admin-import {
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--color-sage) 30%, transparent);
+}
+
+.admin-import h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.admin-import-template {
+  margin: 12px 0;
+}
+
+.admin-import input[type="file"] {
+  min-height: 44px;
+  padding: 8px 0;
+  max-width: 100%;
+  border: 0;
+}
+
+.admin-import-results {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--color-ivory);
+  overflow-wrap: anywhere;
+}
+
+.admin-import-summary {
+  margin: 0;
+  font-weight: 600;
+}
+
+.admin-import-problems {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
 .admin-revisions {
   margin-top: 24px;
   padding-top: 16px;
@@ -355,13 +395,16 @@
   }
 
   .admin-status-actions .app-btn,
+  .admin-import .admin-search-actions .app-btn,
+  .admin-import-template .app-btn,
   .admin-confirm .app-btn,
   .admin-unsaved .app-btn,
   .admin-stale .app-btn {
     width: 100%;
   }
 
-  .admin-status-actions .admin-action {
+  .admin-status-actions .admin-action,
+  .admin-import .admin-action {
     flex: 1 1 100%;
   }
 }

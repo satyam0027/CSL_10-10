@@ -775,3 +775,204 @@ describe("admin modules page: preview", () => {
     assert.equal(box.textContent, "a<iframe src=x></iframe><b>");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Step 3: Import from CSV (list view).
+
+const GOOD_CSV = fs.readFileSync(path.join(root, "tests/fixtures/module-import-test-good.csv"), "utf8");
+
+function fakeFile(name, text, size) {
+  return { name, size: size == null ? Buffer.byteLength(text) : size, text: async () => text };
+}
+
+function chooseFile(page, file) {
+  const input = page.q("[data-import-file]");
+  input.files = file ? [file] : [];
+  input.dispatchEvent(makeEvent("change"));
+}
+
+async function clickAndWait(page, sel) {
+  page.q(sel).click();
+  await tick(20);
+}
+
+function posts(page, action) {
+  return page.calls.filter((c) => c[0] === "POST" && c[1] === action);
+}
+
+describe("admin modules page: CSV import", () => {
+  test("the template link is generated in the browser and is just the header row", async () => {
+    const page = await mountPage();
+    const href = page.q("[data-import-template]").getAttribute("href");
+    assert.match(href, /^data:text\/csv;charset=utf-8,/);
+    const content = decodeURIComponent(href.slice(href.indexOf(",") + 1));
+    const docs = fs.readFileSync(path.join(root, "docs/module-import-template.csv"), "utf8").replace(/\r\n/g, "\n");
+    assert.equal(content, docs);
+    assert.equal(content.trim().split("\n").length, 1);
+    assert.equal(page.q("[data-import-template]").getAttribute("download"), "module-import-template.csv");
+  });
+
+  test("clean check enables Import; Import sends the checked text and reloads the list", async () => {
+    const page = await mountPage({
+      post: (action) => {
+        if (action === "import_check") {
+          return ok({ valid: true, counts: { rows: 5, will_create: 5, already_imported: 0, links_to_complete: 0 }, problems: [], problem_total: 0 });
+        }
+        if (action === "import_commit") return ok({ counts: { rows: 5, created: 5, already_imported: 0, links_completed: 0 } });
+        return ok({});
+      }
+    });
+    const commitBtn = page.q("[data-import-commit]");
+    assert.equal(commitBtn.disabled, true);
+    await clickAndWait(page, "[data-import-check]");
+    assert.equal(page.q("[data-import-summary]").textContent, "Choose a CSV file first.");
+    assert.equal(posts(page, "import_check").length, 0);
+
+    chooseFile(page, fakeFile("module-import-test-good.csv", "\uFEFF" + GOOD_CSV));
+    await clickAndWait(page, "[data-import-check]");
+    assert.equal(posts(page, "import_check")[0][2].csv_text, GOOD_CSV, "BOM stripped, text otherwise unchanged");
+    assert.equal(page.q("[data-import-summary]").textContent, "No problems found. Ready to create 5 draft modules.");
+    assert.equal(commitBtn.disabled, false);
+
+    const listGets = () => page.calls.filter((c) => c[0] === "GET" && !c[1].id && !c[1].view).length;
+    const before = listGets();
+    await clickAndWait(page, "[data-import-commit]");
+    assert.equal(posts(page, "import_commit")[0][2].csv_text, GOOD_CSV);
+    assert.equal(page.q("[data-import-summary]").textContent, "Imported 5 draft modules.");
+    assert.equal(listGets(), before + 1, "the list is reloaded");
+    assert.equal(commitBtn.disabled, true, "a new import needs a new check");
+    assert.equal(page.doc.innerHTMLWrites.length, 0);
+  });
+
+  test("problems are listed with line numbers as plain text; Import stays disabled", async () => {
+    const page = await mountPage({
+      post: () =>
+        ok({
+          valid: false,
+          counts: { rows: 150, will_create: 0, already_imported: 0, errors: 150 },
+          problems: [
+            { row: 3, column: "title", message: HOSTILE },
+            { row: 1, column: null, message: "Unknown column name: colour." }
+          ],
+          problem_total: 150
+        })
+    });
+    chooseFile(page, fakeFile("bad.csv", "sequence_number\n1"));
+    await clickAndWait(page, "[data-import-check]");
+    const items = page.qa("[data-import-problems] li").map((li) => li.textContent);
+    assert.deepEqual(items, ["Line 3, title: " + HOSTILE, "Line 1: Unknown column name: colour."]);
+    assert.equal(page.qa("img").filter((img) => img.getAttribute("src") === "x").length, 0);
+    assert.equal(page.q("[data-import-more]").textContent, "Showing the first 2 of 150 problems.");
+    assert.match(page.q("[data-import-summary]").textContent, /^150 problems found\. Fix the file and check it again\. Nothing was imported\.$/);
+    assert.equal(page.q("[data-import-commit]").disabled, true);
+    assert.equal(page.doc.innerHTMLWrites.length, 0);
+  });
+
+  test("too big, wrong type, binary and non-UTF-8 files get a friendly message and nothing is sent", async () => {
+    const cases = [
+      [fakeFile("big.csv", "x", 2000000), /too big/],
+      [fakeFile("long.csv", "x".repeat(300001)), /too big/],
+      [fakeFile("notes.txt", "a,b"), /\.csv file/],
+      [fakeFile("binary.csv", "PK\u0003\u0004\u0000"), /does not look like a CSV text file/],
+      [fakeFile("latin1.csv", "caf\uFFFD"), /not UTF-8/],
+      [fakeFile("empty.csv", "\uFEFF  \n"), /empty/],
+      [{ name: "broken.csv", size: 10, text: async () => { throw new Error("read"); } }, /could not be read/]
+    ];
+    for (const [file, pattern] of cases) {
+      const page = await mountPage();
+      chooseFile(page, file);
+      await clickAndWait(page, "[data-import-check]");
+      assert.match(page.q("[data-import-summary]").textContent, pattern, file.name);
+      assert.equal(posts(page, "import_check").length, 0, file.name);
+      assert.equal(page.q("[data-import-commit]").disabled, true);
+    }
+  });
+
+  test("choosing another file after a clean check disables Import again", async () => {
+    const page = await mountPage({ post: () => ok({ valid: true, counts: { will_create: 1 }, problems: [], problem_total: 0 }) });
+    chooseFile(page, fakeFile("a.csv", GOOD_CSV));
+    await clickAndWait(page, "[data-import-check]");
+    assert.equal(page.q("[data-import-commit]").disabled, false);
+    chooseFile(page, fakeFile("b.csv", GOOD_CSV));
+    assert.equal(page.q("[data-import-commit]").disabled, true);
+    assert.equal(page.q("[data-import-results]").hidden, true);
+  });
+
+  test("everything already imported: nothing to do, Import stays disabled", async () => {
+    const page = await mountPage({ post: () => ok({ valid: true, counts: { will_create: 0, already_imported: 5, links_to_complete: 0 }, problems: [], problem_total: 0 }) });
+    chooseFile(page, fakeFile("a.csv", GOOD_CSV));
+    await clickAndWait(page, "[data-import-check]");
+    assert.equal(page.q("[data-import-summary]").textContent, "Nothing to import: every row is already imported.");
+    assert.equal(page.q("[data-import-commit]").disabled, true);
+  });
+
+  test("403 explains the missing permission in place; 401 shows the staff gate; 413 is friendly", async () => {
+    const forbidden = await mountPage({ post: () => fail(403, { error: "forbidden" }) });
+    chooseFile(forbidden, fakeFile("a.csv", GOOD_CSV));
+    await clickAndWait(forbidden, "[data-import-check]");
+    assert.match(forbidden.q("[data-import-summary]").textContent, /does not have permission for this action/);
+    assert.equal(forbidden.q("[data-admin-console]").hidden, false);
+
+    const signedOut = await mountPage({ post: () => fail(401, { error: "unauthorized" }) });
+    chooseFile(signedOut, fakeFile("a.csv", GOOD_CSV));
+    await clickAndWait(signedOut, "[data-import-check]");
+    assert.equal(signedOut.q("[data-admin-gate]").hidden, false);
+
+    const tooBig = await mountPage({ post: () => fail(413, { error: "too_large" }) });
+    chooseFile(tooBig, fakeFile("a.csv", GOOD_CSV));
+    await clickAndWait(tooBig, "[data-import-check]");
+    assert.match(tooBig.q("[data-import-summary]").textContent, /too big/);
+  });
+
+  test("an import that stops part-way says which lines were and were not created", async () => {
+    const page = await mountPage({
+      post: (action) =>
+        action === "import_check"
+          ? ok({ valid: true, counts: { will_create: 5 }, problems: [], problem_total: 0 })
+          : fail(500, {
+              error: "import_incomplete",
+              message: "The import stopped at line 4. 2 modules were created. Check the file again and import again: rows already imported are skipped.",
+              created: [{ row: 2, module_code: "CSL-KM-911" }, { row: 3, module_code: "CSL-KM-912" }],
+              not_created: [4, 5, 6]
+            })
+    });
+    chooseFile(page, fakeFile("a.csv", GOOD_CSV));
+    await clickAndWait(page, "[data-import-check]");
+    const before = page.calls.length;
+    await clickAndWait(page, "[data-import-commit]");
+    assert.match(page.q("[data-import-summary]").textContent, /stopped at line 4/);
+    assert.equal(page.q("[data-import-more]").textContent, "Created lines: 2, 3. Not created lines: 4, 5, 6.");
+    assert.ok(page.calls.slice(before).some((c) => c[0] === "GET"), "the list is reloaded");
+  });
+
+  test("without module:edit the Check button is disabled with a reason", async () => {
+    const page = await mountPage({ permissions: { edit: false, review: true, publish: true } });
+    assert.equal(page.q("[data-import-check]").disabled, true);
+    assert.equal(page.q("[data-import-reason]").textContent, "Needs module edit permission.");
+    assert.equal(page.q("[data-import-commit]").disabled, true);
+  });
+
+  test("end to end with the real service: the good fixture checks clean and imports five drafts", async () => {
+    const store = createMemoryAuthStore();
+    const service = createAdminModulesService({ store, safeLog: () => {} });
+    const actor = { user: { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" } };
+    const page = await mountPage({
+      post: async (action, body) => {
+        const result = action === "import_check" ? await service.importCheck(body) : await service.importCommit(actor, body);
+        return { ok: result.ok, status: result.status, data: result.body };
+      }
+    });
+    chooseFile(page, fakeFile("module-import-test-good.csv", GOOD_CSV));
+    await clickAndWait(page, "[data-import-check]");
+    assert.equal(page.q("[data-import-summary]").textContent, "No problems found. Ready to create 5 draft modules.");
+    await clickAndWait(page, "[data-import-commit]");
+    assert.equal(page.q("[data-import-summary]").textContent, "Imported 5 draft modules.");
+    const drafts = await store.listModulesAdmin({ limit: 500 });
+    assert.equal(drafts.length, 5);
+    assert.ok(drafts.every((m) => m.publication_status === "draft"));
+
+    chooseFile(page, fakeFile("module-import-test-good.csv", GOOD_CSV));
+    await clickAndWait(page, "[data-import-check]");
+    assert.equal(page.q("[data-import-summary]").textContent, "Nothing to import: every row is already imported.");
+  });
+});

@@ -11,7 +11,7 @@ const {
   hitApiRateLimit,
   logDeviceMismatch
 } = require("../../_lib/runtime");
-const { noStore, methodNotAllowed } = require("../../_lib/http");
+const { noStore, methodNotAllowed, bodyTooLarge } = require("../../_lib/http");
 const { actorFromResolved, requirePermission } = require("../../_lib/authorize");
 const { mfaSessionFailure } = require("../../_lib/auth-service");
 const { createAdminModulesService } = require("../../_lib/admin-modules-service");
@@ -23,11 +23,15 @@ const { safeLog } = require("../../_lib/safe-log");
  * GET  ?status=&domain=         list
  * GET  ?view=link_options       published practices + modules for the pickers
  * POST action — create | save | set_links | submit_for_review | publish |
- *               unpublish | archive | back_to_draft | preview (stores nothing)
+ *               unpublish | archive | back_to_draft | preview (stores nothing) |
+ *               import_check (dry run, writes nothing) | import_commit
  */
 
 // Written content may be 20,000 characters; Hindi is 3 bytes a character in UTF-8.
 const MODULE_BODY_LIMIT = 160000;
+// CSV import only: 300,000 characters of Hindi is up to 900,000 bytes, plus the JSON wrapper.
+const IMPORT_BODY_LIMIT = 920000;
+const IMPORT_ACTIONS = ["import_check", "import_commit"];
 
 const MODULE_PERMISSIONS = ["module:edit", "module:review", "module:publish"];
 
@@ -37,6 +41,8 @@ const ACTION_PERMISSIONS = {
   set_links: "module:edit",
   submit_for_review: "module:edit",
   preview: "module:edit",
+  import_check: "module:edit",
+  import_commit: "module:edit",
   back_to_draft: "module:review",
   publish: "module:publish",
   unpublish: "module:publish",
@@ -98,6 +104,8 @@ async function runAction(service, actor, action, body) {
   if (action === "archive") return service.archive(actor, moduleId, body);
   if (action === "back_to_draft") return service.backToDraft(actor, moduleId, body);
   if (action === "preview") return service.preview(body);
+  if (action === "import_check") return service.importCheck(body);
+  if (action === "import_commit") return service.importCommit(actor, body);
   throw new Error("unmapped_action");
 }
 
@@ -155,7 +163,17 @@ module.exports = async function handler(req, res) {
       return json(res, result.status || 200, body);
     }
 
-    if (!guardPost(req, res, env, { maxBody: MODULE_BODY_LIMIT })) return;
+    // The action name comes from the already-parsed body; only the two import
+    // actions get the larger limit, every other action keeps MODULE_BODY_LIMIT.
+    const isImport = IMPORT_ACTIONS.indexOf(String(readJsonBody(req).action || "")) !== -1;
+    if (isImport && bodyTooLarge(req, IMPORT_BODY_LIMIT)) {
+      return json(res, 413, {
+        ok: false,
+        error: "too_large",
+        message: "The file is too big. A CSV import can have at most 300,000 characters and 500 rows."
+      });
+    }
+    if (!guardPost(req, res, env, { maxBody: isImport ? IMPORT_BODY_LIMIT : MODULE_BODY_LIMIT })) return;
     const body = readJsonBody(req) || {};
     const action = String(body.action || "").trim();
     const needed = permissionForAction(action);
@@ -184,3 +202,5 @@ module.exports = async function handler(req, res) {
 
 module.exports.permissionForAction = permissionForAction;
 module.exports.ACTION_PERMISSIONS = ACTION_PERMISSIONS;
+module.exports.MODULE_BODY_LIMIT = MODULE_BODY_LIMIT;
+module.exports.IMPORT_BODY_LIMIT = IMPORT_BODY_LIMIT;

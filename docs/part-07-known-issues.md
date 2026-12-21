@@ -63,3 +63,57 @@ These items are accepted as deferred. Do not treat them as closed.
 
 19. **Expert type is a fixed list.**  
     The editor offers psychology, medical, financial, yoga, ayurveda and other, matching the server. Changing the list needs both the server and the page.
+
+20. **CSV import is not one transaction.**  
+    `import_commit` creates the modules one by one (module row, then its dimension links). If a row fails part-way, earlier rows stay created as drafts and the response lists the lines that were and were not created. Running the same file again skips rows already imported (same sequence number, title and knowledge domain) and adds links to drafts that are missing them.
+
+21. **Large imports and the Vercel time limit.**  
+    500 rows means about 1,000 small database writes. This has only been run against the in-memory store and the PostgREST double, never against csl-test or on Vercel. A function timeout during a big import would be handled the same way as point 20: check and import again.
+
+22. **Import counts while a file has problems.**  
+    The dry run still reports `will_create` for the rows that are valid, even when other rows have errors. Import is refused while there is any problem at all, so the number is only a preview.
+
+23. **Duplicate titles in one file ignore case.**  
+    "zz-Import Test One" and "ZZ-import test one" in the same file are reported as duplicates. Duplicate titles across the database are not refused (only sequence, module code and slug are), matching the single-module editor.
+
+24. **Import sizes.**  
+    At most 500 data rows and 300,000 characters (after removing a leading BOM). The route accepts up to 920,000 bytes for the two import actions only, because 300,000 Hindi characters can be up to 900,000 bytes; every other module action keeps the 160,000-byte limit. The local dev server allows 1,000,000 bytes for `/api/admin/modules` so the route's own limit is what a tester sees.
+
+25. **Blank template has no BOM.**  
+    The downloaded template is the header row only, UTF-8 without a BOM. Some older Excel versions then guess the wrong encoding for Hindi; saving as "CSV UTF-8" fixes it. A BOM in an uploaded file is accepted and removed.
+
+26. **Import screen not tried in a real browser.**  
+    The import block is tested with the fake-document tests (file chooser, check, import, problems, size and type messages). It has not been clicked through in a real browser or on a phone.
+
+27. **Import test data.**  
+    The fixtures use only obviously fake `zz-Import Test` titles with sequence numbers 911 to 935. They are test files only and must never be imported into production. The approved 60 topics have not been imported.
+
+20. **CSV import is not one transaction.**  
+    `import_commit` creates the modules one by one (module row, then its dimension links). If a row fails part-way, earlier rows stay created as drafts and the response lists the lines that were and were not created. Running the same file again skips rows already imported (same sequence number, title and knowledge domain) and adds links to drafts that are missing them.
+
+21. **Large imports and the Vercel time limit.**  
+    500 rows means about 1,000 small database writes. This has only been run against the in-memory store and the PostgREST double, never against csl-test or on Vercel. A function timeout during a big import would be handled the same way as point 20: check and import again.
+
+22. **Import counts while a file has problems.**  
+    The dry run still reports `will_create` for the rows that are valid, even when other rows have errors. Import is refused while there is any problem at all, so the number is only a preview.
+
+23. **Duplicate titles in one file ignore case.**  
+    "zz-Import Test One" and "ZZ-import test one" in the same file are reported as duplicates. Duplicate titles across the database are not refused (only sequence, module code and slug are), matching the single-module editor.
+
+24. **Import sizes.**  
+    At most 500 data rows and 300,000 characters (after removing a leading BOM). The route accepts up to 920,000 bytes for the two import actions only, because 300,000 Hindi characters can be up to 900,000 bytes; every other module action keeps the 160,000-byte limit. The local dev server allows 1,000,000 bytes for `/api/admin/modules` so the route's own limit is what a tester sees.
+
+25. **Blank template has no BOM.**  
+    The downloaded template is the header row only, UTF-8 without a BOM. Some older Excel versions then guess the wrong encoding for Hindi; saving as "CSV UTF-8" fixes it. A BOM in an uploaded file is accepted and removed.
+
+26. **Import screen not tried in a real browser.**  
+    The import block is tested with the fake-document tests (file chooser, check, import, problems, size and type messages). It has not been clicked through in a real browser or on a phone.
+
+27. **Import test data.**  
+    The fixtures use only obviously fake `zz-Import Test` titles with sequence numbers 911 to 935. They are test files only and must never be imported into production. The approved 60 topics have not been imported.
+
+28. **Import in chunks of 100 to 150 rows for now.**  
+    The admin function has `maxDuration` 120 seconds in `vercel.json`, and an import makes about 3 database calls per row (about 190 calls for 60 rows). Nobody has timed a real import on csl-test yet, and if Vercel and Supabase are in different regions each call can take 200 ms or more. Until a real import has been timed on csl-test, split big files into chunks of 100 to 150 rows. The limit of 500 rows per file stays as it is.
+
+29. **A re-run after a timeout is safe.**  
+    If the function times out (504) part-way, rows already created stay as drafts. Check the same file again and import again: rows with the same sequence number, title and domain are skipped, and a draft that has no dimension links gets them added. A timeout may leave out the audit row for that run, because it is written at the end; the modules themselves are still correct.

@@ -1028,28 +1028,76 @@ function createSupabaseAuthStore(client) {
     },
 
     async createModule(row) {
+      const insert = {
+        slug: row.slug,
+        title: row.title,
+        item_kind: "module",
+        publication_status: "draft",
+        access_level: "free_member",
+        language: row.language,
+        knowledge_domain_id: row.knowledge_domain_id || null,
+        sequence_number: row.sequence_number,
+        module_code: row.module_code,
+        sort_order: row.sequence_number,
+        main_media_kind: "none",
+        content_version: 1,
+        metadata: {},
+        updated_at: new Date().toISOString()
+      };
+      if (row.summary != null) insert.summary = row.summary;
+      if (row.estimated_minutes != null) insert.estimated_minutes = row.estimated_minutes;
       const { data, error } = await client
         .from("learning_items")
-        .insert({
-          slug: row.slug,
-          title: row.title,
-          item_kind: "module",
-          publication_status: "draft",
-          access_level: "free_member",
-          language: row.language,
-          knowledge_domain_id: row.knowledge_domain_id || null,
-          sequence_number: row.sequence_number,
-          module_code: row.module_code,
-          sort_order: row.sequence_number,
-          main_media_kind: "none",
-          content_version: 1,
-          metadata: {},
-          updated_at: new Date().toISOString()
-        })
+        .insert(insert)
         .select(MODULE_COLUMNS)
         .single();
       if (error) throw error;
       return data;
+    },
+
+    /**
+     * CSV import pre-check: every learning item that already uses one of the
+     * sequence numbers, module codes or slugs. Lists are sent in chunks of 100.
+     */
+    async findLearningItemsForImport(filters) {
+      const columns = "id,slug,title,item_kind,sequence_number,module_code,knowledge_domain_id,publication_status";
+      const plan = [
+        ["sequence_number", (filters && filters.sequence_numbers) || []],
+        ["module_code", (filters && filters.module_codes) || []],
+        ["slug", (filters && filters.slugs) || []]
+      ];
+      const byId = new Map();
+      for (let p = 0; p < plan.length; p += 1) {
+        const values = plan[p][1];
+        for (let i = 0; i < values.length; i += 100) {
+          const { data, error } = await client
+            .from("learning_items")
+            .select(columns)
+            .in(plan[p][0], values.slice(i, i + 100));
+          if (error) throw error;
+          (data || []).forEach(function (row) {
+            byId.set(row.id, row);
+          });
+        }
+      }
+      return Array.from(byId.values());
+    },
+
+    /** Of the given learning item ids, those with at least one HOS dimension link. */
+    async listModuleIdsWithDimensions(ids) {
+      const list = Array.isArray(ids) ? ids : [];
+      const found = new Set();
+      for (let i = 0; i < list.length; i += 100) {
+        const { data, error } = await client
+          .from("learning_item_dimensions")
+          .select("learning_item_id")
+          .in("learning_item_id", list.slice(i, i + 100));
+        if (error) throw error;
+        (data || []).forEach(function (row) {
+          found.add(row.learning_item_id);
+        });
+      }
+      return Array.from(found);
     },
 
     /**

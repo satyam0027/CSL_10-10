@@ -548,3 +548,102 @@ describe("link options through the Supabase store (PostgREST double)", () => {
     assert.deepEqual(viaService.body.modules.map((m) => m.id), [b.id]);
   });
 });
+
+describe("CSV import through the Supabase store (PostgREST double)", () => {
+  const GOOD = fs.readFileSync(path.join(root, "tests/fixtures/module-import-test-good.csv"), "utf8");
+
+  function recordIn(d) {
+    const calls = [];
+    const original = d.client.from;
+    d.client.from = (table) => {
+      const q = original(table);
+      const realIn = q.in;
+      q.in = (column, values) => {
+        calls.push({ table, column, size: Array.isArray(values) ? values.length : 0 });
+        return realIn.call(q, column, values);
+      };
+      return q;
+    };
+    return calls;
+  }
+
+  test("check and commit: every select column and insert key exists; drafts only; re-run skips", async () => {
+    const d = createPostgrestDouble();
+    seed(d);
+    const store = createSupabaseAuthStore(d.client);
+    const audits = [];
+    const service = createAdminModulesService({
+      store,
+      safeLog: () => {},
+      writeAudit: async (s, row) => {
+        audits.push(row);
+        return s.writeAuditLog(row);
+      }
+    });
+
+    const before = d.ops.length;
+    const check = await service.importCheck({ csv_text: GOOD });
+    assert.equal(check.body.valid, true, JSON.stringify(check.body));
+    assert.equal(check.body.counts.will_create, 5);
+    const checkOps = d.ops.slice(before);
+    assert.ok(checkOps.every((o) => o.op === "select"), "a check only reads");
+
+    const commit = await service.importCommit(STAFF, { csv_text: GOOD });
+    assert.equal(commit.status, 200, JSON.stringify(commit.body));
+    assert.equal(commit.body.counts.created, 5);
+
+    assert.deepEqual(d.ops.filter((o) => o.error), [], "no unknown column, empty in() or denied write");
+    for (const op of d.ops) {
+      if (op.select && op.select !== "*") {
+        for (const c of op.select.split(",")) assert.ok(COLUMNS[op.table].has(c.trim()), op.table + "." + c);
+      }
+      for (const k of op.keys || []) assert.ok(COLUMNS[op.table].has(k), op.table + "." + k);
+    }
+    const lookup = d.ops.find((o) => o.table === "learning_items" && o.select && o.select.includes("publication_status") && o.select.includes("knowledge_domain_id") && o.select.split(",").length === 8);
+    assert.ok(lookup, "the import lookup select ran");
+    const inserts = d.ops.filter((o) => o.table === "learning_items" && o.op === "insert");
+    assert.equal(inserts.length, 5);
+    assert.ok(inserts[0].keys.includes("summary") && inserts[0].keys.includes("estimated_minutes"));
+    assert.equal(inserts[1].keys.includes("summary"), false, "empty optional cells are not sent");
+    assert.ok(inserts.every((o) => !o.keys.includes("is_published") && !o.keys.includes("approved_by")));
+
+    const items = d.rowsOf("learning_items").filter((r) => r.item_kind === "module");
+    assert.deepEqual(items.map((r) => r.module_code).sort(), ["CSL-KM-911", "CSL-KM-912", "CSL-KM-913", "CSL-KM-914", "CSL-KM-915"]);
+    assert.ok(items.every((r) => r.publication_status === "draft" && r.access_level === "free_member"));
+    assert.equal(d.rowsOf("learning_item_dimensions").length, 8);
+    assert.equal(audits.length, 1);
+    assert.ok(d.ops.some((o) => o.table === "audit_logs" && o.op === "insert"));
+
+    const again = await service.importCheck({ csv_text: GOOD });
+    assert.equal(again.body.counts.already_imported, 5);
+    assert.equal(again.body.counts.links_to_complete, 0);
+    assert.ok(d.ops.some((o) => o.table === "learning_item_dimensions" && o.select === "learning_item_id"), "dimension check ran");
+  });
+
+  test("lookups send in() lists of at most 100 and never an empty list", async () => {
+    const d = createPostgrestDouble();
+    seed(d);
+    const store = createSupabaseAuthStore(d.client);
+    const ins = recordIn(d);
+    const sequences = Array.from({ length: 250 }, (_v, i) => i + 1);
+    const found = await store.findLearningItemsForImport({
+      sequence_numbers: sequences,
+      module_codes: sequences.map((s) => "CSL-KM-" + String(s).padStart(3, "0")),
+      slugs: []
+    });
+    assert.deepEqual(found, []);
+    const seqCalls = ins.filter((c) => c.column === "sequence_number");
+    assert.deepEqual(seqCalls.map((c) => c.size), [100, 100, 50]);
+    assert.equal(ins.some((c) => c.column === "slug"), false, "no request for an empty slug list");
+    assert.ok(ins.every((c) => c.size > 0 && c.size <= 100));
+
+    const ids = Array.from({ length: 120 }, () => crypto.randomUUID());
+    d.rowsOf("learning_item_dimensions").push({ learning_item_id: ids[5], dimension_id: crypto.randomUUID() });
+    d.rowsOf("learning_item_dimensions").push({ learning_item_id: ids[110], dimension_id: crypto.randomUUID() });
+    const linked = await store.listModuleIdsWithDimensions(ids);
+    assert.deepEqual(linked.sort(), [ids[5], ids[110]].sort());
+    assert.deepEqual(ins.filter((c) => c.table === "learning_item_dimensions").map((c) => c.size), [100, 20]);
+    assert.deepEqual(await store.listModuleIdsWithDimensions([]), []);
+    assert.deepEqual(d.ops.filter((o) => o.error), []);
+  });
+});

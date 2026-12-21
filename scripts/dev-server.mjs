@@ -163,9 +163,11 @@ async function handleApi(req, res, urlPath) {
 
   // Razorpay webhooks need a larger raw body; HMAC uses the exact utf8 string.
   const isCheckoutWebhook = /^\/api\/checkout\/webhook\/?$/.test(pathname);
-  // Learning modules carry up to 20,000 characters of written content (Hindi is 3 bytes a character).
+  // Learning modules carry up to 20,000 characters of written content, and the CSV
+  // import up to 300,000 characters (Hindi is 3 bytes a character). The route itself
+  // enforces 160,000 / 920,000; this only has to let those requests reach it.
   const isAdminModules = /^\/api\/admin\/modules\/?$/.test(pathname);
-  const bodyLimit = isCheckoutWebhook || isAdminModules ? 256000 : 16000;
+  const bodyLimit = isAdminModules ? 1000000 : isCheckoutWebhook ? 256000 : 16000;
   const raw = await readRequestBody(req, bodyLimit);
   const text = raw.length ? raw.toString("utf8") : "";
   // Always keep rawBody for signature verification (checkout webhook).

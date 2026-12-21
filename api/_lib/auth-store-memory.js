@@ -1077,7 +1077,7 @@ function createMemoryAuthStore() {
         id: id(),
         slug: row.slug,
         title: row.title,
-        summary: null,
+        summary: row.summary != null ? row.summary : null,
         item_kind: "module",
         is_published: false,
         sort_order: row.sequence_number,
@@ -1090,7 +1090,7 @@ function createMemoryAuthStore() {
         knowledge_domain_id: row.knowledge_domain_id || null,
         publication_status: "draft",
         access_level: "free_member",
-        estimated_minutes: null,
+        estimated_minutes: row.estimated_minutes != null ? row.estimated_minutes : null,
         main_media_kind: "none",
         youtube_video_id: null,
         media_id: null,
@@ -1155,6 +1155,41 @@ function createMemoryAuthStore() {
       const links = this._moduleLinks();
       if (!links[kind]) throw new Error("unknown_link_kind");
       links[kind].set(moduleId, new Set(Array.isArray(ids) ? ids : []));
+    },
+
+    async findLearningItemsForImport(filters) {
+      const map = this._learningItems || (this._learningItems = new Map());
+      const sequences = ((filters && filters.sequence_numbers) || []).map(Number);
+      const codes = (filters && filters.module_codes) || [];
+      const slugs = (filters && filters.slugs) || [];
+      return Array.from(map.values())
+        .filter(function (row) {
+          return (
+            (row.sequence_number != null && sequences.indexOf(Number(row.sequence_number)) !== -1) ||
+            (row.module_code && codes.indexOf(row.module_code) !== -1) ||
+            slugs.indexOf(row.slug) !== -1
+          );
+        })
+        .map(function (row) {
+          return {
+            id: row.id,
+            slug: row.slug,
+            title: row.title,
+            item_kind: row.item_kind,
+            sequence_number: row.sequence_number != null ? row.sequence_number : null,
+            module_code: row.module_code || null,
+            knowledge_domain_id: row.knowledge_domain_id || null,
+            publication_status: row.publication_status || null
+          };
+        });
+    },
+
+    async listModuleIdsWithDimensions(ids) {
+      const dims = this._moduleLinks().dimensions;
+      return (Array.isArray(ids) ? ids : []).filter(function (moduleId) {
+        const set = dims.get(moduleId);
+        return !!(set && set.size);
+      });
     },
 
     async listModuleLinkOptions() {

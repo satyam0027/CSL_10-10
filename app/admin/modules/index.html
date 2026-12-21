@@ -114,6 +114,32 @@
             <tbody data-module-rows></tbody>
           </table>
         </div>
+
+        <div class="admin-import" data-import>
+          <h3 id="admin-import-title">Import from CSV</h3>
+          <p class="app-note">Creates draft modules only, with their HOS dimensions. Nothing is published. Use a CSV UTF-8 file with the header row, at most 500 rows and 300,000 characters. Check the file first: Import becomes available after a check with no problems, and the server checks the file again before creating anything.</p>
+          <p class="app-note">Required columns: sequence_number, title, language (en or hi), knowledge_domain (the domain slug), hos_dimensions (dimension keys separated by ;). Optional: summary, estimated_minutes, slug. Rows that were already imported (same sequence number, title and domain) are skipped.</p>
+          <p class="admin-import-template">
+            <a class="app-btn app-btn-quiet" data-import-template href="#" download="module-import-template.csv">Download blank template</a>
+          </p>
+          <div class="admin-fields">
+            <label class="admin-field-wide">CSV file
+              <input type="file" accept=".csv,text/csv" data-import-file>
+            </label>
+          </div>
+          <div class="admin-search-actions">
+            <span class="admin-action">
+              <button type="button" class="app-btn app-btn-quiet" data-import-check>Check file</button>
+              <span class="admin-action-reason" data-import-reason hidden></span>
+            </span>
+            <button type="button" class="app-btn" data-import-commit disabled>Import drafts</button>
+          </div>
+          <div class="admin-import-results" data-import-results hidden>
+            <p class="admin-import-summary" data-import-summary role="status" aria-live="polite"></p>
+            <ul class="admin-problem-list admin-import-problems" data-import-problems></ul>
+            <p class="app-note" data-import-more></p>
+          </div>
+        </div>
       </section>
 
       <section class="admin-search" data-new-view hidden aria-labelledby="admin-module-new-title">

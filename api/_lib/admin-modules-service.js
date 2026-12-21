@@ -15,6 +15,7 @@ const {
   validateLearningMarkdown,
   MAX_MARKDOWN_LENGTH
 } = require("./learning-markdown");
+const { readImportTable, ALL_COLUMNS: IMPORT_COLUMNS } = require("./module-import-csv");
 
 const STATUSES = ["draft", "in_review", "published", "unpublished", "archived"];
 const LANGUAGES = ["en", "hi"];
@@ -37,6 +38,7 @@ const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 const MAX_SEQUENCE = 999;
 const MAX_SLUG = 80;
 const SLUG_ATTEMPTS = 20;
+const IMPORT_LISTED_PROBLEMS = 100;
 
 const LIMITS = {
   title: 120,
@@ -675,6 +677,104 @@ function dbErrorResult(err) {
     return deny(409, "status_conflict", "The publication status changed. Reload and try again.");
   }
   return null;
+}
+
+// ---- CSV import: row rules (no database) -----------------------------------
+
+function importProblem(row, column, message) {
+  return { row: row, column: column || null, message: message };
+}
+
+/**
+ * Checks one data row. Every problem is collected; `ok` is false when the row
+ * has any. Values are cleaned the same way createModule cleans them.
+ */
+function validateImportRow(record, domainsBySlug, dimensionsByKey, problems) {
+  const v = record.values;
+  const entry = { row: record.line, ok: true };
+  function fail(column, message) {
+    entry.ok = false;
+    problems.push(importProblem(record.line, column, message));
+  }
+
+  const title = cleanText(v.title, false);
+  if (!title) fail("title", "Title is required.");
+  else if (title.length > LIMITS.title) fail("title", "Title must be " + LIMITS.title + " characters or fewer.");
+  entry.title = title;
+
+  const language = String(v.language || "").trim();
+  if (LANGUAGES.indexOf(language) === -1) fail("language", "Language must be en or hi.");
+  entry.language = language;
+
+  const seqRaw = String(v.sequence_number || "").trim();
+  const sequence = /^[0-9]{1,4}$/.test(seqRaw) ? Number(seqRaw) : NaN;
+  if (!Number.isInteger(sequence) || sequence < 1 || sequence > MAX_SEQUENCE) {
+    fail("sequence_number", "Sequence number must be a whole number from 1 to 999.");
+    entry.sequence = null;
+  } else {
+    entry.sequence = sequence;
+  }
+
+  const domainSlug = String(v.knowledge_domain || "").trim();
+  const domain = domainsBySlug.get(domainSlug);
+  if (!domainSlug) fail("knowledge_domain", "Knowledge domain is required (use the domain slug).");
+  else if (!domain) fail("knowledge_domain", "Unknown knowledge domain \"" + domainSlug.slice(0, 60) + "\".");
+  entry.domainId = domain ? domain.id : null;
+
+  const keys = String(v.hos_dimensions || "")
+    .split(";")
+    .map(function (k) {
+      return k.trim();
+    })
+    .filter(Boolean);
+  const dimensionIds = [];
+  const unknownKeys = [];
+  keys.forEach(function (key) {
+    const dim = dimensionsByKey.get(key);
+    if (!dim) unknownKeys.push(key.slice(0, 40));
+    else if (dimensionIds.indexOf(dim.id) === -1) dimensionIds.push(dim.id);
+  });
+  if (!keys.length) fail("hos_dimensions", "At least one HOS dimension key is required (separate keys with ;).");
+  if (unknownKeys.length) {
+    fail("hos_dimensions", "Unknown HOS dimension key" + (unknownKeys.length > 1 ? "s" : "") + ": " + unknownKeys.join(", ") + ".");
+  }
+  entry.dimensionIds = dimensionIds;
+
+  const summary = cleanText(v.summary, false);
+  if (summary.length > LIMITS.summary) fail("summary", "Summary must be " + LIMITS.summary + " characters or fewer.");
+  entry.summary = summary || null;
+
+  const minutesRaw = String(v.estimated_minutes || "").trim();
+  entry.estimatedMinutes = null;
+  if (minutesRaw) {
+    const minutes = /^[0-9]{1,4}$/.test(minutesRaw) ? Number(minutesRaw) : NaN;
+    if (!Number.isInteger(minutes) || minutes < LIMITS.estimated_minutes_min || minutes > LIMITS.estimated_minutes_max) {
+      fail("estimated_minutes", "Estimated minutes must be a whole number from 1 to 600.");
+    } else {
+      entry.estimatedMinutes = minutes;
+    }
+  }
+
+  const slug = String(v.slug || "").trim();
+  entry.slug = null;
+  if (slug) {
+    if (slug.length > MAX_SLUG || !SLUG.test(slug)) {
+      fail("slug", "The slug may use lowercase letters, numbers and single hyphens (up to 80 characters).");
+    } else {
+      entry.slug = slug;
+    }
+  }
+  entry.autoSlug = entry.slug
+    ? null
+    : slugify(title) || (entry.sequence ? moduleCodeFor(entry.sequence).toLowerCase() : null);
+  return entry;
+}
+
+function importProblemOrder(a, b) {
+  if (a.row !== b.row) return a.row - b.row;
+  const ia = a.column ? IMPORT_COLUMNS.indexOf(a.column) : -1;
+  const ib = b.column ? IMPORT_COLUMNS.indexOf(b.column) : -1;
+  return ia - ib;
 }
 
 // ---- service -------------------------------------------------------------
@@ -1321,11 +1421,332 @@ function createAdminModulesService(deps) {
     return changeStatus(actor, item, links, { to: "draft", auditAction: "module_back_to_draft" });
   }
 
+  // ---- CSV import -----------------------------------------------------------
+
+  /**
+   * Parses and validates the CSV text, then checks it against the database.
+   * Reads only. A row whose sequence number, title and domain all match an
+   * existing module is "already imported" (skipped), so a re-run after a
+   * partial failure simply continues.
+   */
+  async function analyseImport(input) {
+    const table = readImportTable(input && input.csv_text);
+    if (table.fatal) return { error: deny(table.fatal.status, table.fatal.error, table.fatal.message) };
+    const problems = table.problems.slice();
+    if (table.headerOk && !table.rows.length && !table.unterminated) {
+      problems.push(importProblem(1, null, "The file has a header row but no data rows."));
+    }
+
+    const domains = await store.listKnowledgeDomains();
+    const dimensions = await store.listHosDimensions();
+    const domainsBySlug = new Map(
+      domains.map(function (d) {
+        return [d.slug, d];
+      })
+    );
+    const dimensionsByKey = new Map(
+      dimensions.map(function (d) {
+        return [d.key, d];
+      })
+    );
+
+    const entries = [];
+    table.rows.forEach(function (record) {
+      if (record.broken) {
+        entries.push({ row: record.line, ok: false, broken: true, sequence: null });
+        return;
+      }
+      entries.push(validateImportRow(record, domainsBySlug, dimensionsByKey, problems));
+    });
+
+    function flag(entry, column, message) {
+      entry.ok = false;
+      problems.push(importProblem(entry.row, column, message));
+    }
+
+    const firstSeq = new Map();
+    const firstSlug = new Map();
+    const firstTitle = new Map();
+    entries.forEach(function (e) {
+      if (e.broken) return;
+      if (e.sequence != null) {
+        if (firstSeq.has(e.sequence)) {
+          flag(e, "sequence_number", "Sequence number " + e.sequence + " is also used on line " + firstSeq.get(e.sequence) + ".");
+        } else {
+          firstSeq.set(e.sequence, e.row);
+        }
+      }
+      if (e.slug) {
+        if (firstSlug.has(e.slug)) {
+          flag(e, "slug", "This slug is also used on line " + firstSlug.get(e.slug) + ".");
+        } else {
+          firstSlug.set(e.slug, e.row);
+        }
+      }
+      if (e.title) {
+        const key = e.title.toLowerCase();
+        if (firstTitle.has(key)) {
+          flag(e, "title", "This title is also used on line " + firstTitle.get(key) + ".");
+        } else {
+          firstTitle.set(key, e.row);
+        }
+      }
+    });
+
+    const sequences = Array.from(firstSeq.keys());
+    const slugs = [];
+    entries.forEach(function (e) {
+      if (e.slug && slugs.indexOf(e.slug) === -1) slugs.push(e.slug);
+      if (e.autoSlug && slugs.indexOf(e.autoSlug) === -1) slugs.push(e.autoSlug);
+    });
+    const existing =
+      sequences.length || slugs.length
+        ? await store.findLearningItemsForImport({
+            sequence_numbers: sequences,
+            module_codes: sequences.map(moduleCodeFor),
+            slugs: slugs
+          })
+        : [];
+    const bySeq = new Map();
+    const byCode = new Map();
+    const takenSlugs = new Set();
+    asArray(existing).forEach(function (row) {
+      if (row.sequence_number != null) bySeq.set(Number(row.sequence_number), row);
+      if (row.module_code) byCode.set(row.module_code, row);
+      if (row.slug) takenSlugs.add(row.slug);
+    });
+
+    entries.forEach(function (e) {
+      if (e.broken || e.sequence == null) return;
+      const code = moduleCodeFor(e.sequence);
+      const clash = bySeq.get(e.sequence) || byCode.get(code);
+      if (clash) {
+        const same =
+          e.ok &&
+          clash.item_kind === "module" &&
+          Number(clash.sequence_number) === e.sequence &&
+          String(clash.title || "") === e.title &&
+          String(clash.knowledge_domain_id || "") === String(e.domainId || "");
+        if (same) {
+          e.already = true;
+          e.existing = clash;
+          return;
+        }
+        flag(e, "sequence_number", "Sequence number " + e.sequence + " (" + code + ") is already used by another module.");
+      }
+      if (e.slug && takenSlugs.has(e.slug)) flag(e, "slug", "This slug is already in use.");
+    });
+
+    // An earlier run that stopped between creating a module and linking its
+    // dimensions leaves a draft with no dimensions; the commit completes it.
+    const alreadyDrafts = entries.filter(function (e) {
+      return e.already && String(e.existing.publication_status || "draft") === "draft";
+    });
+    if (alreadyDrafts.length) {
+      const linked = new Set(
+        asArray(
+          await store.listModuleIdsWithDimensions(
+            alreadyDrafts.map(function (e) {
+              return e.existing.id;
+            })
+          )
+        ).map(String)
+      );
+      alreadyDrafts.forEach(function (e) {
+        if (!linked.has(String(e.existing.id))) e.needsLinks = true;
+      });
+    }
+
+    problems.sort(importProblemOrder);
+    const errorRows = new Set(
+      problems.map(function (p) {
+        return p.row;
+      })
+    );
+    const counts = {
+      rows: table.rows.length,
+      will_create: entries.filter(function (e) {
+        return e.ok && !e.already;
+      }).length,
+      already_imported: entries.filter(function (e) {
+        return e.already;
+      }).length,
+      links_to_complete: entries.filter(function (e) {
+        return e.needsLinks;
+      }).length,
+      errors: problems.length,
+      rows_with_errors: errorRows.size
+    };
+    return { entries: entries, problems: problems, counts: counts, takenSlugs: takenSlugs };
+  }
+
+  function importReport(analysis) {
+    return {
+      counts: analysis.counts,
+      problems: analysis.problems.slice(0, IMPORT_LISTED_PROBLEMS),
+      problem_total: analysis.problems.length,
+      already_imported: analysis.entries
+        .filter(function (e) {
+          return e.already;
+        })
+        .map(function (e) {
+          return { row: e.row, module_code: e.existing.module_code || moduleCodeFor(e.sequence) };
+        })
+    };
+  }
+
+  /** Dry run: nothing is written, audited or logged. */
+  async function importCheck(input) {
+    const analysis = await analyseImport(input);
+    if (analysis.error) return analysis.error;
+    return ok(
+      Object.assign({ ok: true, valid: analysis.problems.length === 0 }, importReport(analysis))
+    );
+  }
+
+  async function freeImportSlug(base, used) {
+    if (!base) return null;
+    if (!used.has(base)) return base;
+    for (let i = 2; i <= SLUG_ATTEMPTS; i += 1) {
+      const suffix = "-" + i;
+      const candidate = base.slice(0, MAX_SLUG - suffix.length).replace(/-+$/g, "") + suffix;
+      if (used.has(candidate)) continue;
+      if (!(await store.findLearningItemBySlug(candidate))) return candidate;
+    }
+    return null;
+  }
+
+  /**
+   * Re-parses and re-validates the text (never trusts an earlier check), refuses
+   * on any problem, then creates drafts one by one with their dimension links.
+   * One audit row with counts only.
+   */
+  async function importCommit(actor, input) {
+    const analysis = await analyseImport(input);
+    if (analysis.error) return analysis.error;
+    if (analysis.problems.length) {
+      return deny(
+        400,
+        "import_has_errors",
+        "Nothing was imported. Fix the " +
+          analysis.problems.length +
+          (analysis.problems.length === 1 ? " problem" : " problems") +
+          " and check the file again.",
+        importReport(analysis)
+      );
+    }
+
+    const toCreate = analysis.entries.filter(function (e) {
+      return e.ok && !e.already;
+    });
+    const toLink = analysis.entries.filter(function (e) {
+      return e.needsLinks;
+    });
+    const used = new Set(analysis.takenSlugs);
+    toCreate.forEach(function (e) {
+      if (e.slug) used.add(e.slug);
+    });
+
+    const created = [];
+    const completed = [];
+    const notCreated = [];
+    let failure = null;
+
+    for (let i = 0; i < toLink.length && !failure; i += 1) {
+      const e = toLink[i];
+      try {
+        await store.replaceModuleLinkSet(e.existing.id, "dimensions", e.dimensionIds);
+        completed.push({ row: e.row, module_code: e.existing.module_code || moduleCodeFor(e.sequence) });
+      } catch (err) {
+        logFailure("import_links_failed", err);
+        failure = { row: e.row, error: "links_failed" };
+      }
+    }
+
+    for (let i = 0; i < toCreate.length; i += 1) {
+      const e = toCreate[i];
+      if (failure) {
+        notCreated.push(e.row);
+        continue;
+      }
+      const code = moduleCodeFor(e.sequence);
+      const slug = e.slug || (await freeImportSlug(e.autoSlug, used));
+      if (!slug) {
+        failure = { row: e.row, error: "slug_taken" };
+        notCreated.push(e.row);
+        continue;
+      }
+      used.add(slug);
+      let row;
+      try {
+        row = await store.createModule({
+          slug: slug,
+          title: e.title,
+          language: e.language,
+          knowledge_domain_id: e.domainId,
+          sequence_number: e.sequence,
+          module_code: code,
+          summary: e.summary,
+          estimated_minutes: e.estimatedMinutes
+        });
+      } catch (err) {
+        logFailure("import_create_failed", err);
+        const mapped = dbErrorResult(err);
+        failure = { row: e.row, error: mapped ? mapped.body.error : "create_failed" };
+        notCreated.push(e.row);
+        continue;
+      }
+      try {
+        await store.replaceModuleLinkSet(row.id, "dimensions", e.dimensionIds);
+        created.push({ row: e.row, module_code: row.module_code || code, id: row.id });
+      } catch (err) {
+        logFailure("import_links_failed", err);
+        created.push({ row: e.row, module_code: row.module_code || code, id: row.id, links_saved: false });
+        failure = { row: e.row, error: "links_failed" };
+      }
+    }
+
+    const counts = {
+      rows: analysis.counts.rows,
+      created: created.length,
+      already_imported: analysis.counts.already_imported,
+      links_completed: completed.length,
+      not_created: notCreated.length,
+      failed: failure ? 1 : 0
+    };
+    await auditAction(actor, "module_import", null, counts);
+
+    const report = {
+      counts: counts,
+      created: created,
+      links_completed: completed,
+      not_created: notCreated,
+      already_imported: importReport(analysis).already_imported
+    };
+    if (failure) {
+      return deny(
+        500,
+        "import_incomplete",
+        "The import stopped at line " +
+          failure.row +
+          ". " +
+          created.length +
+          " module" +
+          (created.length === 1 ? " was" : "s were") +
+          " created. Check the file again and import again: rows already imported are skipped.",
+        Object.assign({ failed_row: failure.row, failed_reason: failure.error }, report)
+      );
+    }
+    return ok(Object.assign({ ok: true }, report));
+  }
+
   return {
     listModules,
     getModule,
     linkOptions,
     preview,
+    importCheck,
+    importCommit,
     createModule,
     saveModule,
     setLinks,

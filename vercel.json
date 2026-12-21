@@ -5,6 +5,9 @@
     },
     "api/checkout/[...path].js": {
       "includeFiles": "assets/{fonts/**,logo.png}"
+    },
+    "api/admin/[...path].js": {
+      "maxDuration": 120
     }
   },
   "crons": [

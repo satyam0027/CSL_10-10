@@ -1,0 +1,7 @@
+sequence_number,title,language,knowledge_domain,hos_dimensions,summary,estimated_minutes,slug
+921,zz-Import Test Bad One,en,living-well,body,,,
+921,zz-Import Test Bad Duplicate Sequence,en,living-well,mind,,,
+922,zz-Import Test Bad Domain,en,not-a-domain,mind,,,
+923,zz-Import Test Bad Dimension,en,living-well,body;spirit,,,
+924,,en,living-well,body,,,
+925,zz-Import Test Bad Language,fr,living-well,body,,,
