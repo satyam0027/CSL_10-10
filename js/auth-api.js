@@ -688,7 +688,7 @@
 
   async function adminModulesGet(params) {
     var query = [];
-    ["id", "status", "domain"].forEach(function (key) {
+    ["id", "status", "domain", "view", "exclude"].forEach(function (key) {
       if (params && params[key]) query.push(key + "=" + encodeURIComponent(params[key]));
     });
     var url = "/api/admin/modules" + (query.length ? "?" + query.join("&") : "");

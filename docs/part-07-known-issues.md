@@ -34,8 +34,32 @@ These items are accepted as deferred. Do not treat them as closed.
 9. **Archive and back-to-draft write no revision.**  
    Revisions are written on submit, publish, unpublish and every save of a published module (content or links), as specified. Archive and back-to-draft are recorded in the audit log only.
 
-10. **No admin screen yet.**  
-    Step 2B adds the admin pages. Until then the API is reachable only by staff/admin with MFA through `js/auth-api.js` (`adminModulesGet`, `adminModulesPost`).
+10. **Admin screen added in Step 2B (`/app/admin/modules/`).**  
+    Tested with a fake DOM built from the real HTML file, not in a real browser. Phone width (320px), keyboard order, focus rings and screen-reader output still need a manual check in Chrome and Safari on csl-test once the migrations are applied.
 
 11. **Service worker stamp.**  
-    `js/auth-api.js` is in the SHELL list. `npm run stamp` was run and `app/sw.js` changed; commit it with this step before any push.
+    `js/auth-api.js` is in the SHELL list. `npm run stamp` was run again in Step 2B (`adminModulesGet` now passes `view` and `exclude`) and `app/sw.js` changed; commit it with this step before any push. The admin page, script and stylesheet are not in the SHELL list, and `/app/admin` is never cached.
+
+12. **One Save can create two versions on a published module.**  
+    The screen sends `save` (fields) and then `set_links` (only the link sets that changed). On a published module each call that changes something writes its own revision, so changing fields and links in one Save gives two versions. Merging them needs one server action for both, which is deferred.
+
+13. **Fields saved but links refused.**  
+    If `save` succeeds and `set_links` is then refused (for example a practice was unpublished in the meantime), the fields stay saved and the screen says "Fields were saved, but the links were not." The person fixes the links and saves again.
+
+14. **Stale detection compares `updated_at` exactly.**  
+    The editor sends the `updated_at` it loaded as `expected_updated_at`; a different value gives 409 `stale` and a "Reload module" button. This relies on every module write changing `updated_at` (the Supabase store sets it on every update). Clients that send no `expected_updated_at` skip the check; the content_version / status lock inside the update still applies.
+
+15. **Leaving with unsaved changes.**  
+    Back to list and the admin navigation links show an in-page "Leave without saving?" message. Closing the tab or typing a new address can only be caught by the browser's own `beforeunload` prompt (its wording cannot be changed); no `alert()` or `confirm()` is used.
+
+16. **Revision history shows short ids.**  
+    Editor and approver are shown as the first 8 characters of their user id. Names would need a staff lookup, which is deferred.
+
+17. **Picker lists are capped.**  
+    `?view=link_options` returns at most 500 published practices and 1,000 modules, with no search. A practice linked earlier that is no longer published shows as "Practice no longer published (id)" and stays ticked until someone unticks it.
+
+18. **Permission hints are a convenience only.**  
+    GET responses include `permissions` (edit / review / publish) so the screen can disable buttons with a reason. The server still checks the permission on every action.
+
+19. **Expert type is a fixed list.**  
+    The editor offers psychology, medical, financial, yoga, ayurveda and other, matching the server. Changing the list needs both the server and the page.

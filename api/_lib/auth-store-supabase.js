@@ -1127,6 +1127,25 @@ function createSupabaseAuthStore(client) {
       if (error) throw error;
     },
 
+    /** Picker lists: published practices and every module (id, title, code / slug only). */
+    async listModuleLinkOptions() {
+      const practices = await client
+        .from("practices")
+        .select("id,slug,title")
+        .eq("publication_status", "published")
+        .order("title", { ascending: true })
+        .limit(500);
+      if (practices.error) throw practices.error;
+      const modules = await client
+        .from("learning_items")
+        .select("id,slug,title,module_code")
+        .eq("item_kind", "module")
+        .order("sequence_number", { ascending: true })
+        .limit(1000);
+      if (modules.error) throw modules.error;
+      return { practices: practices.data || [], modules: modules.data || [] };
+    },
+
     async listKnowledgeDomains() {
       const { data, error } = await client
         .from("knowledge_domains")

@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Admin · Learning modules · CureSoulLife</title>
+  <meta name="description" content="Protected admin learning modules console. Staff only.">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#041719">
+  <link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../../assets/css/tokens.css">
+  <link rel="stylesheet" href="../../css/app.css">
+  <link rel="stylesheet" href="../../../css/admin-members.css">
+  <link rel="stylesheet" href="../../../css/admin-practices.css">
+  <link rel="stylesheet" href="../../../css/admin-modules.css">
+</head>
+<body class="app-body admin-body" data-admin-modules>
+  <a class="app-skip" href="#admin-main">Skip to content</a>
+  <header class="admin-top">
+    <div class="admin-top-inner">
+      <a class="app-brand" href="../../index.html" aria-label="CureSoulLife dashboard">
+        <img src="../../../assets/app/icon-192.png" width="28" height="28" alt="">
+        <span class="app-brand-text">CureSoulLife Admin</span>
+      </a>
+      <nav class="admin-top-nav" aria-label="Admin">
+        <a href="../members/index.html">Members</a>
+        <a href="../dashboard/index.html">Dashboard settings</a>
+        <a href="../practices/index.html">Practices</a>
+        <a href="./index.html" aria-current="page">Modules</a>
+      </nav>
+      <p class="admin-top-note">Protected · MFA required for staff</p>
+    </div>
+  </header>
+
+  <main id="admin-main" class="admin-main" tabindex="-1">
+    <p class="app-eyebrow">Admin console</p>
+    <h1>Learning modules</h1>
+    <p class="app-lede">Write and review learning modules, link them to HOS dimensions, practices and other modules, and publish when every required item is in place.</p>
+
+    <div class="admin-gate" data-admin-gate>
+      <p class="app-note" data-admin-gate-msg>Sign in with a staff account that can edit learning modules.</p>
+      <div class="app-access-actions">
+        <a class="app-btn" href="../../login/index.html?return=%2Fapp%2Fadmin%2Fmodules%2F">Sign in</a>
+      </div>
+    </div>
+
+    <div class="admin-mfa" data-admin-mfa hidden>
+      <p class="app-note">TOTP multi-factor authentication is required before using this console.</p>
+      <div class="admin-mfa-actions">
+        <button type="button" class="app-btn" data-admin-mfa-enroll>Enroll authenticator</button>
+        <form class="admin-mfa-form" data-admin-mfa-verify-form>
+          <label for="admin-totp">Authenticator code</label>
+          <input id="admin-totp" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+          <button type="submit" class="app-btn">Verify</button>
+        </form>
+        <p class="app-note" data-admin-mfa-status role="status"></p>
+        <pre class="admin-otpauth" data-admin-otpauth hidden></pre>
+      </div>
+    </div>
+
+    <div data-admin-console hidden>
+      <p class="app-note" data-admin-status role="status" aria-live="polite"></p>
+
+      <div class="admin-unsaved" data-unsaved hidden>
+        <p class="admin-unsaved-text">You have unsaved changes.</p>
+        <div class="admin-confirm" data-leave-confirm hidden>
+          <p class="admin-confirm-text">Leave without saving? Your changes will be lost.</p>
+          <button type="button" class="app-btn app-btn-quiet" data-leave-stay>Stay on this page</button>
+          <button type="button" class="app-btn" data-leave-go>Leave without saving</button>
+        </div>
+      </div>
+
+      <section class="admin-totals" data-list-view aria-labelledby="admin-module-list-title">
+        <div class="admin-practice-list-head">
+          <h2 id="admin-module-list-title">All modules</h2>
+          <span class="admin-action">
+            <button type="button" class="app-btn" data-new-module>New module</button>
+            <span class="admin-action-reason" data-new-module-reason hidden></span>
+          </span>
+        </div>
+        <div class="admin-fields admin-module-filters">
+          <label>Status
+            <select data-filter-status>
+              <option value="">All statuses</option>
+              <option value="draft">Draft</option>
+              <option value="in_review">In review</option>
+              <option value="published">Published</option>
+              <option value="unpublished">Unpublished</option>
+              <option value="archived">Archived</option>
+            </select>
+          </label>
+          <label>Knowledge domain
+            <select data-filter-domain>
+              <option value="">All domains</option>
+            </select>
+          </label>
+        </div>
+        <p class="app-note" data-empty hidden>No modules match these filters.</p>
+        <div class="admin-table-wrap">
+          <table class="admin-table admin-module-table">
+            <thead>
+              <tr>
+                <th scope="col">Code</th>
+                <th scope="col">Sequence</th>
+                <th scope="col">Title</th>
+                <th scope="col">Language</th>
+                <th scope="col">Domain</th>
+                <th scope="col">Status</th>
+                <th scope="col">Version</th>
+                <th scope="col">Updated</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody data-module-rows></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="admin-search" data-new-view hidden aria-labelledby="admin-module-new-title">
+        <div class="admin-practice-list-head">
+          <h2 id="admin-module-new-title">New module</h2>
+          <button type="button" class="app-btn app-btn-quiet" data-new-cancel>Back to list</button>
+        </div>
+        <p class="app-note">A new module starts as a draft. Nothing is shown to members until it is published.</p>
+        <form class="admin-search-form" data-new-form novalidate>
+          <div class="admin-fields">
+            <label class="admin-field-wide">Title
+              <input name="title" type="text" maxlength="120" required>
+            </label>
+            <label>Language
+              <select name="language">
+                <option value="en">English</option>
+                <option value="hi">Hindi</option>
+              </select>
+            </label>
+            <label>Knowledge domain
+              <select name="knowledge_domain_id" data-domain-select required>
+                <option value="">Choose a domain</option>
+              </select>
+            </label>
+            <label>Sequence number (optional)
+              <input name="sequence_number" type="number" min="1" max="999" step="1" inputmode="numeric" aria-describedby="admin-sequence-hint">
+              <span class="admin-hint" id="admin-sequence-hint">Leave empty for the next free number. The code (CSL-KM-###) cannot change later.</span>
+            </label>
+          </div>
+          <p class="admin-error" data-new-error role="alert"></p>
+          <div class="admin-search-actions">
+            <button type="submit" class="app-btn">Create draft</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="admin-search" data-edit-view hidden aria-labelledby="admin-module-edit-title">
+        <div class="admin-practice-list-head">
+          <div>
+            <h2 id="admin-module-edit-title" data-edit-title>Edit module</h2>
+            <p class="app-note admin-module-meta" data-edit-meta></p>
+          </div>
+          <button type="button" class="app-btn app-btn-quiet" data-back-list>Back to list</button>
+        </div>
+
+        <div class="admin-status-bar" data-status-bar>
+          <p class="admin-status-badge" data-status-badge>Status: —</p>
+          <p class="app-note admin-status-note" data-status-note></p>
+          <label class="admin-change-summary" data-change-summary-wrap hidden>Change summary (optional)
+            <input type="text" maxlength="300" data-change-summary placeholder="What changed in this version?">
+          </label>
+          <div class="admin-status-actions">
+            <span class="admin-action">
+              <button type="button" class="app-btn" data-module-action="save" hidden>Save</button>
+              <span class="admin-action-reason" data-action-reason="save" hidden></span>
+            </span>
+            <span class="admin-action">
+              <button type="button" class="app-btn" data-module-action="submit_for_review" hidden>Submit for review</button>
+              <span class="admin-action-reason" data-action-reason="submit_for_review" hidden></span>
+            </span>
+            <span class="admin-action">
+              <button type="button" class="app-btn" data-module-action="publish" hidden>Publish</button>
+              <span class="admin-action-reason" data-action-reason="publish" hidden></span>
+            </span>
+            <span class="admin-action">
+              <button type="button" class="app-btn app-btn-quiet" data-module-action="back_to_draft" hidden>Back to draft</button>
+              <span class="admin-action-reason" data-action-reason="back_to_draft" hidden></span>
+            </span>
+            <span class="admin-action">
+              <button type="button" class="app-btn app-btn-quiet" data-module-action="unpublish" hidden>Unpublish</button>
+              <span class="admin-action-reason" data-action-reason="unpublish" hidden></span>
+            </span>
+            <span class="admin-action">
+              <button type="button" class="app-btn app-btn-quiet" data-module-action="archive" hidden>Archive</button>
+              <span class="admin-action-reason" data-action-reason="archive" hidden></span>
+            </span>
+          </div>
+          <div class="admin-confirm" data-confirm hidden>
+            <p class="admin-confirm-text" data-confirm-text>Are you sure?</p>
+            <button type="button" class="app-btn app-btn-quiet" data-confirm-no>Cancel</button>
+            <button type="button" class="app-btn" data-confirm-yes>Yes, continue</button>
+          </div>
+        </div>
+
+        <p class="admin-error" data-edit-message role="alert"></p>
+        <div class="admin-stale" data-stale hidden>
+          <p>Someone else changed this module, or it was changed in another tab. Reload it to see the latest version, then make your change again.</p>
+          <button type="button" class="app-btn" data-reload>Reload module (discards unsaved changes)</button>
+        </div>
+
+        <section class="admin-missing" data-missing-box aria-labelledby="admin-missing-title">
+          <h3 id="admin-missing-title">What is missing</h3>
+          <p class="app-note" data-missing-ok hidden>Nothing is missing. This module has every required item for review and publishing.</p>
+          <ul class="admin-missing-list" data-missing-list></ul>
+        </section>
+
+        <form class="admin-search-form admin-module-form" data-module-form novalidate>
+          <fieldset class="admin-part">
+            <legend>Basics</legend>
+            <div class="admin-fields">
+              <label class="admin-field-wide">Title
+                <input name="title" type="text" maxlength="120" required>
+              </label>
+              <label class="admin-field-wide">Summary (up to 300 characters)
+                <textarea name="summary" rows="3" maxlength="300"></textarea>
+              </label>
+              <label>Language
+                <select name="language">
+                  <option value="en">English</option>
+                  <option value="hi">Hindi</option>
+                </select>
+              </label>
+              <label>Knowledge domain
+                <select name="knowledge_domain_id" data-domain-select>
+                  <option value="">Choose a domain</option>
+                </select>
+              </label>
+              <label>Estimated minutes
+                <input name="estimated_minutes" type="number" min="1" max="600" step="1" inputmode="numeric">
+              </label>
+            </div>
+            <fieldset class="admin-choice-group">
+              <legend>Knowledge type labels</legend>
+              <label class="admin-choice"><input type="checkbox" name="knowledge_types" value="established_science"> Established science</label>
+              <label class="admin-choice"><input type="checkbox" name="knowledge_types" value="emerging_research"> Emerging research</label>
+              <label class="admin-choice"><input type="checkbox" name="knowledge_types" value="ancient_wisdom"> Ancient wisdom</label>
+              <label class="admin-choice"><input type="checkbox" name="knowledge_types" value="philosophical_interpretation"> Philosophical interpretation</label>
+              <label class="admin-choice"><input type="checkbox" name="knowledge_types" value="founder_perspective"> Founder perspective</label>
+              <label class="admin-choice"><input type="checkbox" name="knowledge_types" value="expert_experience"> Expert experience</label>
+              <label class="admin-choice"><input type="checkbox" name="knowledge_types" value="practical_exercise"> Practical exercise</label>
+            </fieldset>
+          </fieldset>
+
+          <fieldset class="admin-part">
+            <legend>HOS dimensions</legend>
+            <p class="app-note">Choose at least one. These are the nine Human Operating System dimensions, not the knowledge domains.</p>
+            <div class="admin-choice-group" data-dimension-options></div>
+          </fieldset>
+
+          <fieldset class="admin-part">
+            <legend>1. Understand</legend>
+            <div class="admin-fields">
+              <label>Main media
+                <select name="main_media_kind">
+                  <option value="none">None (written content only)</option>
+                  <option value="youtube">YouTube video</option>
+                </select>
+              </label>
+              <label class="admin-field-wide" data-youtube-wrap hidden>YouTube video id
+                <input name="youtube_video_id" type="text" maxlength="11" autocomplete="off" spellcheck="false" aria-describedby="admin-youtube-hint">
+                <span class="admin-hint" id="admin-youtube-hint">Paste only the 11-character video id (the part after v= in the address), not the whole link.</span>
+                <span class="admin-error" data-youtube-error role="alert"></span>
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset class="admin-part">
+            <legend>2. Explore</legend>
+            <label class="admin-field-wide admin-block-label">Written content
+              <textarea name="written_content" rows="14" maxlength="20000" aria-describedby="admin-format-help"></textarea>
+            </label>
+            <div class="admin-hint" id="admin-format-help">
+              <p>Limited formatting only:</p>
+              <ul class="admin-format-list">
+                <li><code>## Heading</code></li>
+                <li><code>### Sub-heading</code></li>
+                <li><code>**bold**</code></li>
+                <li><code>- list item</code></li>
+                <li><code>[link text](https://...)</code> (https links only)</li>
+              </ul>
+              <p>Leave a blank line between paragraphs. HTML, images and tables are not allowed.</p>
+            </div>
+            <ul class="admin-problem-list" data-content-problems></ul>
+            <div class="admin-search-actions">
+              <button type="button" class="app-btn app-btn-quiet" data-preview>Preview</button>
+            </div>
+            <div class="admin-preview" data-preview-wrap hidden>
+              <p class="admin-preview-label">Preview (rendered by the server)</p>
+              <div class="admin-preview-box" data-preview-box></div>
+            </div>
+            <label class="admin-field-wide admin-block-label">Key insights (one per line, up to 10)
+              <textarea name="key_insights" rows="5"></textarea>
+            </label>
+          </fieldset>
+
+          <fieldset class="admin-part">
+            <legend>3. Reflect</legend>
+            <label class="admin-field-wide admin-block-label">Reflection questions (one per line, up to 5)
+              <textarea name="reflection_questions" rows="4"></textarea>
+            </label>
+            <p class="app-note">Members' answers are never saved.</p>
+          </fieldset>
+
+          <fieldset class="admin-part">
+            <legend>4. Practice</legend>
+            <p class="app-note">Related guided practices. Only published practices are listed.</p>
+            <div class="admin-choice-group admin-pick-list" data-practice-options></div>
+          </fieldset>
+
+          <fieldset class="admin-part">
+            <legend>5. Apply</legend>
+            <label class="admin-field-wide admin-block-label">Daily action (up to 500 characters)
+              <textarea name="daily_action" rows="3" maxlength="500"></textarea>
+            </label>
+          </fieldset>
+
+          <fieldset class="admin-part">
+            <legend>6. Continue</legend>
+            <p class="app-note">Related modules to read next. This module itself is not listed.</p>
+            <div class="admin-choice-group admin-pick-list" data-module-options></div>
+          </fieldset>
+
+          <fieldset class="admin-part">
+            <legend>References</legend>
+            <label class="admin-field-wide admin-block-label">References (one per line, up to 20; any link must start with https://)
+              <textarea name="references" rows="5"></textarea>
+            </label>
+          </fieldset>
+
+          <fieldset class="admin-part">
+            <legend>Review and rights</legend>
+            <div class="admin-fields">
+              <label>Author
+                <input name="author_name" type="text" maxlength="120">
+              </label>
+              <label>Reviewer
+                <input name="reviewer_name" type="text" maxlength="120">
+              </label>
+              <label>Last reviewed date
+                <input name="last_reviewed_at" type="date">
+              </label>
+              <label class="admin-choice admin-field-wide">
+                <input type="checkbox" name="expert_review_required" value="true">
+                Expert review required
+              </label>
+              <label>Expert type
+                <select name="expert_type">
+                  <option value="">Not set</option>
+                  <option value="psychology">Psychology</option>
+                  <option value="medical">Medical</option>
+                  <option value="financial">Financial</option>
+                  <option value="yoga">Yoga</option>
+                  <option value="ayurveda">Ayurveda</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+              <label>Expert reviewer name
+                <input name="expert_reviewer_name" type="text" maxlength="120">
+              </label>
+              <label class="admin-choice admin-field-wide">
+                <input type="checkbox" name="rights_confirmed" value="true">
+                Rights confirmed for all text, media and references in this module
+              </label>
+            </div>
+          </fieldset>
+        </form>
+
+        <section class="admin-revisions" aria-labelledby="admin-revisions-title">
+          <h3 id="admin-revisions-title">Revision history</h3>
+          <p class="app-note" data-revisions-empty>No revisions yet. A revision is saved when the module is submitted, published, unpublished, or edited while published.</p>
+          <ol class="admin-plain-list admin-revision-list" data-revision-list></ol>
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <script src="../../../js/auth-api.js"></script>
+  <script src="../../../js/admin-modules.js"></script>
+</body>
+</html>

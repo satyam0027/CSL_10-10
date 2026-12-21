@@ -65,9 +65,15 @@ describe("auth-api admin modules helpers", () => {
     await AuthApi.adminModulesGet();
     await AuthApi.adminModulesGet({ status: "in_review", domain: "living-well" });
     await AuthApi.adminModulesGet({ id: "a b&c" });
+    await AuthApi.adminModulesGet({ view: "link_options", exclude: "m1", member_id: "ignored" });
     assert.deepEqual(
       seen.map((s) => s.url),
-      ["/api/admin/modules", "/api/admin/modules?status=in_review&domain=living-well", "/api/admin/modules?id=a%20b%26c"]
+      [
+        "/api/admin/modules",
+        "/api/admin/modules?status=in_review&domain=living-well",
+        "/api/admin/modules?id=a%20b%26c",
+        "/api/admin/modules?view=link_options&exclude=m1"
+      ]
     );
     for (const s of seen) {
       assert.equal(s.method, "GET");

@@ -1157,6 +1157,32 @@ function createMemoryAuthStore() {
       links[kind].set(moduleId, new Set(Array.isArray(ids) ? ids : []));
     },
 
+    async listModuleLinkOptions() {
+      const practices = Array.from((this._practices || new Map()).values())
+        .filter(function (row) {
+          return row.publication_status === "published";
+        })
+        .sort(function (a, b) {
+          return String(a.title || "").localeCompare(String(b.title || ""));
+        })
+        .slice(0, 500)
+        .map(function (row) {
+          return { id: row.id, slug: row.slug, title: row.title };
+        });
+      const modules = Array.from((this._learningItems || new Map()).values())
+        .filter(function (row) {
+          return row.item_kind === "module";
+        })
+        .sort(function (a, b) {
+          return (a.sequence_number || 0) - (b.sequence_number || 0);
+        })
+        .slice(0, 1000)
+        .map(function (row) {
+          return { id: row.id, slug: row.slug, title: row.title, module_code: row.module_code || null };
+        });
+      return { practices: practices, modules: modules };
+    },
+
     async listPracticePublicationByIds(ids) {
       const map = this._practices || (this._practices = new Map());
       const wanted = Array.isArray(ids) ? ids : [];

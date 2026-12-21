@@ -10,7 +10,11 @@
 
 const { writeAudit } = require("./audit");
 const { safeLog } = require("./safe-log");
-const { validateLearningMarkdown, MAX_MARKDOWN_LENGTH } = require("./learning-markdown");
+const {
+  renderLearningMarkdown,
+  validateLearningMarkdown,
+  MAX_MARKDOWN_LENGTH
+} = require("./learning-markdown");
 
 const STATUSES = ["draft", "in_review", "published", "unpublished", "archived"];
 const LANGUAGES = ["en", "hi"];
@@ -700,11 +704,21 @@ function createAdminModulesService(deps) {
     });
   }
 
-  async function loadModule(moduleId) {
+  /**
+   * expected_updated_at is the updated_at the editor loaded. When it no longer
+   * matches, someone else (or another tab) saved first: refuse instead of overwriting.
+   */
+  async function loadModule(moduleId, input) {
     const id = String(moduleId || "").trim();
     if (!UUID.test(id)) return { error: deny(400, "module_required", "Choose a module.") };
     const item = await store.getModuleById(id);
     if (!item) return { error: deny(404, "not_found", "That module was not found.") };
+    const expected = input && input.expected_updated_at;
+    if (expected != null && expected !== "" && String(expected) !== String(item.updated_at || "")) {
+      return {
+        error: deny(409, "stale", "This module was changed by someone else. Reload and try again.")
+      };
+    }
     return { item: item };
   }
 
@@ -812,6 +826,46 @@ function createAdminModulesService(deps) {
           created_at: r.created_at || null
         };
       })
+    });
+  }
+
+  /** Pickers: published practices and modules only, id / title / code or slug. */
+  async function linkOptions(filters) {
+    const exclude = String((filters && filters.exclude) || "").trim().toLowerCase();
+    const options = await store.listModuleLinkOptions();
+    return ok({
+      ok: true,
+      practices: asArray(options && options.practices).map(function (p) {
+        return { id: p.id, title: p.title, slug: p.slug };
+      }),
+      modules: asArray(options && options.modules)
+        .filter(function (m) {
+          return String(m.id).toLowerCase() !== exclude;
+        })
+        .map(function (m) {
+          return { id: m.id, title: m.title, module_code: m.module_code || null, slug: m.slug };
+        })
+    });
+  }
+
+  /** Server-side render of written content for the editor. Nothing is stored or audited. */
+  function preview(input) {
+    const raw = input && input.written_content;
+    if (raw != null && typeof raw !== "string") {
+      return deny(400, "invalid_field", "Written content must be text.");
+    }
+    const text = cleanText(raw, true);
+    if (text.length > MAX_MARKDOWN_LENGTH) {
+      return deny(
+        400,
+        "too_long",
+        "Written content must be " + MAX_MARKDOWN_LENGTH + " characters or fewer."
+      );
+    }
+    return ok({
+      ok: true,
+      html: renderLearningMarkdown(text),
+      problems: validateLearningMarkdown(text)
     });
   }
 
@@ -923,7 +977,7 @@ function createAdminModulesService(deps) {
   }
 
   async function saveModule(actor, moduleId, input) {
-    const loaded = await loadModule(moduleId);
+    const loaded = await loadModule(moduleId, input);
     if (loaded.error) return loaded.error;
     const item = loaded.item;
     const status = statusOf(item);
@@ -1001,7 +1055,7 @@ function createAdminModulesService(deps) {
   }
 
   async function setLinks(actor, moduleId, input) {
-    const loaded = await loadModule(moduleId);
+    const loaded = await loadModule(moduleId, input);
     if (loaded.error) return loaded.error;
     const item = loaded.item;
     const status = statusOf(item);
@@ -1171,7 +1225,7 @@ function createAdminModulesService(deps) {
   }
 
   async function submitForReview(actor, moduleId, input) {
-    const loaded = await loadModule(moduleId);
+    const loaded = await loadModule(moduleId, input);
     if (loaded.error) return loaded.error;
     const item = loaded.item;
     if (statusOf(item) !== "draft") {
@@ -1196,7 +1250,7 @@ function createAdminModulesService(deps) {
   }
 
   async function publish(actor, moduleId, input) {
-    const loaded = await loadModule(moduleId);
+    const loaded = await loadModule(moduleId, input);
     if (loaded.error) return loaded.error;
     const item = loaded.item;
     if (statusOf(item) !== "in_review") {
@@ -1225,7 +1279,7 @@ function createAdminModulesService(deps) {
   }
 
   async function unpublish(actor, moduleId, input) {
-    const loaded = await loadModule(moduleId);
+    const loaded = await loadModule(moduleId, input);
     if (loaded.error) return loaded.error;
     const item = loaded.item;
     if (statusOf(item) !== "published") {
@@ -1240,8 +1294,8 @@ function createAdminModulesService(deps) {
     });
   }
 
-  async function archive(actor, moduleId) {
-    const loaded = await loadModule(moduleId);
+  async function archive(actor, moduleId, input) {
+    const loaded = await loadModule(moduleId, input);
     if (loaded.error) return loaded.error;
     const item = loaded.item;
     if (statusOf(item) === "archived") {
@@ -1251,8 +1305,8 @@ function createAdminModulesService(deps) {
     return changeStatus(actor, item, links, { to: "archived", auditAction: "module_archive" });
   }
 
-  async function backToDraft(actor, moduleId) {
-    const loaded = await loadModule(moduleId);
+  async function backToDraft(actor, moduleId, input) {
+    const loaded = await loadModule(moduleId, input);
     if (loaded.error) return loaded.error;
     const item = loaded.item;
     const status = statusOf(item);
@@ -1270,6 +1324,8 @@ function createAdminModulesService(deps) {
   return {
     listModules,
     getModule,
+    linkOptions,
+    preview,
     createModule,
     saveModule,
     setLinks,

@@ -160,6 +160,7 @@ describe("module permissions (no new roles)", () => {
       "archive",
       "back_to_draft",
       "create",
+      "preview",
       "publish",
       "save",
       "set_links",
@@ -844,7 +845,8 @@ const MODULE_STORE_METHODS = [
   "findLearningItemBySequence",
   "findLearningItemByModuleCode",
   "listPracticePublicationByIds",
-  "listLearningItemKindsByIds"
+  "listLearningItemKindsByIds",
+  "listModuleLinkOptions"
 ];
 
 async function httpHarness() {
@@ -1152,5 +1154,168 @@ describe("Vercel-style routing for /api/admin/modules", () => {
     assert.equal(found.length, 9, found.join(", "));
     assert.ok(found.includes("admin/[...path].js"));
     assert.equal(found.some((f) => /modules/.test(f)), false, "modules lives in the admin catch-all, not its own function");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Step 2B server additions: preview, link options, stale detection, permissions.
+
+describe("preview action (stores nothing)", () => {
+  test("returns sanitised HTML and problems; nothing written, audited or logged", async () => {
+    const ctx = makeService();
+    const calls = [];
+    for (const name of MODULE_STORE_METHODS) {
+      const real = ctx.store[name].bind(ctx.store);
+      ctx.store[name] = async (...args) => {
+        calls.push(name);
+        return real(...args);
+      };
+    }
+    const result = await ctx.service.preview({
+      written_content: "## Title\n\n<script>alert(1)</script> **bold** [x](https://example.org/a) [bad](javascript:alert(1))"
+    });
+    assert.equal(result.status, 200);
+    assert.match(result.body.html, /<h2>Title<\/h2>/);
+    assert.match(result.body.html, /<strong>bold<\/strong>/);
+    assert.match(result.body.html, /<a href="https:\/\/example\.org\/a" rel="noopener noreferrer nofollow">x<\/a>/);
+    assert.doesNotMatch(result.body.html, /<script/i);
+    assert.doesNotMatch(result.body.html, /href="javascript/i);
+    assert.ok(result.body.problems.length >= 1, "raw HTML and unsafe links are reported");
+    assert.deepEqual(calls, []);
+    assert.equal(ctx.audits.length, 0);
+    assert.equal(ctx.logs.length, 0);
+  });
+
+  test("refuses non-text and over-long content", async () => {
+    const { service } = makeService();
+    assert.equal(service.preview({ written_content: 5 }).body.error, "invalid_field");
+    assert.equal(service.preview({ written_content: "x".repeat(20001) }).body.error, "too_long");
+    assert.equal(service.preview({}).status, 200);
+  });
+
+  test("preview needs module:edit", () => {
+    assert.equal(modulesRoute.ACTION_PERMISSIONS.preview, "module:edit");
+  });
+});
+
+describe("stale editor detection (expected_updated_at)", () => {
+  test("save, set_links and every status action refuse a stale updated_at with 409", async () => {
+    const ctx = makeService();
+    const { dimension } = await taxonomy(ctx.store);
+    const mod = await readyDraft(ctx, "zz Stale");
+    const stale = { expected_updated_at: "2000-01-01T00:00:00.000Z" };
+    const attempts = [
+      () => ctx.service.saveModule(STAFF, mod.id, Object.assign({ fields: { summary: "Changed" } }, stale)),
+      () => ctx.service.setLinks(STAFF, mod.id, Object.assign({ dimension_ids: [dimension.id] }, stale)),
+      () => ctx.service.submitForReview(STAFF, mod.id, stale),
+      () => ctx.service.publish(STAFF, mod.id, stale),
+      () => ctx.service.unpublish(STAFF, mod.id, stale),
+      () => ctx.service.archive(STAFF, mod.id, stale),
+      () => ctx.service.backToDraft(STAFF, mod.id, stale)
+    ];
+    for (const attempt of attempts) {
+      const result = await attempt();
+      assert.equal(result.status, 409, JSON.stringify(result.body));
+      assert.equal(result.body.error, "stale");
+    }
+    const unchanged = await ctx.store.getModuleById(mod.id);
+    assert.equal(unchanged.summary, mod.summary);
+
+    const fresh = await ctx.service.saveModule(STAFF, mod.id, {
+      fields: { summary: "Changed with a fresh token" },
+      expected_updated_at: unchanged.updated_at
+    });
+    assert.equal(fresh.status, 200, JSON.stringify(fresh.body));
+    const noToken = await ctx.service.submitForReview(STAFF, mod.id, {});
+    assert.equal(noToken.status, 200, "the check is skipped when no token is sent");
+  });
+});
+
+describe("link options for the pickers", () => {
+  test("published practices only; other modules only; id, title and code or slug only", async () => {
+    const ctx = makeService();
+    const { store, service } = ctx;
+    const a = await createDraft(service, "zz Picker A");
+    const b = await createDraft(service, "zz Picker B");
+    const pub = await store.createPractice({ slug: "zz-pick-pub", title: "Picker Published", publication_status: "published", is_published: true, description: SECRET_TEXT });
+    await store.createPractice({ slug: "zz-pick-draft", title: "Picker Draft" });
+    seedArticle(store, "zz-pick-article");
+
+    const result = await service.linkOptions({ exclude: a.id });
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.body.practices, [{ id: pub.id, title: "Picker Published", slug: "zz-pick-pub" }]);
+    assert.deepEqual(result.body.modules.map((m) => m.id), [b.id]);
+    assert.deepEqual(Object.keys(result.body.modules[0]).sort(), ["id", "module_code", "slug", "title"]);
+    assert.match(result.body.modules[0].module_code, /^CSL-KM-\d{3}$/);
+    assert.doesNotMatch(JSON.stringify(result.body), new RegExp(SECRET_TEXT));
+    assert.equal((await service.linkOptions({})).body.modules.length, 2);
+  });
+});
+
+describe("HTTP GET ?view=link_options and permissions", () => {
+  test("signed out, member, expert and staff without MFA are refused before any data is read", async () => {
+    const h = await httpHarness();
+    const member = await h.user("member.links.modules@curesoullife.test", null, false);
+    const expert = await h.user("expert.links.modules@curesoullife.test", "expert", true);
+    const staffNoMfa = await h.user("staff.nomfa.links.modules@curesoullife.test", "staff", false);
+    const view = { url: "/api/admin/modules?view=link_options", query: { path: ["modules"], view: "link_options" } };
+    h.calls.length = 0;
+    assert.equal((await h.call(Object.assign({ method: "GET" }, view))).status, 401);
+    for (const token of [member, expert, staffNoMfa]) {
+      const result = await h.call(Object.assign({ method: "GET", token }, view));
+      assert.equal(result.status, 403);
+      assert.match(String(result.headers["cache-control"]), /no-store/);
+    }
+    assert.deepEqual(h.calls, [], "no store method may run before the permission check");
+  });
+
+  test("staff with MFA gets the options with no-store; unknown view is 400; GET includes permissions", async () => {
+    const h = await httpHarness();
+    const staff = await h.user("staff.links.modules@curesoullife.test", "staff", true);
+    const created = await h.call({ method: "POST", token: staff, body: { action: "create", fields: { title: "zz Links HTTP", language: "en" } } });
+    const id = created.body.module.id;
+    const other = await h.call({ method: "POST", token: staff, body: { action: "create", fields: { title: "zz Links Other", language: "en" } } });
+
+    const url = "/api/admin/modules?view=link_options&exclude=" + id;
+    const result = await h.call({ method: "GET", token: staff, url, query: { path: ["modules"], view: "link_options", exclude: id } });
+    assert.equal(result.status, 200, JSON.stringify(result.body));
+    assert.match(String(result.headers["cache-control"]), /no-store/);
+    assert.deepEqual(result.body.modules.map((m) => m.id), [other.body.module.id]);
+    assert.ok(Array.isArray(result.body.practices));
+
+    const unknown = await h.call({ method: "GET", token: staff, url: "/api/admin/modules?view=everything", query: { path: ["modules"], view: "everything" } });
+    assert.equal(unknown.status, 400);
+    assert.equal(unknown.body.error, "unknown_view");
+
+    const list = await h.call({ method: "GET", token: staff });
+    assert.deepEqual(list.body.permissions, { edit: true, review: true, publish: true });
+    const one = await h.call({ method: "GET", token: staff, url: "/api/admin/modules?id=" + id, query: { path: ["modules"], id } });
+    assert.deepEqual(one.body.permissions, { edit: true, review: true, publish: true });
+
+    const saved = roles.PERMISSIONS["module:publish"];
+    roles.PERMISSIONS["module:publish"] = ["admin"];
+    try {
+      const limited = await h.call({ method: "GET", token: staff });
+      assert.deepEqual(limited.body.permissions, { edit: true, review: true, publish: false });
+    } finally {
+      roles.PERMISSIONS["module:publish"] = saved;
+    }
+
+    const preview = await h.call({ method: "POST", token: staff, body: { action: "preview", written_content: "**hi** <img src=x onerror=alert(1)>" } });
+    assert.equal(preview.status, 200);
+    assert.match(preview.body.html, /<strong>hi<\/strong>/);
+    assert.doesNotMatch(preview.body.html, /<img/);
+    assert.match(String(preview.headers["cache-control"]), /no-store/);
+  });
+
+  test("Vercel-style: original url kept, rewrite-free query (path array, string or absent) reaches link_options", async () => {
+    const h = await httpHarness();
+    const staff = await h.user("staff.route.links.modules@curesoullife.test", "staff", true);
+    const url = "/api/admin/modules?view=link_options";
+    for (const query of [{ path: ["modules"], view: "link_options" }, { path: "modules", view: "link_options" }, { view: "link_options" }]) {
+      const result = await h.call({ method: "GET", token: staff, url, query });
+      assert.equal(result.status, 200, JSON.stringify(query) + " " + JSON.stringify(result.body));
+      assert.ok(Array.isArray(result.body.modules) && Array.isArray(result.body.practices));
+    }
   });
 });

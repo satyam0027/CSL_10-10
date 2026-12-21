@@ -1,0 +1,374 @@
+/* Learning modules admin — extends admin-members and admin-practices. Tokens only. */
+
+[data-admin-modules] [hidden] {
+  display: none !important;
+}
+
+.admin-module-filters {
+  margin-bottom: 8px;
+}
+
+.admin-action {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-action-reason,
+.admin-hint {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.admin-hint p {
+  margin: 4px 0;
+}
+
+.admin-format-list {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+
+.admin-error {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-charcoal);
+}
+
+.admin-error:empty {
+  display: none;
+}
+
+.admin-error:not(:empty) {
+  padding: 8px 12px;
+  border-left: 4px solid var(--color-gold);
+  background: color-mix(in srgb, var(--color-gold) 18%, var(--color-white));
+  border-radius: 8px;
+}
+
+.admin-module-meta {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-module-table td {
+  overflow-wrap: anywhere;
+}
+
+.admin-status-badge-small {
+  margin: 0;
+  min-height: 28px;
+  font-size: 13px;
+}
+
+.admin-row-actions button {
+  min-height: 44px;
+}
+
+.admin-status-bar {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--color-ivory);
+}
+
+.admin-status-bar .admin-status-badge {
+  margin: 0;
+  justify-self: start;
+}
+
+.admin-status-note {
+  margin: 0;
+}
+
+.admin-status-note:empty {
+  display: none;
+}
+
+.admin-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: start;
+}
+
+.admin-status-actions .admin-action:has(> .app-btn[hidden]) {
+  display: none;
+}
+
+.admin-change-summary {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.admin-change-summary input {
+  min-height: 44px;
+  border: 1px solid color-mix(in srgb, var(--color-sage) 50%, transparent);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font: inherit;
+  background: var(--color-white);
+}
+
+.admin-confirm,
+.admin-unsaved,
+.admin-stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 8px 0;
+  padding: 12px 16px;
+  border: 1px solid var(--color-gold);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-gold) 15%, var(--color-white));
+  color: var(--color-charcoal);
+}
+
+.admin-confirm-text,
+.admin-unsaved-text,
+.admin-stale p {
+  margin: 0;
+  font-weight: 600;
+  flex: 1 1 220px;
+}
+
+.admin-unsaved .admin-confirm {
+  flex-basis: 100%;
+  margin: 0;
+  background: var(--color-white);
+}
+
+.admin-missing {
+  margin: 12px 0;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-sage) 35%, transparent);
+  border-radius: 12px;
+  background: var(--color-white);
+}
+
+.admin-missing h3,
+.admin-revisions h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.admin-missing-list {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+}
+
+.admin-module-form {
+  display: grid;
+  gap: 16px;
+}
+
+.admin-part {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--color-sage) 30%, transparent);
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.admin-part > legend {
+  padding: 0 8px;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  color: var(--color-deep-green);
+}
+
+.admin-block-label {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--color-charcoal);
+}
+
+.admin-fields textarea,
+.admin-block-label textarea {
+  width: 100%;
+  min-height: 96px;
+  border: 1px solid color-mix(in srgb, var(--color-sage) 50%, transparent);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font: inherit;
+  background: var(--color-white);
+  box-sizing: border-box;
+}
+
+.admin-fields input,
+.admin-fields select {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.admin-choice-group {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.admin-choice-group > legend {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+@media (min-width: 720px) {
+  .admin-choice-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.admin-fields label.admin-choice,
+.admin-choice {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.admin-choice input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  flex: 0 0 auto;
+}
+
+.admin-pick-list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.admin-problem-list {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font-size: 14px;
+}
+
+.admin-problem-list:empty {
+  display: none;
+}
+
+.admin-preview {
+  margin-top: 12px;
+}
+
+.admin-preview-label {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.admin-preview-box {
+  max-width: 760px;
+  padding: 16px;
+  border: 1px dashed var(--color-sage);
+  border-radius: 12px;
+  background: var(--color-white);
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.admin-preview-box h2,
+.admin-preview-box h3 {
+  font-family: var(--font-serif);
+  color: var(--color-deep-green);
+}
+
+.admin-preview-box a {
+  color: var(--color-forest);
+}
+
+.admin-revisions {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--color-sage) 30%, transparent);
+}
+
+.admin-revision p {
+  margin: 4px 0 0;
+}
+
+.admin-body button:focus-visible,
+.admin-body input:focus-visible,
+.admin-body select:focus-visible,
+.admin-body textarea:focus-visible,
+.admin-body a:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Phone width: each table row becomes a labelled card. */
+@media (max-width: 719px) {
+  .admin-module-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .admin-module-table,
+  .admin-module-table tbody,
+  .admin-module-table tr,
+  .admin-module-table td {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .admin-module-table tr {
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    border: 1px solid color-mix(in srgb, var(--color-sage) 30%, transparent);
+    border-radius: 12px;
+    background: var(--color-white);
+  }
+
+  .admin-module-table td {
+    display: flex;
+    gap: 12px;
+    padding: 6px 0;
+    border-bottom: 0;
+  }
+
+  .admin-module-table td::before {
+    content: attr(data-label);
+    flex: 0 0 96px;
+    color: var(--color-muted);
+    font-weight: 600;
+  }
+
+  .admin-status-actions .app-btn,
+  .admin-confirm .app-btn,
+  .admin-unsaved .app-btn,
+  .admin-stale .app-btn {
+    width: 100%;
+  }
+
+  .admin-status-actions .admin-action {
+    flex: 1 1 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-body * {
+    transition: none;
+    animation: none;
+  }
+}

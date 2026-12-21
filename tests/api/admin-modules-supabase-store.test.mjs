@@ -521,3 +521,30 @@ describe("module admin through the Supabase store (PostgREST double)", () => {
     assert.equal(d.ops.some((o) => o.table === "knowledge_revisions" && o.op === "upsert"), false);
   });
 });
+
+describe("link options through the Supabase store (PostgREST double)", () => {
+  test("listModuleLinkOptions selects only migration columns, published practices only, modules only", async () => {
+    const d = createPostgrestDouble();
+    const { publishedPractice } = seed(d);
+    const store = createSupabaseAuthStore(d.client);
+    const service = createAdminModulesService({ store, safeLog: () => {} });
+    const a = (await service.createModule(STAFF, { fields: { title: "zz Option A", language: "en" } })).body.module;
+    const b = (await service.createModule(STAFF, { fields: { title: "zz Option B", language: "en" } })).body.module;
+    d.rowsOf("learning_items").push({ id: crypto.randomUUID(), slug: "zz-article", title: "Article", item_kind: "article", is_published: true });
+
+    const before = d.ops.length;
+    const options = await store.listModuleLinkOptions();
+    const ops = d.ops.slice(before);
+    assert.deepEqual(ops.filter((o) => o.error), [], "no unknown column or other PostgREST error");
+    assert.deepEqual(ops.map((o) => o.table).sort(), ["learning_items", "practices"]);
+    for (const op of ops) {
+      for (const col of String(op.select).split(",")) assert.ok(COLUMNS[op.table].has(col), op.table + "." + col);
+    }
+    assert.deepEqual(options.practices.map((p) => p.id), [publishedPractice.id], "draft practice excluded");
+    assert.deepEqual(options.modules.map((m) => m.id), [a.id, b.id], "articles excluded, sequence order");
+    assert.deepEqual(Object.keys(options.modules[0]).sort(), ["id", "module_code", "slug", "title"]);
+
+    const viaService = await service.linkOptions({ exclude: a.id });
+    assert.deepEqual(viaService.body.modules.map((m) => m.id), [b.id]);
+  });
+});

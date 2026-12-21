@@ -19,10 +19,11 @@ const { safeLog } = require("../../_lib/safe-log");
 
 /**
  * Admin learning modules CMS — single segment /api/admin/modules (no rewrite).
- * GET  ?id=               one module with links and revision list
- * GET  ?status=&domain=   list
+ * GET  ?id=                     one module with links and revision list
+ * GET  ?status=&domain=         list
+ * GET  ?view=link_options       published practices + modules for the pickers
  * POST action — create | save | set_links | submit_for_review | publish |
- *               unpublish | archive | back_to_draft
+ *               unpublish | archive | back_to_draft | preview (stores nothing)
  */
 
 // Written content may be 20,000 characters; Hindi is 3 bytes a character in UTF-8.
@@ -35,6 +36,7 @@ const ACTION_PERMISSIONS = {
   save: "module:edit",
   set_links: "module:edit",
   submit_for_review: "module:edit",
+  preview: "module:edit",
   back_to_draft: "module:review",
   publish: "module:publish",
   unpublish: "module:publish",
@@ -56,6 +58,15 @@ function requireAnyModulePermission(actor) {
     if (!firstDenied) firstDenied = denied;
   }
   return firstDenied;
+}
+
+/** Lets the screen disable buttons; the server still checks every action. */
+function permissionsFor(actor) {
+  return {
+    edit: !requirePermission(actor, "module:edit"),
+    review: !requirePermission(actor, "module:review"),
+    publish: !requirePermission(actor, "module:publish")
+  };
 }
 
 function queryValue(req, key) {
@@ -84,8 +95,9 @@ async function runAction(service, actor, action, body) {
   if (action === "submit_for_review") return service.submitForReview(actor, moduleId, body);
   if (action === "publish") return service.publish(actor, moduleId, body);
   if (action === "unpublish") return service.unpublish(actor, moduleId, body);
-  if (action === "archive") return service.archive(actor, moduleId);
-  if (action === "back_to_draft") return service.backToDraft(actor, moduleId);
+  if (action === "archive") return service.archive(actor, moduleId, body);
+  if (action === "back_to_draft") return service.backToDraft(actor, moduleId, body);
+  if (action === "preview") return service.preview(body);
   throw new Error("unmapped_action");
 }
 
@@ -122,6 +134,14 @@ module.exports = async function handler(req, res) {
 
   try {
     if (req.method === "GET") {
+      const view = queryValue(req, "view");
+      if (view === "link_options") {
+        const options = await service.linkOptions({ exclude: queryValue(req, "exclude") });
+        return json(res, options.status || 200, options.body);
+      }
+      if (view) {
+        return json(res, 400, { ok: false, error: "unknown_view", message: "Unknown view." });
+      }
       const id = queryValue(req, "id");
       const result = id
         ? await service.getModule(id)
@@ -129,7 +149,10 @@ module.exports = async function handler(req, res) {
             status: queryValue(req, "status"),
             domain: queryValue(req, "domain")
           });
-      return json(res, result.status || 200, result.body);
+      const body = result.ok
+        ? Object.assign({}, result.body, { permissions: permissionsFor(actor) })
+        : result.body;
+      return json(res, result.status || 200, body);
     }
 
     if (!guardPost(req, res, env, { maxBody: MODULE_BODY_LIMIT })) return;
