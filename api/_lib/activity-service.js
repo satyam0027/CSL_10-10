@@ -112,9 +112,24 @@ function createActivityService(deps) {
       const item = await safe(function () {
         return store.getLearningItemBySlug(key);
       }, null);
-      if (item) id = item.id;
+      if (item && item.is_published === true) id = item.id;
     }
     return { kind: kind || null, key: key || null, id: id, durationSeconds: durationSeconds };
+  }
+
+  /** Members may save or mark viewed only a published learning item. */
+  async function publishedLearningItem(itemId, itemKey) {
+    let item = null;
+    if (itemId && store.getLearningItemById) {
+      item = await safe(function () {
+        return store.getLearningItemById(itemId);
+      }, null);
+    } else if (itemKey && store.getLearningItemBySlug) {
+      item = await safe(function () {
+        return store.getLearningItemBySlug(itemKey);
+      }, null);
+    }
+    return item && item.is_published === true ? item : null;
   }
 
   async function upsertProgress(userId, patch) {
@@ -272,11 +287,12 @@ function createActivityService(deps) {
     }
 
     if (eventType === "content_saved" && subject.key) {
-      await saveItem(userId, {
+      const saved = await saveItem(userId, {
         item_kind: subject.kind === "learning_item" ? "learning_item" : "practice",
         item_key: subject.key,
         item_id: subject.id
       });
+      if (!saved.ok) return saved;
     }
 
     if (
@@ -390,19 +406,15 @@ function createActivityService(deps) {
         : "practice";
     let itemId = body.item_id || body.subject_id || null;
     let itemKey = String(body.item_key || body.subject_key || "").trim();
-    if (!itemId && itemKey) {
-      if (kind === "practice" && store.getPracticeBySlug) {
-        const p = await safe(function () {
-          return store.getPracticeBySlug(itemKey);
-        }, null);
-        if (p) itemId = p.id;
-      }
-      if (kind === "learning_item" && store.getLearningItemBySlug) {
-        const l = await safe(function () {
-          return store.getLearningItemBySlug(itemKey);
-        }, null);
-        if (l) itemId = l.id;
-      }
+    if (kind === "learning_item") {
+      const item = await publishedLearningItem(itemId, itemKey);
+      itemId = item ? item.id : null;
+      itemKey = item ? item.slug : "";
+    } else if (!itemId && itemKey && store.getPracticeBySlug) {
+      const p = await safe(function () {
+        return store.getPracticeBySlug(itemKey);
+      }, null);
+      if (p) itemId = p.id;
     }
     if (!itemId) {
       return {
@@ -433,6 +445,14 @@ function createActivityService(deps) {
       }, null);
       if (p) itemId = p.id;
     }
+    // Removing is allowed whatever the item's status, so a saved item that was
+    // unpublished later can still be removed.
+    if (!itemId && itemKey && kind === "learning_item" && store.getLearningItemBySlug) {
+      const l = await safe(function () {
+        return store.getLearningItemBySlug(itemKey);
+      }, null);
+      if (l) itemId = l.id;
+    }
     if (!itemId) {
       return {
         ok: false,
@@ -451,19 +471,15 @@ function createActivityService(deps) {
         : "practice";
     let itemId = body.item_id || body.subject_id || null;
     let itemKey = String(body.item_key || body.subject_key || "").trim();
-    if (!itemId && itemKey) {
-      if (kind === "practice" && store.getPracticeBySlug) {
-        const p = await safe(function () {
-          return store.getPracticeBySlug(itemKey);
-        }, null);
-        if (p) itemId = p.id;
-      }
-      if (kind === "learning_item" && store.getLearningItemBySlug) {
-        const l = await safe(function () {
-          return store.getLearningItemBySlug(itemKey);
-        }, null);
-        if (l) itemId = l.id;
-      }
+    if (kind === "learning_item") {
+      const item = await publishedLearningItem(itemId, itemKey);
+      itemId = item ? item.id : null;
+      itemKey = item ? item.slug : "";
+    } else if (!itemId && itemKey && store.getPracticeBySlug) {
+      const p = await safe(function () {
+        return store.getPracticeBySlug(itemKey);
+      }, null);
+      if (p) itemId = p.id;
     }
     if (!itemId) {
       return {
@@ -557,7 +573,7 @@ function createActivityService(deps) {
         const l = await safe(function () {
           return store.getLearningItemById(row[idField]);
         }, null);
-        if (l) title = l.title;
+        if (l && l.is_published === true) title = l.title;
       }
       out.push({
         item_kind: kind,

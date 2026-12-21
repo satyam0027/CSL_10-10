@@ -5,6 +5,8 @@
  * Synthetic data only — never production contacts or health payloads.
  *
  * Usage: npm run seed:test
+ * Part 7 library modules only (csl-test, after the Part 7 migrations):
+ *   npm run seed:test -- --learning-modules --expect-ref=<csl-test project ref>
  */
 import { createRequire } from "node:module";
 import { createClient } from "@supabase/supabase-js";
@@ -844,6 +846,173 @@ async function seedPersonaRows(admin, store, accountRow, catalog, expertUserId) 
   return { seeded: null };
 }
 
+/**
+ * Part 7 Step 4: five synthetic published modules for the member library.
+ * zz- slugs and sequence numbers 902–906 only. Never 1–60 (the real topics),
+ * 901 or 911–915 (other test ranges).
+ */
+const LIBRARY_MODULE_SEQUENCES = [902, 903, 904, 905, 906];
+const LIBRARY_MODULE_SEEDS = [
+  { slug: "zz-lib-understanding", sequence: 902, domain: "understanding-the-human-being", language: "en", minutes: 8, dimensions: ["body", "mind"] },
+  { slug: "zz-lib-living", sequence: 903, domain: "living-well", language: "hi", minutes: 12, dimensions: ["energy"] },
+  { slug: "zz-lib-meaning", sequence: 904, domain: "meaning-and-inner-development", language: "en", minutes: 15, dimensions: ["consciousness"] },
+  { slug: "zz-lib-relationships", sequence: 905, domain: "relationships-and-society", language: "en", minutes: 22, dimensions: ["relationships"] },
+  { slug: "zz-lib-future", sequence: 906, domain: "future-and-contribution", language: "en", minutes: 30, dimensions: ["work", "legacy"] }
+];
+
+/** Refuses unless the Supabase URL is the csl-test project named by --expect-ref or CSL_TEST_SUPABASE_REF. */
+function refuseUnlessCslTest(host, argv, env) {
+  const flag = (argv || []).find(function (a) {
+    return String(a).startsWith("--expect-ref=");
+  });
+  const expected = String((flag ? flag.slice("--expect-ref=".length) : (env || {}).CSL_TEST_SUPABASE_REF) || "")
+    .trim()
+    .toLowerCase();
+  if (!/^[a-z0-9]{20}$/.test(expected)) {
+    throw new Error(
+      "Refusing to seed learning modules: pass --expect-ref=<csl-test project ref> or set CSL_TEST_SUPABASE_REF."
+    );
+  }
+  const actual = String(host || "").toLowerCase();
+  if (actual !== expected + ".supabase.co") {
+    throw new Error("Refusing to seed learning modules: SUPABASE_URL is not the csl-test project named by the ref.");
+  }
+  return expected;
+}
+
+function buildLibraryModuleDraft(seed, domainId, approverUserId, nowIso) {
+  if (LIBRARY_MODULE_SEQUENCES.indexOf(seed.sequence) === -1 || !/^zz-/.test(seed.slug)) {
+    throw new Error("library module seeds must use zz- slugs and sequences 902-906");
+  }
+  const hindi = seed.language === "hi";
+  return {
+    slug: seed.slug,
+    title: hindi ? "zz परीक्षण मॉड्यूल " + seed.sequence + " (TEST)" : "zz Test Module " + seed.sequence + " (TEST)",
+    summary: hindi
+      ? "लाइब्रेरी जाँच के लिए कृत्रिम परीक्षण मॉड्यूल। वास्तविक सामग्री नहीं।"
+      : "Synthetic TEST module for checking the member library. Not real content.",
+    item_kind: "module",
+    module_code: "CSL-KM-" + seed.sequence,
+    sequence_number: seed.sequence,
+    sort_order: seed.sequence,
+    language: seed.language,
+    knowledge_domain_id: domainId,
+    publication_status: "draft",
+    access_level: "free_member",
+    estimated_minutes: seed.minutes,
+    main_media_kind: "none",
+    written_content: hindi
+      ? "कृत्रिम परीक्षण पाठ। यह वास्तविक अधिगम सामग्री नहीं है।"
+      : "Synthetic TEST text. This is not real learning content.",
+    knowledge_types: ["practical_exercise"],
+    author_name: "zz Test Author",
+    reviewer_name: "zz Test Reviewer",
+    expert_review_required: false,
+    last_reviewed_at: nowIso,
+    rights_confirmed: true,
+    approved_by: approverUserId,
+    approved_at: nowIso,
+    content_version: 1,
+    metadata: { seed: "part07-step4", synthetic: true },
+    updated_at: nowIso
+  };
+}
+
+/**
+ * Insert as draft, link dimensions, then publish (status and flag together),
+ * so the database publish gate runs exactly as it does for staff.
+ * Already-published seeds are left alone; a clash with another row is refused.
+ */
+async function seedLibraryTestModules(admin, approverUserId) {
+  if (!approverUserId) throw new Error("seedLibraryTestModules requires the test admin public.users id");
+  const domainsRes = await admin.from("knowledge_domains").select("id,slug");
+  const dimsRes = await admin.from("hos_dimensions").select("id,key");
+  if (domainsRes.error || dimsRes.error) {
+    throw new Error("Part 7 tables are missing on this project. Apply the Part 7 migrations to csl-test first.");
+  }
+  const domainBySlug = new Map((domainsRes.data || []).map((d) => [d.slug, d.id]));
+  const dimensionByKey = new Map((dimsRes.data || []).map((d) => [d.key, d.id]));
+
+  const existingRes = await admin
+    .from("learning_items")
+    .select("id,slug,item_kind,sequence_number,publication_status")
+    .in("sequence_number", LIBRARY_MODULE_SEQUENCES);
+  if (existingRes.error) throw existingRes.error;
+  const bySlugRes = await admin
+    .from("learning_items")
+    .select("id,slug,item_kind,sequence_number,publication_status")
+    .in("slug", LIBRARY_MODULE_SEEDS.map((s) => s.slug));
+  if (bySlugRes.error) throw bySlugRes.error;
+
+  for (const seed of LIBRARY_MODULE_SEEDS) {
+    const bySeq = (existingRes.data || []).find((r) => Number(r.sequence_number) === seed.sequence);
+    const bySlug = (bySlugRes.data || []).find((r) => r.slug === seed.slug);
+    if (bySeq && bySeq.slug !== seed.slug) {
+      throw new Error("Refusing: sequence " + seed.sequence + " is already used by another learning item.");
+    }
+    if (bySlug && (bySlug.item_kind !== "module" || Number(bySlug.sequence_number) !== seed.sequence)) {
+      throw new Error("Refusing: " + seed.slug + " exists with a different kind or sequence.");
+    }
+    if (!domainBySlug.has(seed.domain)) throw new Error("knowledge domain missing: " + seed.domain);
+    seed.dimensions.forEach((key) => {
+      if (!dimensionByKey.has(key)) throw new Error("HOS dimension missing: " + key);
+    });
+  }
+
+  const out = [];
+  for (const seed of LIBRARY_MODULE_SEEDS) {
+    const existing = (bySlugRes.data || []).find((r) => r.slug === seed.slug);
+    if (existing && existing.publication_status === "published") {
+      out.push({ slug: seed.slug, sequence_number: seed.sequence, status: "already_published" });
+      continue;
+    }
+    const nowIso = new Date().toISOString();
+    const draft = buildLibraryModuleDraft(seed, domainBySlug.get(seed.domain), approverUserId, nowIso);
+    let itemId = existing ? existing.id : null;
+    if (!itemId) {
+      const ins = await admin.from("learning_items").insert(draft).select("id").single();
+      if (ins.error) throw ins.error;
+      itemId = ins.data.id;
+    } else {
+      const { slug: _s, module_code: _c, sequence_number: _n, publication_status: _p, ...fields } = draft;
+      const upd = await admin.from("learning_items").update(fields).eq("id", itemId).select("id").single();
+      if (upd.error) throw upd.error;
+    }
+
+    const links = seed.dimensions.map((key) => ({ learning_item_id: itemId, dimension_id: dimensionByKey.get(key) }));
+    const linkRes = await admin
+      .from("learning_item_dimensions")
+      .upsert(links, { onConflict: "learning_item_id,dimension_id", ignoreDuplicates: true });
+    if (linkRes.error) throw linkRes.error;
+
+    const pub = await admin
+      .from("learning_items")
+      .update({ publication_status: "published", is_published: true, updated_at: new Date().toISOString() })
+      .eq("id", itemId)
+      .select("id,slug,sequence_number,publication_status,is_published")
+      .single();
+    if (pub.error) throw pub.error;
+    out.push({ slug: pub.data.slug, sequence_number: pub.data.sequence_number, status: "published" });
+  }
+  return out;
+}
+
+async function mainLibraryModules() {
+  const host = refuseUnlessTest();
+  const ref = refuseUnlessCslTest(host, process.argv.slice(2), process.env);
+  const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+  const store = createSupabaseAuthStore(admin);
+  const adminAccount = OPS_ACCOUNTS.find((a) => a.key === "admin");
+  const contact = await store.findVerifiedContactByEmail(adminAccount.email);
+  if (!contact || !contact.user_id) {
+    throw new Error("Test admin account not found. Run npm run seed:test once first.");
+  }
+  const modules = await seedLibraryTestModules(admin, contact.user_id);
+  console.log(JSON.stringify({ ok: true, supabase_ref: ref, learning_modules: modules }, null, 2));
+}
+
 async function main() {
   const host = refuseUnlessTest();
   const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
@@ -962,13 +1131,20 @@ export {
   PRACTICE_SEEDS,
   buildTestPracticeMediaRow,
   seedTestPracticesPublished,
-  seedSharedCatalog
+  seedSharedCatalog,
+  LIBRARY_MODULE_SEEDS,
+  LIBRARY_MODULE_SEQUENCES,
+  refuseUnlessTest,
+  refuseUnlessCslTest,
+  buildLibraryModuleDraft,
+  seedLibraryTestModules
 };
 
 const isDirectRun =
   process.argv[1] && path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1]);
 if (isDirectRun) {
-  main().catch(function (err) {
+  const run = process.argv.includes("--learning-modules") ? mainLibraryModules : main;
+  run().catch(function (err) {
     console.error(String(err && err.message ? err.message : err));
     process.exit(1);
   });

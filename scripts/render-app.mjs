@@ -10,7 +10,8 @@ const routes = [
   { file: "index.html", page: "dashboard", title: "Dashboard", nav: "home", heading: "Begin with yourself.", blurb: "A little time for yourself, every day.", home: true },
   { file: "practices/index.html", page: "practices", title: "Practices", nav: "practice", heading: "Practices", blurb: "Audio-first practices for rest, grounding and clearer attention. Free content never shows a payment screen. Audio is not downloaded on this page.", practices: true },
   { file: "practices/history/index.html", page: "practiceHistory", title: "Practice history", nav: "practice", heading: "Practice history", blurb: "Your private list of practices you started or saved. Only you can see this.", practiceHistory: true },
-  { file: "learn/index.html", page: "learn", title: "Learning", nav: "learn", heading: "Life Learning", blurb: "Published learning stays free to read. No payment screen appears for free content." },
+  { file: "learn/index.html", page: "learn", title: "Learning", nav: "learn", heading: "Life Learning", blurb: "Published learning stays free to read. No payment screen appears for free content.", learnLibrary: true },
+  { file: "learn/module/index.html", page: "learnModule", title: "Learning module", nav: "learn", heading: "Learning module", blurb: "This module page is built in the next step.", learnModule: true },
   { file: "assessment/index.html", page: "checkin", title: "Life Check-in", nav: "home", heading: "Life Reset Check-in", blurb: "A free self-reflection tool. Coming Soon. Not a medical diagnostic assessment." },
   { file: "assessment/result/index.html", page: "checkinResult", title: "Check-in Result", nav: "home", heading: "Your Life Reset Check-in", blurb: "Free basic result. Not a medical or diagnostic assessment." },
   { file: "experts/index.html", page: "experts", title: "Experts", nav: "experts", heading: "Yoga & Ayurveda", blurb: "Free initial guidance pathways when experts are verified. Booking is never compulsory." },
@@ -624,13 +625,90 @@ function pageBody(route, base) {
     case "learn/index.html":
       return `
     ${accessRulesNote()}
-    <section class="app-list" aria-labelledby="learn-list-title">
-      <h2 id="learn-list-title" data-i18n="learn.topics">Learning topics</h2>
-      <div class="app-access-grid">
-        ${accessCard({ title: "Human Understanding", titleKey: "learn.human", copy: "Free reading when topics are published.", copyKey: "learn.humanCopy", kind: "soon", cta: "Read Coming Soon", ctaKey: "learn.readSoon", contentLangs: ["en"] })}
-        ${accessCard({ title: "Living Well", titleKey: "learn.living", copy: "Free lifestyle learning entries.", copyKey: "learn.livingCopy", kind: "soon", contentLangs: ["en", "hi"] })}
-        ${accessCard({ title: "Inner Development", titleKey: "learn.inner", copy: "Free reflective learning. No payment screen.", copyKey: "learn.innerCopy", kind: "soon", contentLangs: ["en"] })}
+    <section class="app-list learn-library" data-learn-library aria-labelledby="learn-library-title">
+      <h2 id="learn-library-title" data-i18n="learn.library">Learning library</h2>
+      <p class="learn-count" data-learn-count hidden></p>
+      <div class="learn-chips" role="group" data-learn-domains data-i18n-aria="learn.domainsLabel" aria-label="Knowledge domains">
+        <button type="button" class="learn-chip" data-learn-domain="" aria-pressed="true" data-i18n="learn.domainAll">All</button>
       </div>
+      <div class="learn-tabs" role="group" data-i18n-aria="learn.tabsLabel" aria-label="Show modules">
+        <button type="button" class="learn-tab" data-learn-tab="all" aria-pressed="true" data-i18n="learn.tabAll">All</button>
+        <button type="button" class="learn-tab" data-learn-tab="in_progress" aria-pressed="false" data-i18n="learn.tabInProgress">In progress</button>
+        <button type="button" class="learn-tab" data-learn-tab="saved" aria-pressed="false" data-i18n="learn.tabSaved">Saved</button>
+        <button type="button" class="learn-tab" data-learn-tab="completed" aria-pressed="false" data-i18n="learn.tabCompleted">Completed</button>
+      </div>
+      <form class="app-library-filters learn-filters" data-learn-filters role="search" onsubmit="return false;">
+        <div class="app-library-field app-library-search">
+          <label for="learn-search" data-i18n="learn.searchLabel">Search the library</label>
+          <input id="learn-search" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="learn.searchPlaceholder" placeholder="Title, summary or domain">
+        </div>
+        <div class="app-library-field">
+          <label for="learn-language" data-i18n="learn.filterLanguage">Language</label>
+          <select id="learn-language">
+            <option value="" data-i18n="learn.filterAll">All</option>
+            <option value="en" data-i18n="contentLang.en">English</option>
+            <option value="hi" data-i18n="contentLang.hi">Hindi</option>
+          </select>
+        </div>
+        <div class="app-library-field">
+          <label for="learn-time" data-i18n="learn.filterTime">Time</label>
+          <select id="learn-time">
+            <option value="" data-i18n="learn.filterAll">All</option>
+            <option value="under10" data-i18n="learn.timeUnder10">Under 10 min</option>
+            <option value="10to20" data-i18n="learn.time10to20">10–20 min</option>
+            <option value="over20" data-i18n="learn.timeOver20">Over 20 min</option>
+          </select>
+        </div>
+      </form>
+      <p class="app-note" data-learn-live role="status" aria-live="polite"></p>
+      <p class="app-note" data-learn-loading data-i18n="learn.loading">Loading the library…</p>
+      <div class="app-panel" data-learn-empty hidden>
+        <p data-i18n="learn.preparing">The library is being prepared.</p>
+        <p class="app-note" data-i18n="learn.preparingNote">Modules appear here when they are published.</p>
+      </div>
+      <div class="app-panel" data-learn-tab-empty hidden>
+        <p data-learn-tab-empty-copy></p>
+      </div>
+      <div class="app-panel" data-learn-filtered hidden>
+        <p data-i18n="learn.noFilterResults">No modules match these filters.</p>
+        <button type="button" class="app-btn" data-learn-clear data-i18n="learn.clearFilters">Clear filters</button>
+      </div>
+      <div class="app-panel" data-learn-error hidden>
+        <p data-i18n="learn.loadError">The learning library could not load.</p>
+        <button type="button" class="app-btn" data-learn-retry data-i18n="learn.retry">Try again</button>
+      </div>
+      <div class="app-access-grid learn-grid" data-learn-grid hidden></div>
+      <div class="visually-hidden" data-learn-i18n aria-hidden="true">
+        <span data-i18n="learn.countLine">{x} of {n} available completed</span>
+        <span data-i18n="learn.minutes">{n} min</span>
+        <span data-i18n="learn.minutesUnknown">Time not set</span>
+        <span data-i18n="learn.mediaNone">Reading</span>
+        <span data-i18n="learn.mediaYoutube">Video</span>
+        <span data-i18n="learn.mediaHosted">Audio or video</span>
+        <span data-i18n="learn.progressNotStarted">Not started</span>
+        <span data-i18n="learn.progressInProgress">In progress</span>
+        <span data-i18n="learn.progressCompleted">Completed</span>
+        <span data-i18n="learn.save">Save</span>
+        <span data-i18n="learn.saved">Saved</span>
+        <span data-i18n="learn.saveLabel">Save: {title}</span>
+        <span data-i18n="learn.unsaveLabel">Remove from saved: {title}</span>
+        <span data-i18n="learn.saveFailed">That change could not be saved. Please try again.</span>
+        <span data-i18n="learn.emptyInProgress">Nothing in progress yet. Open a module to begin.</span>
+        <span data-i18n="learn.emptySaved">No saved modules yet. Use Save on a module to keep it here.</span>
+        <span data-i18n="learn.emptyCompleted">No completed modules yet.</span>
+        <span data-i18n="learn.preparing">The library is being prepared.</span>
+        <span data-i18n="learn.noFilterResults">No modules match these filters.</span>
+        <span data-i18n="learn.resultsAnnounced">{n} modules shown.</span>
+        <span data-i18n="learn.loadError">The learning library could not load.</span>
+        <span data-i18n="contentLang.en">English</span>
+        <span data-i18n="contentLang.hi">Hindi</span>
+      </div>
+    </section>`;
+    case "learn/module/index.html":
+      return `
+    <section class="app-panel learn-module-placeholder" data-learn-module>
+      <p class="app-note"><span data-i18n="learnModule.slugLabel">Module</span>: <code class="learn-module-slug" data-learn-module-slug></code></p>
+      <p><a class="app-btn app-btn-quiet" href="/app/learn/" data-i18n="learnModule.back">Back to the learning library</a></p>
     </section>`;
     case "assessment/index.html":
       return `
@@ -1269,6 +1347,8 @@ function shellPage(route) {
   const isPractices = !!route.practices || route.file === "practices/index.html";
   const isPracticeHistory = !!route.practiceHistory || route.file === "practices/history/index.html";
   const isProgress = !!route.progress || route.file === "progress/index.html";
+  const isLearnLibrary = !!route.learnLibrary;
+  const isLearnModule = !!route.learnModule;
   const isMembership = route.file === "membership/index.html";
   const isAssessment =
     route.file === "assessment/index.html" ||
@@ -1277,7 +1357,8 @@ function shellPage(route) {
     route.page === "checkinResult";
   const isCheckinResult = route.file === "assessment/result/index.html";
   const isHome = !!route.home;
-  const needsSessionGuard = isAccount || isOnboarding || isPayments || isProgress || isMembership || isPracticeHistory;
+  const needsSessionGuard =
+    isAccount || isOnboarding || isPayments || isProgress || isMembership || isPracticeHistory || isLearnLibrary || isLearnModule;
   const blockThirdPartyAnalytics = isAssessment;
   const hideChrome = isOffline || isAuth || isOnboarding;
   const bodyMods = [
@@ -1337,7 +1418,7 @@ function shellPage(route) {
   <link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/tokens.css">
   <link rel="stylesheet" href="${base}css/app.css">
-${isAuth ? `  <link rel="stylesheet" href="/css/auth-forms.css">\n` : ""}${isOnboarding ? `  <link rel="stylesheet" href="/css/onboarding.css">\n` : ""}${isAccount ? `  <link rel="stylesheet" href="/css/account.css">\n` : ""}</head>
+${isAuth ? `  <link rel="stylesheet" href="/css/auth-forms.css">\n` : ""}${isOnboarding ? `  <link rel="stylesheet" href="/css/onboarding.css">\n` : ""}${isAccount ? `  <link rel="stylesheet" href="/css/account.css">\n` : ""}${isLearnLibrary || isLearnModule ? `  <link rel="stylesheet" href="/css/learn-library.css">\n` : ""}</head>
 <body class="app-body${bodyMods ? ` ${bodyMods}` : ""}" data-app-shell data-i18n-base="${base}i18n/"${isAuth || isOnboarding ? " data-auth-page" : ""}${blockThirdPartyAnalytics ? ' data-csl-no-third-party-analytics="1"' : ""}>
   ${splashMarkup(base)}
   <a class="app-skip" href="#app-main" data-i18n="shell.skip">Skip to content</a>
@@ -1360,7 +1441,7 @@ ${isAuth ? `  <link rel="stylesheet" href="/css/auth-forms.css">\n` : ""}${isOnb
   <script src="/js/auth-return.js" defer></script>
   <script src="/js/auth-api.js" defer></script>
   <script src="/js/member-activity.js" defer></script>
-${needsSessionGuard ? `  <script src="/js/session-guard.js" defer></script>\n` : ""}${isAuth ? `  <script src="/js/auth-forms.js" defer></script>\n` : ""}${isOnboarding ? `  <script src="/js/onboarding-suggestions.js" defer></script>\n  <script src="/js/onboarding.js" defer></script>\n` : ""}${isAccount ? `  <script src="/js/account.js" defer></script>\n` : ""}${isPractices ? `  <script src="/js/practice-library.js" defer></script>\n` : ""}${isProgress ? `  <script src="/js/progress-page.js" defer></script>\n` : ""}${isPracticeHistory ? `  <script src="/js/practice-history.js" defer></script>\n` : ""}${route.file === "assessment/index.html" ? `  <script src="/js/checkin-flow.js" defer></script>\n` : ""}${isCheckinResult ? `  <script src="/js/checkin-result.js" defer></script>\n` : ""}  <script src="${base}js/app.js" defer></script>
+${needsSessionGuard ? `  <script src="/js/session-guard.js" defer></script>\n` : ""}${isAuth ? `  <script src="/js/auth-forms.js" defer></script>\n` : ""}${isOnboarding ? `  <script src="/js/onboarding-suggestions.js" defer></script>\n  <script src="/js/onboarding.js" defer></script>\n` : ""}${isAccount ? `  <script src="/js/account.js" defer></script>\n` : ""}${isPractices ? `  <script src="/js/practice-library.js" defer></script>\n` : ""}${isLearnLibrary ? `  <script src="/js/learn-library.js" defer></script>\n` : ""}${isLearnModule ? `  <script src="/js/learn-module.js" defer></script>\n` : ""}${isProgress ? `  <script src="/js/progress-page.js" defer></script>\n` : ""}${isPracticeHistory ? `  <script src="/js/practice-history.js" defer></script>\n` : ""}${route.file === "assessment/index.html" ? `  <script src="/js/checkin-flow.js" defer></script>\n` : ""}${isCheckinResult ? `  <script src="/js/checkin-result.js" defer></script>\n` : ""}  <script src="${base}js/app.js" defer></script>
 </body>
 </html>
 `;

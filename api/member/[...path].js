@@ -8,6 +8,7 @@ const routeMap = {
   email: require("../_routes/member/email"),
   entitlements: require("../_routes/member/entitlements"),
   home: require("../_routes/member/home"),
+  learning: require("../_routes/member/learning"),
   me: require("../_routes/member/me"),
   notifications: require("../_routes/member/notifications"),
   onboarding: require("../_routes/member/onboarding"),

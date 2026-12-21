@@ -1192,6 +1192,91 @@ function createMemoryAuthStore() {
       });
     },
 
+    async listPublishedLibraryModules(limit) {
+      const map = this._learningItems || (this._learningItems = new Map());
+      return Array.from(map.values())
+        .filter(function (row) {
+          return row.item_kind === "module" && row.publication_status === "published" && row.is_published === true;
+        })
+        .sort(function (a, b) {
+          return (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0);
+        })
+        .slice(0, limit || 500)
+        .map(function (row) {
+          return {
+            id: row.id,
+            slug: row.slug,
+            module_code: row.module_code || null,
+            title: row.title,
+            summary: row.summary != null ? row.summary : null,
+            language: row.language || null,
+            estimated_minutes: row.estimated_minutes != null ? row.estimated_minutes : null,
+            knowledge_domain_id: row.knowledge_domain_id || null,
+            main_media_kind: row.main_media_kind || "none",
+            knowledge_types: Array.isArray(row.knowledge_types) ? row.knowledge_types.slice() : null,
+            item_kind: row.item_kind,
+            publication_status: row.publication_status,
+            is_published: row.is_published,
+            access_level: row.access_level || null,
+            sort_order: row.sort_order,
+            sequence_number: row.sequence_number != null ? row.sequence_number : null
+          };
+        });
+    },
+
+    async listLearningItemDimensionLinks(ids) {
+      const dims = this._moduleLinks().dimensions;
+      const out = [];
+      (Array.isArray(ids) ? ids : []).forEach(function (itemId) {
+        Array.from(dims.get(itemId) || []).forEach(function (dimensionId) {
+          out.push({ learning_item_id: itemId, dimension_id: dimensionId });
+        });
+      });
+      return out;
+    },
+
+    async listLearningProgressForUser(userId, limit) {
+      const map = this._contentProgress || (this._contentProgress = new Map());
+      return Array.from(map.values())
+        .filter(function (row) {
+          return row.user_id === userId && (row.content_kind === "learning_item" || row.content_kind === "module");
+        })
+        .slice(0, limit || 1000)
+        .map(function (row) {
+          return {
+            content_kind: row.content_kind,
+            content_key: row.content_key,
+            content_id: row.content_id || null,
+            declared_completed_at: row.declared_completed_at || null,
+            updated_at: row.updated_at || null
+          };
+        });
+    },
+
+    async listSavedLearningItemsForUser(userId, limit) {
+      const map = this._savedItems || (this._savedItems = new Map());
+      return Array.from(map.values())
+        .filter(function (row) {
+          return row.user_id === userId && row.item_kind === "learning_item";
+        })
+        .slice(0, limit || 1000)
+        .map(function (row) {
+          return { item_id: row.item_id, item_key: row.item_key || null, saved_at: row.saved_at || null };
+        });
+    },
+
+    async listRecentlyViewedLearningForUser(userId, limit) {
+      const map = this._recentlyViewed || (this._recentlyViewed = new Map());
+      return Array.from(map.values())
+        .filter(function (row) {
+          return row.user_id === userId && row.item_kind === "learning_item";
+        })
+        .slice(0, limit || 1000)
+        .map(function (row) {
+          return { item_id: row.item_id, item_key: row.item_key || null, viewed_at: row.viewed_at || null };
+        });
+    },
+
     async listModuleLinkOptions() {
       const practices = Array.from((this._practices || new Map()).values())
         .filter(function (row) {

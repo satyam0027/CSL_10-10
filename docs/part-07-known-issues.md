@@ -88,32 +88,37 @@ These items are accepted as deferred. Do not treat them as closed.
 27. **Import test data.**  
     The fixtures use only obviously fake `zz-Import Test` titles with sequence numbers 911 to 935. They are test files only and must never be imported into production. The approved 60 topics have not been imported.
 
-20. **CSV import is not one transaction.**  
-    `import_commit` creates the modules one by one (module row, then its dimension links). If a row fails part-way, earlier rows stay created as drafts and the response lists the lines that were and were not created. Running the same file again skips rows already imported (same sequence number, title and knowledge domain) and adds links to drafts that are missing them.
-
-21. **Large imports and the Vercel time limit.**  
-    500 rows means about 1,000 small database writes. This has only been run against the in-memory store and the PostgREST double, never against csl-test or on Vercel. A function timeout during a big import would be handled the same way as point 20: check and import again.
-
-22. **Import counts while a file has problems.**  
-    The dry run still reports `will_create` for the rows that are valid, even when other rows have errors. Import is refused while there is any problem at all, so the number is only a preview.
-
-23. **Duplicate titles in one file ignore case.**  
-    "zz-Import Test One" and "ZZ-import test one" in the same file are reported as duplicates. Duplicate titles across the database are not refused (only sequence, module code and slug are), matching the single-module editor.
-
-24. **Import sizes.**  
-    At most 500 data rows and 300,000 characters (after removing a leading BOM). The route accepts up to 920,000 bytes for the two import actions only, because 300,000 Hindi characters can be up to 900,000 bytes; every other module action keeps the 160,000-byte limit. The local dev server allows 1,000,000 bytes for `/api/admin/modules` so the route's own limit is what a tester sees.
-
-25. **Blank template has no BOM.**  
-    The downloaded template is the header row only, UTF-8 without a BOM. Some older Excel versions then guess the wrong encoding for Hindi; saving as "CSV UTF-8" fixes it. A BOM in an uploaded file is accepted and removed.
-
-26. **Import screen not tried in a real browser.**  
-    The import block is tested with the fake-document tests (file chooser, check, import, problems, size and type messages). It has not been clicked through in a real browser or on a phone.
-
-27. **Import test data.**  
-    The fixtures use only obviously fake `zz-Import Test` titles with sequence numbers 911 to 935. They are test files only and must never be imported into production. The approved 60 topics have not been imported.
-
 28. **Import in chunks of 100 to 150 rows for now.**  
     The admin function has `maxDuration` 120 seconds in `vercel.json`, and an import makes about 3 database calls per row (about 190 calls for 60 rows). Nobody has timed a real import on csl-test yet, and if Vercel and Supabase are in different regions each call can take 200 ms or more. Until a real import has been timed on csl-test, split big files into chunks of 100 to 150 rows. The limit of 500 rows per file stays as it is.
 
 29. **A re-run after a timeout is safe.**  
     If the function times out (504) part-way, rows already created stay as drafts. Check the same file again and import again: rows with the same sequence number, title and domain are skipped, and a draft that has no dimension links gets them added. A timeout may leave out the audit row for that run, because it is written at the end; the modules themselves are still correct.
+
+## Step 4: member learning library
+
+30. **The library needs the Part 7 migrations on csl-test.**  
+    `GET /api/member/learning?view=library` reads the Part 7 columns and tables (module fields, `knowledge_domains`, `hos_dimensions`, `learning_item_dimensions`, `content_progress.declared_completed_at`). Until those migrations are applied to csl-test the endpoint returns 500 `unavailable` and the page shows "The learning library could not load". No new migration was added in Step 4.
+
+31. **What "in progress" means.**  
+    A module is Completed only when the member has said they finished it (`declared_completed_at`). It is In progress when the member has a progress row for it or has opened it (a `recently_viewed` row). Otherwise it is Not started. Nothing writes module progress or views yet: the module page in the next step will. Until then every module shows Not started unless test rows are added by hand.
+
+32. **Save uses the existing saved-items path.**  
+    Save and Remove go through `POST /api/member/activity` (`save` / `unsave`, item kind `learning_item`, the slug as the key) with CSRF, like practice favourites. The server now saves or marks viewed only a published learning item; removing works whatever the status, so a module unpublished later can still be removed from Saved. A refused save now returns 422 instead of ok (for practices too), so the Save button does not claim success; the `content_saved` activity event is still written first, as before. The library never returns item ids.
+
+33. **Saved items for unpublished modules stay in the table.**  
+    If a module is unpublished after a member saved it, the saved row remains but the module disappears from the library and the Saved tab. Home and activity lists no longer show an unpublished learning item's title. Clearing those rows is not automated.
+
+34. **Search and filters are browser-only.**  
+    The library is loaded once; domain chips, tabs, search, language and time filters run in memory. Search text is never sent, logged, put in a URL or in analytics. The server ignores any `q` parameter. The list is capped at 500 published modules.
+
+35. **The module page is a placeholder.**  
+    `/app/learn/module/?m=<slug>` is a static, member-only, noindex page that only shows the slug (as text, and only if it looks like a slug). It loads no module content. It is served as a static file, so it needs no `vercel.json` rewrite.
+
+36. **Learn pages are now member-only.**  
+    `/app/learn/` and `/app/learn/module/` load the session guard and send signed-out visitors to sign-in with the return path. The old Coming Soon cards on `/app/learn/` were replaced by the library; the access-rules note stays. The public `/blog` articles are unchanged.
+
+37. **Library test modules.**  
+    Five synthetic modules (`zz-lib-*`, sequences 902 to 906, five domains, one in Hindi) are seeded with `npm run seed:test -- --learning-modules --expect-ref=<csl-test project ref>`. The run needs `APP_ENV=test`, the service-role key in `.env.local`, the Part 7 migrations, and the test admin account from a normal `npm run seed:test`. It refuses unless the Supabase URL is the named csl-test project, refuses if 902 to 906 is used by another item, and leaves already-published seeds alone. These rows must be removed before production with the other zz- data.
+
+38. **Not tried in a real browser.**  
+    The library and placeholder pages are tested with the fake-document tests (cards, chips, tabs, filters, states, Save, sign-in redirect, Hindi text, no innerHTML). They have not been clicked through in a real browser, with a screen reader, or on a phone at 320px.

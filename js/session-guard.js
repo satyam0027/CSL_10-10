@@ -12,6 +12,7 @@
   function isPrivatePath(pathname) {
     if (/\/app\/practices\/player\b/.test(pathname)) return true;
     if (/\/app\/practices\/history\b/.test(pathname)) return true;
+    if (/\/app\/learn(?:\/|$)/.test(pathname)) return true;
     return /\/app\/(account|admin|payments|onboarding|progress|membership)\b/.test(
       pathname
     );

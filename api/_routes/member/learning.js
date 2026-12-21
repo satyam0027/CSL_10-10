@@ -1,0 +1,74 @@
+"use strict";
+
+const {
+  getRuntime,
+  json,
+  sessionTokenFromReq,
+  sessionOptsFromReq,
+  maybeRenewSessionCookie,
+  hitApiRateLimit,
+  logDeviceMismatch
+} = require("../../_lib/runtime");
+const { noStore, methodNotAllowed } = require("../../_lib/http");
+const { requireSignedIn } = require("../../_lib/authorize");
+const { safeLog } = require("../../_lib/safe-log");
+const { createLearningLibraryService } = require("../../_lib/learning-library-service");
+
+/**
+ * GET /api/member/learning?view=library
+ * Signed-in member learning library: published modules, card fields only, plus
+ * this member's own saved / progress / last-viewed state. Read-only.
+ * Search and filters run in the browser; no search text is accepted here.
+ */
+
+const VIEWS = ["library"];
+
+function queryValue(req, name) {
+  const raw = req.query && req.query[name] != null ? req.query[name] : null;
+  if (raw != null) return String(Array.isArray(raw) ? raw[0] : raw);
+  try {
+    return new URL(req.url || "/", "http://localhost").searchParams.get(name) || "";
+  } catch (_err) {
+    return "";
+  }
+}
+
+module.exports = async function handler(req, res) {
+  noStore(res);
+  const runtime = getRuntime();
+  if (!hitApiRateLimit(req, res, runtime)) return;
+
+  if (req.method !== "GET") {
+    return methodNotAllowed(res, "GET");
+  }
+
+  const { env, auth, store } = runtime;
+  const token = sessionTokenFromReq(req);
+  const resolved = await auth.resolveSession(token, sessionOptsFromReq(req));
+  maybeRenewSessionCookie(res, env, resolved, token);
+
+  if (!resolved.signed_in && resolved.reason === "device_mismatch") {
+    await logDeviceMismatch(req, runtime, "member/learning");
+  }
+  const denied = requireSignedIn(resolved);
+  if (denied) return json(res, denied.status, denied.body);
+
+  const view = queryValue(req, "view") || "library";
+  if (VIEWS.indexOf(view) === -1) {
+    return json(res, 422, { ok: false, error: "validation", fields: ["view"], allowed: VIEWS.slice() });
+  }
+
+  const library = createLearningLibraryService(store);
+  try {
+    const result = await library.libraryForMember(resolved.user);
+    return json(res, result.status, result.body);
+  } catch (err) {
+    safeLog("member_learning:fail", {
+      reason: "library_failed",
+      db_code: err && typeof err.code === "string" ? err.code.slice(0, 12) : null
+    });
+    return json(res, 500, { ok: false, error: "unavailable" });
+  }
+};
+
+module.exports.VIEWS = VIEWS;

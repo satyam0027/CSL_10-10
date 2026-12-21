@@ -377,7 +377,10 @@ async function buildHomeDashboard(store, session, nowMs) {
         const l = await safe(function () {
           return store.getLearningItemBySlug(row.content_key);
         }, null);
-        if (l) title = l.title;
+        if (!l || l.is_published !== true) {
+          continue;
+        }
+        title = l.title;
         href = "/app/learn/";
       }
       continueItems.push({

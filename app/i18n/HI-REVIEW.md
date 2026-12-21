@@ -184,6 +184,52 @@ Please review wording, formality, product names left in English, and regional va
 | learn.inner | आंतरिक विकास |
 | learn.innerCopy | निःशुल्क चिंतनशील अधिगम। कोई भुगतान स्क्रीन नहीं। |
 | learn.readSoon | पढ़ें · जल्द |
+| learn.library | अधिगम पुस्तकालय |
+| learn.countLine | {n} उपलब्ध में से {x} पूर्ण |
+| learn.domainsLabel | ज्ञान क्षेत्र |
+| learn.domainAll | सभी |
+| learn.tabsLabel | मॉड्यूल दिखाएँ |
+| learn.tabAll | सभी |
+| learn.tabInProgress | जारी |
+| learn.tabSaved | सहेजे गए |
+| learn.tabCompleted | पूर्ण |
+| learn.searchLabel | पुस्तकालय में खोजें |
+| learn.searchPlaceholder | शीर्षक, सारांश या क्षेत्र |
+| learn.filterLanguage | भाषा |
+| learn.filterTime | समय |
+| learn.filterAll | सभी |
+| learn.timeUnder10 | 10 मिनट से कम |
+| learn.time10to20 | 10–20 मिनट |
+| learn.timeOver20 | 20 मिनट से अधिक |
+| learn.loading | पुस्तकालय लोड हो रहा है… |
+| learn.preparing | पुस्तकालय तैयार किया जा रहा है। |
+| learn.preparingNote | प्रकाशित होने पर मॉड्यूल यहाँ दिखेंगे। |
+| learn.noFilterResults | इन फ़िल्टर से कोई मॉड्यूल मेल नहीं खाता। |
+| learn.clearFilters | फ़िल्टर हटाएँ |
+| learn.loadError | अधिगम पुस्तकालय लोड नहीं हो सका। |
+| learn.retry | फिर कोशिश करें |
+| learn.minutes | {n} मिनट |
+| learn.minutesUnknown | समय तय नहीं |
+| learn.mediaNone | पठन |
+| learn.mediaYoutube | वीडियो |
+| learn.mediaHosted | ऑडियो या वीडियो |
+| learn.progressNotStarted | शुरू नहीं |
+| learn.progressInProgress | जारी |
+| learn.progressCompleted | पूर्ण |
+| learn.save | सहेजें |
+| learn.saved | सहेजा गया |
+| learn.saveLabel | सहेजें: {title} |
+| learn.unsaveLabel | सहेजे गए से हटाएँ: {title} |
+| learn.saveFailed | यह बदलाव सहेजा नहीं जा सका। कृपया फिर कोशिश करें। |
+| learn.emptyInProgress | अभी कुछ जारी नहीं है। शुरू करने के लिए कोई मॉड्यूल खोलें। |
+| learn.emptySaved | अभी कोई सहेजा गया मॉड्यूल नहीं। रखने के लिए मॉड्यूल पर «सहेजें» दबाएँ। |
+| learn.emptyCompleted | अभी कोई पूर्ण मॉड्यूल नहीं। |
+| learn.resultsAnnounced | {n} मॉड्यूल दिखाए गए। |
+| learnModule.title | अधिगम मॉड्यूल |
+| learnModule.heading | अधिगम मॉड्यूल |
+| learnModule.blurb | यह मॉड्यूल पृष्ठ अगले चरण में बनेगा। |
+| learnModule.slugLabel | मॉड्यूल |
+| learnModule.back | अधिगम पुस्तकालय पर लौटें |
 | checkin.title | लाइफ़ चेक-इन |
 | checkin.heading | लाइफ़ रीसेट चेक-इन |
 | checkin.blurb | एक निःशुल्क आत्म-चिंतन उपकरण। जल्द आ रहा है। चिकित्सा निदान नहीं। |

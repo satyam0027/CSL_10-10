@@ -1100,6 +1100,72 @@ function createSupabaseAuthStore(client) {
       return Array.from(found);
     },
 
+    /** Member library: published modules, card columns only (never bodies, reviewers or rights). */
+    async listPublishedLibraryModules(limit) {
+      const { data, error } = await client
+        .from("learning_items")
+        .select(
+          "id,slug,module_code,title,summary,language,estimated_minutes,knowledge_domain_id,main_media_kind,knowledge_types,item_kind,publication_status,is_published,access_level,sort_order,sequence_number"
+        )
+        .eq("item_kind", "module")
+        .eq("publication_status", "published")
+        .eq("is_published", true)
+        .order("sort_order", { ascending: true })
+        .limit(limit || 500);
+      if (error) throw error;
+      return data || [];
+    },
+
+    /** Dimension links for the given learning items, in chunks of 100. */
+    async listLearningItemDimensionLinks(ids) {
+      const list = Array.isArray(ids) ? ids : [];
+      const out = [];
+      for (let i = 0; i < list.length; i += 100) {
+        const { data, error } = await client
+          .from("learning_item_dimensions")
+          .select("learning_item_id,dimension_id")
+          .in("learning_item_id", list.slice(i, i + 100));
+        if (error) throw error;
+        (data || []).forEach(function (row) {
+          out.push(row);
+        });
+      }
+      return out;
+    },
+
+    async listLearningProgressForUser(userId, limit) {
+      const { data, error } = await client
+        .from("content_progress")
+        .select("content_kind,content_key,content_id,declared_completed_at,updated_at")
+        .eq("user_id", userId)
+        .in("content_kind", ["learning_item", "module"])
+        .limit(limit || 1000);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async listSavedLearningItemsForUser(userId, limit) {
+      const { data, error } = await client
+        .from("saved_items")
+        .select("item_id,item_key,saved_at")
+        .eq("user_id", userId)
+        .eq("item_kind", "learning_item")
+        .limit(limit || 1000);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async listRecentlyViewedLearningForUser(userId, limit) {
+      const { data, error } = await client
+        .from("recently_viewed")
+        .select("item_id,item_key,viewed_at")
+        .eq("user_id", userId)
+        .eq("item_kind", "learning_item")
+        .limit(limit || 1000);
+      if (error) throw error;
+      return data || [];
+    },
+
     /**
      * Returns null when no row matched (wrong id, or the expected status /
      * content_version no longer match because someone else saved first).

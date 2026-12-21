@@ -15,6 +15,7 @@
   <link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/tokens.css">
   <link rel="stylesheet" href="/app/css/app.css">
+  <link rel="stylesheet" href="/css/learn-library.css">
 </head>
 <body class="app-body" data-app-shell data-i18n-base="/app/i18n/">
   
@@ -111,45 +112,83 @@
       <li data-i18n="rules.5">Buying is never compulsory.</li>
     </ul>
   </aside>
-    <section class="app-list" aria-labelledby="learn-list-title">
-      <h2 id="learn-list-title" data-i18n="learn.topics">Learning topics</h2>
-      <div class="app-access-grid">
-        <article class="app-access-card" data-access="soon">
-    <div class="app-access-meta"><span class="app-pill app-pill-soon" data-i18n="common.comingSoon">Coming Soon</span><span class="app-pill app-pill-free" data-i18n="common.free">Free</span></div>
-    <h3 data-i18n="learn.human">Human Understanding</h3>
-    <p data-i18n="learn.humanCopy">Free reading when topics are published.</p>
-    <p class="app-content-lang"><span data-i18n="contentLang.label">Content language</span>: <span data-i18n="contentLang.en">English</span></p>
-    
-    
-    
-    
-    <p class="app-note" data-i18n="common.freeNeverPayScreen">Free content never shows a payment screen.</p>
-    <div class="app-card-actions"><button type="button" class="app-btn app-btn-quiet" disabled data-i18n="learn.readSoon">Read Coming Soon</button></div>
-  </article>
-        <article class="app-access-card" data-access="soon">
-    <div class="app-access-meta"><span class="app-pill app-pill-soon" data-i18n="common.comingSoon">Coming Soon</span><span class="app-pill app-pill-free" data-i18n="common.free">Free</span></div>
-    <h3 data-i18n="learn.living">Living Well</h3>
-    <p data-i18n="learn.livingCopy">Free lifestyle learning entries.</p>
-    <p class="app-content-lang"><span data-i18n="contentLang.label">Content language</span>: <span data-i18n="contentLang.en">English</span><span aria-hidden="true">, </span><span data-i18n="contentLang.hi">Hindi</span></p>
-    
-    
-    
-    
-    <p class="app-note" data-i18n="common.freeNeverPayScreen">Free content never shows a payment screen.</p>
-    <div class="app-card-actions"><button type="button" class="app-btn app-btn-quiet" disabled data-i18n="common.comingSoon">Coming Soon</button></div>
-  </article>
-        <article class="app-access-card" data-access="soon">
-    <div class="app-access-meta"><span class="app-pill app-pill-soon" data-i18n="common.comingSoon">Coming Soon</span><span class="app-pill app-pill-free" data-i18n="common.free">Free</span></div>
-    <h3 data-i18n="learn.inner">Inner Development</h3>
-    <p data-i18n="learn.innerCopy">Free reflective learning. No payment screen.</p>
-    <p class="app-content-lang"><span data-i18n="contentLang.label">Content language</span>: <span data-i18n="contentLang.en">English</span></p>
-    
-    
-    
-    
-    <p class="app-note" data-i18n="common.freeNeverPayScreen">Free content never shows a payment screen.</p>
-    <div class="app-card-actions"><button type="button" class="app-btn app-btn-quiet" disabled data-i18n="common.comingSoon">Coming Soon</button></div>
-  </article>
+    <section class="app-list learn-library" data-learn-library aria-labelledby="learn-library-title">
+      <h2 id="learn-library-title" data-i18n="learn.library">Learning library</h2>
+      <p class="learn-count" data-learn-count hidden></p>
+      <div class="learn-chips" role="group" data-learn-domains data-i18n-aria="learn.domainsLabel" aria-label="Knowledge domains">
+        <button type="button" class="learn-chip" data-learn-domain="" aria-pressed="true" data-i18n="learn.domainAll">All</button>
+      </div>
+      <div class="learn-tabs" role="group" data-i18n-aria="learn.tabsLabel" aria-label="Show modules">
+        <button type="button" class="learn-tab" data-learn-tab="all" aria-pressed="true" data-i18n="learn.tabAll">All</button>
+        <button type="button" class="learn-tab" data-learn-tab="in_progress" aria-pressed="false" data-i18n="learn.tabInProgress">In progress</button>
+        <button type="button" class="learn-tab" data-learn-tab="saved" aria-pressed="false" data-i18n="learn.tabSaved">Saved</button>
+        <button type="button" class="learn-tab" data-learn-tab="completed" aria-pressed="false" data-i18n="learn.tabCompleted">Completed</button>
+      </div>
+      <form class="app-library-filters learn-filters" data-learn-filters role="search" onsubmit="return false;">
+        <div class="app-library-field app-library-search">
+          <label for="learn-search" data-i18n="learn.searchLabel">Search the library</label>
+          <input id="learn-search" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="learn.searchPlaceholder" placeholder="Title, summary or domain">
+        </div>
+        <div class="app-library-field">
+          <label for="learn-language" data-i18n="learn.filterLanguage">Language</label>
+          <select id="learn-language">
+            <option value="" data-i18n="learn.filterAll">All</option>
+            <option value="en" data-i18n="contentLang.en">English</option>
+            <option value="hi" data-i18n="contentLang.hi">Hindi</option>
+          </select>
+        </div>
+        <div class="app-library-field">
+          <label for="learn-time" data-i18n="learn.filterTime">Time</label>
+          <select id="learn-time">
+            <option value="" data-i18n="learn.filterAll">All</option>
+            <option value="under10" data-i18n="learn.timeUnder10">Under 10 min</option>
+            <option value="10to20" data-i18n="learn.time10to20">10–20 min</option>
+            <option value="over20" data-i18n="learn.timeOver20">Over 20 min</option>
+          </select>
+        </div>
+      </form>
+      <p class="app-note" data-learn-live role="status" aria-live="polite"></p>
+      <p class="app-note" data-learn-loading data-i18n="learn.loading">Loading the library…</p>
+      <div class="app-panel" data-learn-empty hidden>
+        <p data-i18n="learn.preparing">The library is being prepared.</p>
+        <p class="app-note" data-i18n="learn.preparingNote">Modules appear here when they are published.</p>
+      </div>
+      <div class="app-panel" data-learn-tab-empty hidden>
+        <p data-learn-tab-empty-copy></p>
+      </div>
+      <div class="app-panel" data-learn-filtered hidden>
+        <p data-i18n="learn.noFilterResults">No modules match these filters.</p>
+        <button type="button" class="app-btn" data-learn-clear data-i18n="learn.clearFilters">Clear filters</button>
+      </div>
+      <div class="app-panel" data-learn-error hidden>
+        <p data-i18n="learn.loadError">The learning library could not load.</p>
+        <button type="button" class="app-btn" data-learn-retry data-i18n="learn.retry">Try again</button>
+      </div>
+      <div class="app-access-grid learn-grid" data-learn-grid hidden></div>
+      <div class="visually-hidden" data-learn-i18n aria-hidden="true">
+        <span data-i18n="learn.countLine">{x} of {n} available completed</span>
+        <span data-i18n="learn.minutes">{n} min</span>
+        <span data-i18n="learn.minutesUnknown">Time not set</span>
+        <span data-i18n="learn.mediaNone">Reading</span>
+        <span data-i18n="learn.mediaYoutube">Video</span>
+        <span data-i18n="learn.mediaHosted">Audio or video</span>
+        <span data-i18n="learn.progressNotStarted">Not started</span>
+        <span data-i18n="learn.progressInProgress">In progress</span>
+        <span data-i18n="learn.progressCompleted">Completed</span>
+        <span data-i18n="learn.save">Save</span>
+        <span data-i18n="learn.saved">Saved</span>
+        <span data-i18n="learn.saveLabel">Save: {title}</span>
+        <span data-i18n="learn.unsaveLabel">Remove from saved: {title}</span>
+        <span data-i18n="learn.saveFailed">That change could not be saved. Please try again.</span>
+        <span data-i18n="learn.emptyInProgress">Nothing in progress yet. Open a module to begin.</span>
+        <span data-i18n="learn.emptySaved">No saved modules yet. Use Save on a module to keep it here.</span>
+        <span data-i18n="learn.emptyCompleted">No completed modules yet.</span>
+        <span data-i18n="learn.preparing">The library is being prepared.</span>
+        <span data-i18n="learn.noFilterResults">No modules match these filters.</span>
+        <span data-i18n="learn.resultsAnnounced">{n} modules shown.</span>
+        <span data-i18n="learn.loadError">The learning library could not load.</span>
+        <span data-i18n="contentLang.en">English</span>
+        <span data-i18n="contentLang.hi">Hindi</span>
       </div>
     </section>
     </main>
@@ -173,6 +212,8 @@
   <script src="/js/auth-return.js" defer></script>
   <script src="/js/auth-api.js" defer></script>
   <script src="/js/member-activity.js" defer></script>
+  <script src="/js/session-guard.js" defer></script>
+  <script src="/js/learn-library.js" defer></script>
   <script src="/app/js/app.js" defer></script>
 </body>
 </html>

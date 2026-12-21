@@ -318,6 +318,16 @@
     return parseJson(response);
   }
 
+  /** Library cards only; search and filters stay in the browser. */
+  async function getMemberLearningLibrary() {
+    var response = await fetch("/api/member/learning?view=library", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
+    });
+    return parseJson(response);
+  }
+
   async function memberPracticePlayGet(slug) {
     var qs = new URLSearchParams();
     qs.set("slug", slug || "");
@@ -777,6 +787,7 @@
     getMemberActivity: getMemberActivity,
     postMemberActivity: postMemberActivity,
     getMemberPractices: getMemberPractices,
+    getMemberLearningLibrary: getMemberLearningLibrary,
     memberPracticePlayGet: memberPracticePlayGet,
     memberPracticeCaptionsGet: memberPracticeCaptionsGet,
     memberPracticePlayPost: memberPracticePlayPost,
