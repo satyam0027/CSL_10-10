@@ -48,6 +48,39 @@ const MODULE_COLUMNS = [
 const MODULE_LIST_COLUMNS =
   "id,slug,title,module_code,sequence_number,language,knowledge_domain_id,publication_status,access_level,content_version,published_at,updated_at";
 
+// Member module page. Never approver, rights, revisions, content_version, media_id or staff ids.
+const MEMBER_MODULE_COLUMNS = [
+  "id",
+  "slug",
+  "module_code",
+  "title",
+  "summary",
+  "language",
+  "estimated_minutes",
+  "knowledge_domain_id",
+  "main_media_kind",
+  "youtube_video_id",
+  "written_content",
+  "key_insights",
+  "reflection_questions",
+  "daily_action",
+  "references_list",
+  "knowledge_types",
+  "author_name",
+  "reviewer_name",
+  "expert_type",
+  "expert_reviewer_name",
+  "last_reviewed_at",
+  "item_kind",
+  "publication_status",
+  "is_published",
+  "access_level",
+  "sequence_number"
+].join(",");
+
+const MEMBER_MODULE_CARD_COLUMNS =
+  "id,slug,module_code,title,summary,language,estimated_minutes,knowledge_domain_id,main_media_kind,knowledge_types,item_kind,publication_status,is_published,access_level,sort_order,sequence_number";
+
 // is_published is never written directly: the database derives it from publication_status.
 const MODULE_UPDATABLE = [
   "title",
@@ -1164,6 +1197,87 @@ function createSupabaseAuthStore(client) {
         .limit(limit || 1000);
       if (error) throw error;
       return data || [];
+    },
+
+    /** Member module page: one published free_member module, member-facing columns only. */
+    async getPublishedModuleForMember(slug) {
+      const { data, error } = await client
+        .from("learning_items")
+        .select(MEMBER_MODULE_COLUMNS)
+        .eq("slug", slug)
+        .eq("item_kind", "module")
+        .eq("publication_status", "published")
+        .eq("is_published", true)
+        .eq("access_level", "free_member")
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async listPublishedPracticesByIds(ids) {
+      const list = (Array.isArray(ids) ? ids : []).slice(0, 100);
+      if (!list.length) return [];
+      const { data, error } = await client
+        .from("practices")
+        .select("id,slug,title,duration_seconds,publication_status,is_published,sort_order")
+        .in("id", list)
+        .eq("publication_status", "published")
+        .eq("is_published", true);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async listPublishedModulesByIds(ids) {
+      const list = (Array.isArray(ids) ? ids : []).slice(0, 100);
+      if (!list.length) return [];
+      const { data, error } = await client
+        .from("learning_items")
+        .select(MEMBER_MODULE_CARD_COLUMNS)
+        .in("id", list)
+        .eq("item_kind", "module")
+        .eq("publication_status", "published")
+        .eq("is_published", true);
+      if (error) throw error;
+      return data || [];
+    },
+
+    /** Previous / next navigation: published modules in one domain, by sequence. */
+    async listPublishedModulesInDomain(domainId) {
+      const { data, error } = await client
+        .from("learning_items")
+        .select("id,slug,title,language,sequence_number,item_kind,publication_status,is_published,access_level")
+        .eq("knowledge_domain_id", domainId)
+        .eq("item_kind", "module")
+        .eq("publication_status", "published")
+        .eq("is_published", true)
+        .order("sequence_number", { ascending: true })
+        .limit(500);
+      if (error) throw error;
+      return data || [];
+    },
+
+    /**
+     * Sets or clears declared completion for one member and one module.
+     * Only these columns are written, so measured completion and playback stay as they are.
+     */
+    async setLearningDeclaredCompletion(userId, patch) {
+      const { data, error } = await client
+        .from("content_progress")
+        .upsert(
+          {
+            user_id: userId,
+            content_kind: "learning_item",
+            content_key: patch.content_key,
+            content_id: patch.content_id || null,
+            declared_completed_at: patch.declared_completed_at || null,
+            updated_at: new Date().toISOString()
+          },
+          { onConflict: "user_id,content_kind,content_key" }
+        )
+        .select("content_kind,content_key,content_id,declared_completed_at,updated_at")
+        .single();
+      if (error) throw error;
+      return data;
     },
 
     /**

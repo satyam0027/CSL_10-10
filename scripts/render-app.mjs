@@ -11,7 +11,7 @@ const routes = [
   { file: "practices/index.html", page: "practices", title: "Practices", nav: "practice", heading: "Practices", blurb: "Audio-first practices for rest, grounding and clearer attention. Free content never shows a payment screen. Audio is not downloaded on this page.", practices: true },
   { file: "practices/history/index.html", page: "practiceHistory", title: "Practice history", nav: "practice", heading: "Practice history", blurb: "Your private list of practices you started or saved. Only you can see this.", practiceHistory: true },
   { file: "learn/index.html", page: "learn", title: "Learning", nav: "learn", heading: "Life Learning", blurb: "Published learning stays free to read. No payment screen appears for free content.", learnLibrary: true },
-  { file: "learn/module/index.html", page: "learnModule", title: "Learning module", nav: "learn", heading: "Learning module", blurb: "This module page is built in the next step.", learnModule: true },
+  { file: "learn/module/index.html", page: "learnModule", title: "Learning module", nav: "learn", heading: "Learning module", blurb: "", learnModule: true },
   { file: "assessment/index.html", page: "checkin", title: "Life Check-in", nav: "home", heading: "Life Reset Check-in", blurb: "A free self-reflection tool. Coming Soon. Not a medical diagnostic assessment." },
   { file: "assessment/result/index.html", page: "checkinResult", title: "Check-in Result", nav: "home", heading: "Your Life Reset Check-in", blurb: "Free basic result. Not a medical or diagnostic assessment." },
   { file: "experts/index.html", page: "experts", title: "Experts", nav: "experts", heading: "Yoga & Ayurveda", blurb: "Free initial guidance pathways when experts are verified. Booking is never compulsory." },
@@ -706,10 +706,136 @@ function pageBody(route, base) {
     </section>`;
     case "learn/module/index.html":
       return `
-    <section class="app-panel learn-module-placeholder" data-learn-module>
-      <p class="app-note"><span data-i18n="learnModule.slugLabel">Module</span>: <code class="learn-module-slug" data-learn-module-slug></code></p>
-      <p><a class="app-btn app-btn-quiet" href="/app/learn/" data-i18n="learnModule.back">Back to the learning library</a></p>
-    </section>`;
+    <article class="learn-module" data-learn-module aria-busy="true">
+      <p class="learn-module-back"><a class="learn-module-link" href="/app/learn/" data-i18n="learnModule.back">Back to the learning library</a></p>
+      <div data-module-loading>
+        <h1 data-i18n="learnModule.heading">Learning module</h1>
+        <p class="app-note" role="status" data-i18n="learnModule.loading">Loading the module…</p>
+      </div>
+      <div class="app-panel" data-module-not-found hidden>
+        <h1 data-i18n="learnModule.notFoundTitle">This module is not available</h1>
+        <p data-i18n="learnModule.notFound">It may not be published yet, or the address may be wrong.</p>
+        <p><a class="app-btn" href="/app/learn/" data-i18n="learnModule.back">Back to the learning library</a></p>
+      </div>
+      <div class="app-panel" data-module-error hidden>
+        <h1 data-i18n="learnModule.errorTitle">The module could not load</h1>
+        <p data-i18n="learnModule.loadError">Please check your connection and try again.</p>
+        <button type="button" class="app-btn" data-module-retry data-i18n="learnModule.retry">Try again</button>
+      </div>
+      <div class="learn-module-body" data-module-content hidden>
+        <header class="learn-module-header">
+          <p class="app-eyebrow" data-module-domain></p>
+          <h1 data-module-title></h1>
+          <p class="app-lede" data-module-summary></p>
+          <ul class="learn-module-facts" data-module-facts></ul>
+          <ul class="learn-module-types" data-module-types data-i18n-aria="learnModule.typesLabel" aria-label="Kind of knowledge"></ul>
+          <p class="learn-module-note" data-module-perspective hidden data-i18n="learnModule.perspectiveNote">Parts of this module share a perspective (traditional wisdom, philosophy or the founder's view). It is offered for reflection and is not scientific proof.</p>
+          <p class="learn-module-byline" data-module-byline></p>
+          <p class="learn-module-note" data-i18n="learnModule.generalNote">This is general learning, not medical, psychological or financial advice.</p>
+        </header>
+        <section class="learn-module-section" data-module-media hidden aria-labelledby="module-media-title">
+          <h2 id="module-media-title" data-i18n="learnModule.mediaTitle">Watch</h2>
+          <div class="learn-module-video" data-module-video></div>
+          <p><a class="learn-module-link" data-module-youtube-link href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" data-i18n="learnModule.openYoutube">Open on YouTube</a></p>
+        </section>
+        <section class="learn-module-section" data-module-lesson hidden aria-labelledby="module-lesson-title">
+          <h2 id="module-lesson-title" data-i18n="learnModule.lessonTitle">Lesson</h2>
+          <div class="learn-module-prose" data-module-written></div>
+        </section>
+        <section class="learn-module-section" data-module-insights hidden aria-labelledby="module-insights-title">
+          <h2 id="module-insights-title" data-i18n="learnModule.insightsTitle">Key insights</h2>
+          <ul class="learn-module-list" data-module-insight-list></ul>
+        </section>
+        <section class="learn-module-section" data-module-reflection hidden aria-labelledby="module-reflection-title">
+          <h2 id="module-reflection-title" data-i18n="learnModule.reflectionTitle">Reflection</h2>
+          <p class="learn-module-note" data-i18n="learnModule.reflectionPrivacy">Your answers stay on this device and are not saved.</p>
+          <div class="learn-module-questions" data-module-questions></div>
+          <div class="learn-module-actions">
+            <button type="button" class="app-btn app-btn-quiet" data-module-print data-i18n="learnModule.print">Print</button>
+            <button type="button" class="app-btn app-btn-quiet" data-module-copy data-i18n="learnModule.copy">Copy</button>
+          </div>
+          <p class="app-note" role="status" aria-live="polite" data-module-reflection-status></p>
+        </section>
+        <section class="learn-module-section" data-module-action hidden aria-labelledby="module-action-title">
+          <h2 id="module-action-title" data-i18n="learnModule.actionTitle">Daily action</h2>
+          <p data-module-daily-action></p>
+        </section>
+        <section class="learn-module-section" data-module-references hidden aria-labelledby="module-references-title">
+          <h2 id="module-references-title" data-i18n="learnModule.referencesTitle">References</h2>
+          <ol class="learn-module-list" data-module-reference-list></ol>
+        </section>
+        <section class="learn-module-section" data-module-practices hidden aria-labelledby="module-practices-title">
+          <h2 id="module-practices-title" data-i18n="learnModule.practicesTitle">Related practice</h2>
+          <ul class="learn-module-links" data-module-practice-list></ul>
+        </section>
+        <section class="learn-module-section" data-module-related hidden aria-labelledby="module-related-title">
+          <h2 id="module-related-title" data-i18n="learnModule.relatedTitle">Related modules</h2>
+          <ul class="learn-module-links" data-module-related-list></ul>
+        </section>
+        <nav class="learn-module-nav" data-module-nav hidden data-i18n-aria="learnModule.navLabel" aria-label="Previous and next module">
+          <a class="learn-module-link" data-module-prev hidden href="/app/learn/"></a>
+          <a class="learn-module-link" data-module-next hidden href="/app/learn/"></a>
+        </nav>
+        <section class="learn-module-section learn-module-member" aria-labelledby="module-member-title">
+          <h2 id="module-member-title" data-i18n="learnModule.memberTitle">Your progress</h2>
+          <p data-module-progress-line></p>
+          <div class="learn-module-actions">
+            <button type="button" class="app-btn app-btn-quiet learn-save" data-module-save aria-pressed="false"></button>
+            <button type="button" class="app-btn" data-module-complete aria-pressed="false"></button>
+          </div>
+          <p class="app-note" role="status" aria-live="polite" data-module-status></p>
+        </section>
+      </div>
+      <div class="visually-hidden" data-learn-i18n aria-hidden="true">
+        <span data-i18n="learn.minutes">{n} min</span>
+        <span data-i18n="learn.minutesUnknown">Time not set</span>
+        <span data-i18n="learn.progressNotStarted">Not started</span>
+        <span data-i18n="learn.progressInProgress">In progress</span>
+        <span data-i18n="learn.progressCompleted">Completed</span>
+        <span data-i18n="learn.save">Save</span>
+        <span data-i18n="learn.saved">Saved</span>
+        <span data-i18n="learn.saveFailed">That change could not be saved. Please try again.</span>
+        <span data-i18n="contentLang.en">English</span>
+        <span data-i18n="contentLang.hi">Hindi</span>
+        <span data-i18n="learnModule.moduleCode">Module {code}</span>
+        <span data-i18n="learnModule.languageLine">Language: {language}</span>
+        <span data-i18n="learnModule.byAuthor">Written by {name}</span>
+        <span data-i18n="learnModule.byReviewer">Reviewed by {name}</span>
+        <span data-i18n="learnModule.byExpert">Expert review: {name} ({type})</span>
+        <span data-i18n="learnModule.byExpertNoType">Expert review: {name}</span>
+        <span data-i18n="learnModule.lastReviewed">Last reviewed {date}</span>
+        <span data-i18n="learnModule.expert.psychology">psychology</span>
+        <span data-i18n="learnModule.expert.medical">medical</span>
+        <span data-i18n="learnModule.expert.financial">financial</span>
+        <span data-i18n="learnModule.expert.yoga">yoga</span>
+        <span data-i18n="learnModule.expert.ayurveda">ayurveda</span>
+        <span data-i18n="learnModule.expert.other">other</span>
+        <span data-i18n="learnModule.type.established_science">Established science</span>
+        <span data-i18n="learnModule.type.emerging_research">Emerging research</span>
+        <span data-i18n="learnModule.type.ancient_wisdom">Ancient wisdom</span>
+        <span data-i18n="learnModule.type.philosophical_interpretation">Philosophical interpretation</span>
+        <span data-i18n="learnModule.type.founder_perspective">Founder perspective</span>
+        <span data-i18n="learnModule.type.expert_experience">Expert experience</span>
+        <span data-i18n="learnModule.type.practical_exercise">Practical exercise</span>
+        <span data-i18n="learnModule.videoTitle">Video: {title}</span>
+        <span data-i18n="learnModule.printHeading">Reflection notes: {title}</span>
+        <span data-i18n="learnModule.copied">Copied. Your answers are still only on this device.</span>
+        <span data-i18n="learnModule.copyUnavailable">Copy is not available here. Select the text and copy it yourself.</span>
+        <span data-i18n="learnModule.nothingToCopy">There are no answers to copy yet.</span>
+        <span data-i18n="learnModule.markCompleted">Mark as completed</span>
+        <span data-i18n="learnModule.markNotCompleted">Mark as not completed</span>
+        <span data-i18n="learnModule.completedLine">You marked this module as completed.</span>
+        <span data-i18n="learnModule.notCompletedLine">This module is not marked as completed.</span>
+        <span data-i18n="learnModule.completedNow">Marked as completed.</span>
+        <span data-i18n="learnModule.notCompletedNow">Marked as not completed.</span>
+        <span data-i18n="learnModule.savedNow">Saved to your library.</span>
+        <span data-i18n="learnModule.unsavedNow">Removed from saved.</span>
+        <span data-i18n="learnModule.actionFailed">That change could not be saved. Please try again.</span>
+        <span data-i18n="learnModule.previous">Previous: {title}</span>
+        <span data-i18n="learnModule.next">Next: {title}</span>
+      </div>
+      <div class="learn-print-sheet" data-module-print-sheet hidden></div>
+    </article>`;
     case "assessment/index.html":
       return `
     ${accessRulesNote()}
@@ -1426,7 +1552,7 @@ ${isAuth ? `  <link rel="stylesheet" href="/css/auth-forms.css">\n` : ""}${isOnb
   <div class="app-frame">
     ${hideChrome ? authTop : topBar(depth)}
     <main id="app-main" class="app-main" tabindex="-1">
-      ${isAuth || isOnboarding || isHome
+      ${isAuth || isOnboarding || isHome || isLearnModule
         ? pageBody(route, base)
         : `<p class="app-eyebrow" data-i18n="${isCheckinResult ? "checkinResult.eyebrow" : "shell.eyebrow"}">${isCheckinResult ? "Your result" : "Member shell · Coming Soon"}</p>
       <h1 data-i18n="${route.page}.heading">${route.heading}</h1>

@@ -108,3 +108,32 @@ test("buildHomeDashboard works without preferences", async () => {
   assert.equal(payload.sections.continue_journey, null);
   assert.ok(payload.meta.preferences_optional);
 });
+
+test("continue list links a module to its page and skips modules the member marked completed", async () => {
+  const store = createMemoryAuthStore();
+  const items = {
+    "zz-lib-open-module": { id: "m1", slug: "zz-lib-open-module", title: "zz Module in progress", item_kind: "module", is_published: true },
+    "zz-lib-done-module": { id: "m2", slug: "zz-lib-done-module", title: "zz Module declared done", item_kind: "module", is_published: true },
+    "zz-lib-draft-module": { id: "m3", slug: "zz-lib-draft-module", title: "zz Draft", item_kind: "module", is_published: false },
+    "test-learn-article": { id: "a1", slug: "test-learn-article", title: "TEST article", item_kind: "article", is_published: true }
+  };
+  store.listContentProgressForUser = async () => [
+    { content_kind: "learning_item", content_key: "zz-lib-open-module", progress_pct: 0, declared_completed_at: null },
+    { content_kind: "learning_item", content_key: "zz-lib-done-module", progress_pct: 0, declared_completed_at: "2026-12-10T00:00:00.000Z" },
+    { content_kind: "learning_item", content_key: "zz-lib-draft-module", progress_pct: 0, declared_completed_at: null },
+    { content_kind: "learning_item", content_key: "test-learn-article", progress_pct: 30, declared_completed_at: null }
+  ];
+  store.getLearningItemBySlug = async (slug) => items[slug] || null;
+
+  const payload = await buildHomeDashboard(store, {
+    signed_in: true,
+    user: { id: "u1", display_id: "CSL-TEST-1", last_login_at: new Date().toISOString(), created_at: new Date().toISOString() },
+    profile: { display_name: "zz Member" }
+  });
+
+  const list = payload.sections.continue_journey.items.map((i) => [i.content_key, i.href]);
+  assert.deepEqual(list, [
+    ["zz-lib-open-module", "/app/learn/module/?m=zz-lib-open-module"],
+    ["test-learn-article", "/app/learn/"]
+  ]);
+});

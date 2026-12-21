@@ -61,7 +61,8 @@ export const UNIQUE = {
   learning_item_related: [["learning_item_id", "related_item_id"]],
   saved_items: [["user_id", "item_kind", "item_id"]],
   recently_viewed: [["user_id", "item_kind", "item_id"]],
-  content_progress: [["user_id", "content_kind", "content_key"]]
+  content_progress: [["user_id", "content_kind", "content_key"]],
+  member_activity_events: [["user_id", "dedupe_key"]]
 };
 
 export function createPostgrestDouble() {
@@ -239,6 +240,17 @@ export function createPostgrestDouble() {
           const row = Object.assign({ id: crypto.randomUUID(), created_at: new Date().toISOString() }, raw);
           if (table === "learning_items") {
             row.is_published = row.publication_status === "published";
+          }
+          // PostgREST upsert without ignoreDuplicates is ON CONFLICT DO UPDATE:
+          // only the sent columns change on the existing row.
+          if (st.op === "upsert" && st.opts && st.opts.onConflict && !st.opts.ignoreDuplicates) {
+            const keys = st.opts.onConflict.split(",").map((s) => s.trim());
+            const existing = all.find((r) => keys.every((k) => r[k] != null && String(r[k]) === String(row[k])));
+            if (existing) {
+              Object.assign(existing, raw);
+              inserted.push(existing);
+              continue;
+            }
           }
           if (clash(table, row)) {
             if (st.op === "upsert" && st.opts && st.opts.ignoreDuplicates) continue;

@@ -377,11 +377,14 @@ async function buildHomeDashboard(store, session, nowMs) {
         const l = await safe(function () {
           return store.getLearningItemBySlug(row.content_key);
         }, null);
-        if (!l || l.is_published !== true) {
+        if (!l || l.is_published !== true || row.declared_completed_at) {
           continue;
         }
         title = l.title;
-        href = "/app/learn/";
+        href =
+          l.item_kind === "module"
+            ? "/app/learn/module/?m=" + encodeURIComponent(String(l.slug || ""))
+            : "/app/learn/";
       }
       continueItems.push({
         content_kind: row.content_kind,

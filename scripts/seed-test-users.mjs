@@ -997,6 +997,163 @@ async function seedLibraryTestModules(admin, approverUserId) {
   return out;
 }
 
+/**
+ * Part 7 Step 5: synthetic module-page content for the five zz-lib modules.
+ * Content columns only: slug, code, sequence, status and approval are never
+ * written. No YouTube id is set (a real one is added through the admin screen).
+ */
+const LEARNING_CONTENT_TYPES = {
+  902: ["established_science", "practical_exercise"],
+  903: ["ancient_wisdom"],
+  904: ["emerging_research", "expert_experience"],
+  905: ["philosophical_interpretation"],
+  906: ["practical_exercise"]
+};
+const LEARNING_CONTENT_EXPERT_SEQUENCE = 904;
+const REAL_PRACTICE_SLUGS = require("../api/_lib/practice-landing-service.js").CATALOG.map(function (p) {
+  return p.slug;
+});
+
+function buildLearningContent(seed) {
+  if (LIBRARY_MODULE_SEQUENCES.indexOf(seed.sequence) === -1 || !/^zz-lib-/.test(seed.slug)) {
+    throw new Error("learning content seeds must use zz-lib- slugs and sequences 902-906");
+  }
+  const n = seed.sequence;
+  const hindi = seed.language === "hi";
+  const expert = n === LEARNING_CONTENT_EXPERT_SEQUENCE;
+  const written = hindi
+    ? [
+        "## zz परीक्षण शीर्षक " + n,
+        "",
+        "यह मॉड्यूल पृष्ठ की जाँच के लिए **कृत्रिम परीक्षण पाठ** है। यह वास्तविक अधिगम सामग्री नहीं है।",
+        "",
+        "- zz परीक्षण बिंदु एक",
+        "- zz परीक्षण बिंदु दो",
+        "- zz परीक्षण बिंदु तीन",
+        "",
+        "यह [zz परीक्षण लिंक](https://example.com/zz-test-" + n + ") सुरक्षित रूप से खुलना चाहिए।"
+      ]
+    : [
+        "## zz Test heading " + n,
+        "",
+        "This is **synthetic TEST text** for checking the module page. It is not real learning content.",
+        "",
+        "- zz test point one",
+        "- zz test point two",
+        "- zz test point three",
+        "",
+        "This [zz test link](https://example.com/zz-test-" + n + ") should open safely in a new tab."
+      ];
+  return {
+    written_content: written.join("\n"),
+    key_insights: hindi
+      ? ["zz परीक्षण अंतर्दृष्टि एक (TEST)", "zz परीक्षण अंतर्दृष्टि दो (TEST)", "zz परीक्षण अंतर्दृष्टि तीन (TEST)"]
+      : ["zz Test insight one (TEST).", "zz Test insight two (TEST).", "zz Test insight three (TEST)."],
+    reflection_questions: hindi
+      ? ["zz परीक्षण प्रश्न एक? (TEST)", "zz परीक्षण प्रश्न दो? (TEST)"]
+      : ["zz Test question one? (TEST)", "zz Test question two? (TEST)"],
+    daily_action: hindi ? "zz परीक्षण दैनिक क्रिया (TEST)।" : "zz Test daily action for checking the page (TEST).",
+    references_list: hindi
+      ? ["zz परीक्षण संदर्भ एक (TEST) https://example.com/zz-reference-" + n, "zz परीक्षण संदर्भ दो, केवल पाठ (TEST)"]
+      : ["zz Test reference one (TEST) https://example.com/zz-reference-" + n, "zz Test reference two, text only (TEST)."],
+    knowledge_types: LEARNING_CONTENT_TYPES[n].slice(),
+    expert_review_required: expert,
+    expert_type: expert ? "other" : null,
+    expert_reviewer_name: expert ? "zz Test Expert Reviewer" : null
+  };
+}
+
+/**
+ * Fills the zz-lib modules with content and adds two link rows. Refuses unless
+ * all five exist as zz-lib modules on 902–906. Safe to re-run: the same values
+ * are written again and links use ON CONFLICT DO NOTHING.
+ */
+async function seedLearningContent(admin) {
+  const slugs = LIBRARY_MODULE_SEEDS.map((s) => s.slug);
+  const found = await admin
+    .from("learning_items")
+    .select("id,slug,item_kind,sequence_number,publication_status")
+    .in("slug", slugs);
+  if (found.error) {
+    throw new Error("Part 7 tables are missing on this project. Apply the Part 7 migrations to csl-test first.");
+  }
+  const bySlug = new Map((found.data || []).map((r) => [r.slug, r]));
+  for (const seed of LIBRARY_MODULE_SEEDS) {
+    const row = bySlug.get(seed.slug);
+    if (!row) throw new Error("Refusing: " + seed.slug + " is missing. Run --learning-modules first.");
+    if (row.item_kind !== "module" || Number(row.sequence_number) !== seed.sequence) {
+      throw new Error("Refusing: " + seed.slug + " exists with a different kind or sequence.");
+    }
+  }
+
+  const modules = [];
+  for (const seed of LIBRARY_MODULE_SEEDS) {
+    const row = bySlug.get(seed.slug);
+    const upd = await admin
+      .from("learning_items")
+      .update(Object.assign(buildLearningContent(seed), { updated_at: new Date().toISOString() }))
+      .eq("id", row.id)
+      .eq("slug", seed.slug)
+      .eq("item_kind", "module")
+      .eq("sequence_number", seed.sequence)
+      .select("id,slug,publication_status")
+      .single();
+    if (upd.error) throw upd.error;
+    modules.push({ slug: upd.data.slug, publication_status: upd.data.publication_status, content: "filled" });
+  }
+
+  const practicesRes = await admin
+    .from("practices")
+    .select("id,slug,publication_status,is_published")
+    .eq("publication_status", "published")
+    .eq("is_published", true)
+    .order("slug", { ascending: true })
+    .limit(500);
+  if (practicesRes.error) throw practicesRes.error;
+  const practice = (practicesRes.data || []).find(function (p) {
+    return /^test-/.test(String(p.slug || "")) && REAL_PRACTICE_SLUGS.indexOf(p.slug) === -1;
+  });
+  const understanding = bySlug.get("zz-lib-understanding");
+  let practiceLink = null;
+  if (practice) {
+    const link = await admin
+      .from("learning_item_practices")
+      .upsert(
+        { learning_item_id: understanding.id, practice_id: practice.id },
+        { onConflict: "learning_item_id,practice_id", ignoreDuplicates: true }
+      );
+    if (link.error) throw link.error;
+    practiceLink = { module: understanding.slug, practice: practice.slug };
+  }
+
+  const related = await admin
+    .from("learning_item_related")
+    .upsert(
+      { learning_item_id: bySlug.get("zz-lib-living").id, related_item_id: bySlug.get("zz-lib-meaning").id },
+      { onConflict: "learning_item_id,related_item_id", ignoreDuplicates: true }
+    );
+  if (related.error) throw related.error;
+
+  return {
+    modules: modules,
+    practice_link: practiceLink,
+    practice_link_note: practiceLink
+      ? null
+      : "No published test- practice found on this project, so zz-lib-understanding is not linked to a practice.",
+    related_link: { module: "zz-lib-living", related: "zz-lib-meaning" }
+  };
+}
+
+async function mainLearningContent() {
+  const host = refuseUnlessTest();
+  const ref = refuseUnlessCslTest(host, process.argv.slice(2), process.env);
+  const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+  const result = await seedLearningContent(admin);
+  console.log(JSON.stringify(Object.assign({ ok: true, supabase_ref: ref }, result), null, 2));
+}
+
 async function mainLibraryModules() {
   const host = refuseUnlessTest();
   const ref = refuseUnlessCslTest(host, process.argv.slice(2), process.env);
@@ -1137,13 +1294,21 @@ export {
   refuseUnlessTest,
   refuseUnlessCslTest,
   buildLibraryModuleDraft,
-  seedLibraryTestModules
+  seedLibraryTestModules,
+  LEARNING_CONTENT_TYPES,
+  REAL_PRACTICE_SLUGS,
+  buildLearningContent,
+  seedLearningContent
 };
 
 const isDirectRun =
   process.argv[1] && path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1]);
 if (isDirectRun) {
-  const run = process.argv.includes("--learning-modules") ? mainLibraryModules : main;
+  const run = process.argv.includes("--learning-content")
+    ? mainLearningContent
+    : process.argv.includes("--learning-modules")
+      ? mainLibraryModules
+      : main;
   run().catch(function (err) {
     console.error(String(err && err.message ? err.message : err));
     process.exit(1);

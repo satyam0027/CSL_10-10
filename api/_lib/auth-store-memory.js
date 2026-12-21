@@ -52,6 +52,36 @@ const MEMORY_MODULE_UPDATABLE = [
   "content_version"
 ];
 
+// Same columns as MEMBER_MODULE_COLUMNS in auth-store-supabase.js.
+const MEMORY_MEMBER_MODULE_COLUMNS = [
+  "id",
+  "slug",
+  "module_code",
+  "title",
+  "summary",
+  "language",
+  "estimated_minutes",
+  "knowledge_domain_id",
+  "main_media_kind",
+  "youtube_video_id",
+  "written_content",
+  "key_insights",
+  "reflection_questions",
+  "daily_action",
+  "references_list",
+  "knowledge_types",
+  "author_name",
+  "reviewer_name",
+  "expert_type",
+  "expert_reviewer_name",
+  "last_reviewed_at",
+  "item_kind",
+  "publication_status",
+  "is_published",
+  "access_level",
+  "sequence_number"
+];
+
 function uniqueViolation(constraint) {
   const err = new Error("duplicate key value violates unique constraint \"" + constraint + "\"");
   err.code = "23505";
@@ -1275,6 +1305,114 @@ function createMemoryAuthStore() {
         .map(function (row) {
           return { item_id: row.item_id, item_key: row.item_key || null, viewed_at: row.viewed_at || null };
         });
+    },
+
+    async getPublishedModuleForMember(slug) {
+      const map = this._learningItems || (this._learningItems = new Map());
+      for (const row of map.values()) {
+        if (
+          row.slug === slug &&
+          row.item_kind === "module" &&
+          row.publication_status === "published" &&
+          row.is_published === true &&
+          row.access_level === "free_member"
+        ) {
+          const out = {};
+          MEMORY_MEMBER_MODULE_COLUMNS.forEach(function (key) {
+            const value = row[key];
+            out[key] = Array.isArray(value) ? value.slice() : value === undefined ? null : value;
+          });
+          return out;
+        }
+      }
+      return null;
+    },
+
+    async listPublishedPracticesByIds(ids) {
+      const wanted = new Set((Array.isArray(ids) ? ids : []).slice(0, 100));
+      return Array.from((this._practices || new Map()).values())
+        .filter(function (row) {
+          return wanted.has(row.id) && row.publication_status === "published" && row.is_published === true;
+        })
+        .map(function (row) {
+          return {
+            id: row.id,
+            slug: row.slug,
+            title: row.title,
+            duration_seconds: row.duration_seconds != null ? row.duration_seconds : null,
+            publication_status: row.publication_status,
+            is_published: row.is_published,
+            sort_order: row.sort_order != null ? row.sort_order : 0
+          };
+        });
+    },
+
+    async listPublishedModulesByIds(ids) {
+      const wanted = new Set((Array.isArray(ids) ? ids : []).slice(0, 100));
+      return (await this.listPublishedLibraryModules(500)).filter(function (row) {
+        return wanted.has(row.id);
+      });
+    },
+
+    async listPublishedModulesInDomain(domainId) {
+      const map = this._learningItems || (this._learningItems = new Map());
+      return Array.from(map.values())
+        .filter(function (row) {
+          return (
+            row.knowledge_domain_id === domainId &&
+            row.item_kind === "module" &&
+            row.publication_status === "published" &&
+            row.is_published === true
+          );
+        })
+        .sort(function (a, b) {
+          return (Number(a.sequence_number) || 0) - (Number(b.sequence_number) || 0);
+        })
+        .slice(0, 500)
+        .map(function (row) {
+          return {
+            id: row.id,
+            slug: row.slug,
+            title: row.title,
+            language: row.language || null,
+            sequence_number: row.sequence_number != null ? row.sequence_number : null,
+            item_kind: row.item_kind,
+            publication_status: row.publication_status,
+            is_published: row.is_published,
+            access_level: row.access_level || null
+          };
+        });
+    },
+
+    async setLearningDeclaredCompletion(userId, patch) {
+      const map = this._contentProgress || (this._contentProgress = new Map());
+      const key = userId + "::learning_item::" + patch.content_key;
+      const prev = map.get(key) || {
+        id: id(),
+        user_id: userId,
+        content_kind: "learning_item",
+        content_key: patch.content_key,
+        progress_pct: 0,
+        position_seconds: 0,
+        playback_seconds: 0,
+        completed: false,
+        completed_on: null,
+        completed_at: null,
+        metadata: {}
+      };
+      const saved = Object.assign({}, prev, {
+        content_id: patch.content_id || prev.content_id || null,
+        declared_completed_at: patch.declared_completed_at || null,
+        updated_at: new Date().toISOString()
+      });
+      map.set(key, saved);
+      return {
+        content_kind: saved.content_kind,
+        content_key: saved.content_key,
+        content_id: saved.content_id,
+        declared_completed_at: saved.declared_completed_at,
+        updated_at: saved.updated_at
+      };
     },
 
     async listModuleLinkOptions() {

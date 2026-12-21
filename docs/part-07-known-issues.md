@@ -100,7 +100,7 @@ These items are accepted as deferred. Do not treat them as closed.
     `GET /api/member/learning?view=library` reads the Part 7 columns and tables (module fields, `knowledge_domains`, `hos_dimensions`, `learning_item_dimensions`, `content_progress.declared_completed_at`). Until those migrations are applied to csl-test the endpoint returns 500 `unavailable` and the page shows "The learning library could not load". No new migration was added in Step 4.
 
 31. **What "in progress" means.**  
-    A module is Completed only when the member has said they finished it (`declared_completed_at`). It is In progress when the member has a progress row for it or has opened it (a `recently_viewed` row). Otherwise it is Not started. Nothing writes module progress or views yet: the module page in the next step will. Until then every module shows Not started unless test rows are added by hand.
+    A module is Completed only when the member has said they finished it (`declared_completed_at`). It is In progress when the member has a progress row for it or has opened it (a `recently_viewed` row). Otherwise it is Not started. Since Step 5 the module page writes the view when it opens and sets or clears `declared_completed_at` with "Mark as completed" (see point 42).
 
 32. **Save uses the existing saved-items path.**  
     Save and Remove go through `POST /api/member/activity` (`save` / `unsave`, item kind `learning_item`, the slug as the key) with CSRF, like practice favourites. The server now saves or marks viewed only a published learning item; removing works whatever the status, so a module unpublished later can still be removed from Saved. A refused save now returns 422 instead of ok (for practices too), so the Save button does not claim success; the `content_saved` activity event is still written first, as before. The library never returns item ids.
@@ -111,8 +111,8 @@ These items are accepted as deferred. Do not treat them as closed.
 34. **Search and filters are browser-only.**  
     The library is loaded once; domain chips, tabs, search, language and time filters run in memory. Search text is never sent, logged, put in a URL or in analytics. The server ignores any `q` parameter. The list is capped at 500 published modules.
 
-35. **The module page is a placeholder.**  
-    `/app/learn/module/?m=<slug>` is a static, member-only, noindex page that only shows the slug (as text, and only if it looks like a slug). It loads no module content. It is served as a static file, so it needs no `vercel.json` rewrite.
+35. **The module page was a placeholder in Step 4.**  
+    Replaced in Step 5 by the real member module page at the same address, `/app/learn/module/?m=<slug>`. It is still a static, member-only, noindex file, so it needs no `vercel.json` rewrite.
 
 36. **Learn pages are now member-only.**  
     `/app/learn/` and `/app/learn/module/` load the session guard and send signed-out visitors to sign-in with the return path. The old Coming Soon cards on `/app/learn/` were replaced by the library; the access-rules note stays. The public `/blog` articles are unchanged.
@@ -122,3 +122,47 @@ These items are accepted as deferred. Do not treat them as closed.
 
 38. **Not tried in a real browser.**  
     The library and placeholder pages are tested with the fake-document tests (cards, chips, tabs, filters, states, Save, sign-in redirect, Hindi text, no innerHTML). They have not been clicked through in a real browser, with a screen reader, or on a phone at 320px.
+
+## Step 5: member module page
+
+39. **The module page needs the Part 7 migrations on csl-test.**  
+    `GET /api/member/learning?view=module&m=<slug>` reads the same Part 7 columns and link tables as the library. Until the migrations are applied the endpoint returns 500 `unavailable` and the page shows the error panel with "Try again". No new migration or table was added in Step 5.
+
+40. **Only `free_member` modules open; the library still lists `open` ones.**  
+    The module view returns a module only when it is a published module with `is_published` true and `access_level` exactly `free_member`; everything else gets the same 404. The Step 4 library still lists published modules with `access_level` `open`. None exist today, because the admin screen cannot change `access_level` (point 5). When `open` becomes settable, decide whether the module page should show those too, and change both places together.
+
+41. **No Content-Security-Policy, so no `vercel.json` change.**  
+    The site sends no CSP header (a test checks this), and Permissions-Policy and COOP do not block the embed. The YouTube iframe therefore needed no header change. If a CSP is added later it must include `frame-src https://www.youtube-nocookie.com`. Real playback has not been tried: no YouTube id is seeded (one will be added through the admin screen), and the page has not been opened in a real browser.
+
+42. **"Mark as completed" is the member's own statement.**  
+    It sets `declared_completed_at` for this member and module only, and "Mark as not completed" clears it (the module goes back to In progress). Both are idempotent. The measured `completed` column is not touched. `lesson_complete` is written only on the first completion ever (dedupe key `lesson_complete:module:<slug>`), so completing again after un-completing writes no new event. Home's "continue" list now skips modules the member marked completed and links modules to their page.
+
+43. **Opening a module.**  
+    Each open updates the member's `recently_viewed` row. `lesson_start` is written once ever per member and module (dedupe key `lesson_start:module:<slug>`), so reloads do not flood events. Opening does not create a `content_progress` row; the view alone makes the module In progress. YouTube watching is never measured or counted.
+
+44. **Rate limit on the new module actions only.**  
+    `module_open`, `module_complete` and `module_uncomplete` go through `POST /api/member/activity` with CSRF and the shared API rate limiter. The older activity actions keep their previous behaviour (no extra limiter), to avoid changing practice tracking in this step.
+
+45. **Generic activity events now refuse unpublished learning items.**  
+    For learning item and lesson events the server now looks up the item itself and ignores any `subject_id` sent by the browser. An event for a learning item that is not published returns 422 `validation` (`subject_key`) before anything is written. Before Step 5 such an event was stored with the browser's id.
+
+46. **Related practices are filtered by "published" only.**  
+    The module page lists linked practices that are published and links them to the practice player (`/app/practices/player/?slug=`). Whether the member may play a practice (for example a Daily Member practice) is decided by the player, as on the Practice tab.
+
+47. **Reflection answers live only in the open page.**  
+    The boxes have no name and no form; the text is never sent, saved, logged or written to localStorage or sessionStorage (tests check the network stubs, activity calls and both storages). Print and Copy read the boxes in memory. The answers are lost when the page is closed or reloaded, and there is no warning about that. Print hides the rest of the page with print CSS; this was tested with the fake document only, not with a real printer or "Save as PDF".
+
+48. **Draft copy waiting for approval.**  
+    The perspective note (shown for Ancient wisdom, Philosophical interpretation and Founder perspective) and the general "not medical, psychological or financial advice" line are DRAFT COPY in English and Hindi. Both are flagged in `app/i18n/HI-REVIEW.md` for Sarvesh's approval.
+
+49. **References show at most one link each.**  
+    The first `https://` address in a reference becomes a link (rel `noopener noreferrer nofollow`); the rest of the text stays plain. A reference that contains a `javascript:`, `vbscript:`, `data:` or other non-https address is left out completely.
+
+50. **Module content seed not run.**  
+    `npm run seed:test -- --learning-content --expect-ref=<csl-test project ref>` fills the five `zz-lib-*` modules (902 to 906) with synthetic lesson text, insights, questions, a daily action, references and knowledge types, puts an expert reviewer on 904, links 902 to the first published `test-` practice that is not one of the ten real practices, and links 903 to 904. It never changes status, slug, code, sequence, approval or media and is safe to run again. It needs `APP_ENV=test`, the csl-test ref, the Part 7 migrations and a prior `--learning-modules` run. It has not been run here, so whether csl-test has a suitable `test-` practice is unknown; if it has none, the seed links nothing and says so. No YouTube id is seeded.
+
+51. **Shared app description still mentions Coming Soon.**  
+    Every `/app/` page shares one `<meta name="description">` that says "Coming Soon areas only". The module page keeps it because changing it changes every app page; the visible Coming Soon eyebrow was removed.
+
+52. **Module page not tried in a real browser.**  
+    Tested with fake-document tests (all sections, iframe attributes, lesson rebuild, references, states, Save, Mark as completed, Print, Copy, Hindi, language switch). It has not been checked in a real browser, with a screen reader, or on a phone at 320px.

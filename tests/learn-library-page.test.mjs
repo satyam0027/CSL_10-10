@@ -393,7 +393,7 @@ describe("learning library page", () => {
       assert.match(html, /class="app-tab[^"]*" href="\/app\/learn\/index\.html"/, file + " tab bar");
     }
     const keys = Array.from(LIBRARY_HTML.matchAll(/data-i18n(?:-placeholder|-aria)?="(learn[A-Za-z]*\.[A-Za-z0-9]+)"/g)).map((m) => m[1]);
-    const moduleKeys = Array.from(MODULE_HTML.matchAll(/data-i18n(?:-page-title)?="(learn[A-Za-z]*\.[A-Za-z0-9]+)"/g)).map((m) => m[1]);
+    const moduleKeys = Array.from(MODULE_HTML.matchAll(/data-i18n(?:-page-title|-aria)?="((?:learn[A-Za-z]*|contentLang)\.[A-Za-z0-9_.]+)"/g)).map((m) => m[1]);
     const review = fs.readFileSync(path.join(root, "app/i18n/HI-REVIEW.md"), "utf8");
     for (const key of new Set(keys.concat(moduleKeys))) {
       assert.equal(typeof en[key], "string", "en " + key);
@@ -403,37 +403,16 @@ describe("learning library page", () => {
   });
 });
 
-describe("module placeholder page /app/learn/module/", () => {
-  function mountModule(search) {
-    const doc = buildDocument(MODULE_HTML);
-    const fetches = [];
-    const context = {
-      document: doc,
-      window: { location: { search } },
-      URLSearchParams,
-      fetch: (...a) => fetches.push(a)
-    };
-    vm.runInNewContext(MODULE_SRC, context, { filename: "learn-module.js" });
-    return { doc, fetches, slug: () => doc.querySelector("[data-learn-module-slug]").textContent };
-  }
-
-  test("member-only, noindex, says it is built next, shows only the slug as text", () => {
+describe("module page /app/learn/module/ (static file and routing; client tests in learn-module-page.test.mjs)", () => {
+  test("member-only and noindex, with the module script and no placeholder text", () => {
     assert.match(MODULE_HTML, /<meta name="robots" content="noindex,nofollow">/);
-    assert.match(MODULE_HTML, /This module page is built in the next step/);
+    assert.doesNotMatch(MODULE_HTML, /built in the next step/);
     assert.match(MODULE_HTML, /\/js\/session-guard\.js/);
     assert.match(MODULE_HTML, /\/js\/learn-module\.js/);
-    const page = mountModule("?m=zz-lib-a");
-    assert.equal(page.slug(), "zz-lib-a");
-    assert.deepEqual(page.doc.innerHTMLWrites, []);
-    assert.equal(page.fetches.length, 0);
-    assert.doesNotMatch(MODULE_SRC, /innerHTML|insertAdjacentHTML|fetch\(/);
-  });
-
-  test("anything that is not a slug is not shown", () => {
-    assert.equal(mountModule("?m=" + encodeURIComponent(HOSTILE)).slug(), "—");
-    assert.equal(mountModule("").slug(), "—");
+    const code = MODULE_SRC.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    assert.doesNotMatch(code, /innerHTML|insertAdjacentHTML|outerHTML|document\.write|fetch\(|alert\(|confirm\(/);
     assert.equal(learnModule.slugFromSearch("?m=ZZ-Lib-A"), "zz-lib-a");
-    assert.equal(learnModule.slugFromSearch("?m=" + "a".repeat(121)), "");
+    assert.equal(learnModule.slugFromSearch("?m=" + "a".repeat(81)), "");
   });
 
   test("static file: no rewrite needed, Vercel serves /app/learn/module/ from index.html", () => {

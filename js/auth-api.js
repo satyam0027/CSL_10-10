@@ -328,6 +328,19 @@
     return parseJson(response);
   }
 
+  /** One published module for the module page; 404 for anything else. */
+  async function getMemberLearningModule(slug) {
+    var qs = new URLSearchParams();
+    qs.set("view", "module");
+    qs.set("m", slug || "");
+    var response = await fetch("/api/member/learning?" + qs.toString(), {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
+    });
+    return parseJson(response);
+  }
+
   async function memberPracticePlayGet(slug) {
     var qs = new URLSearchParams();
     qs.set("slug", slug || "");
@@ -788,6 +801,7 @@
     postMemberActivity: postMemberActivity,
     getMemberPractices: getMemberPractices,
     getMemberLearningLibrary: getMemberLearningLibrary,
+    getMemberLearningModule: getMemberLearningModule,
     memberPracticePlayGet: memberPracticePlayGet,
     memberPracticeCaptionsGet: memberPracticeCaptionsGet,
     memberPracticePlayPost: memberPracticePlayPost,

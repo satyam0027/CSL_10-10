@@ -1,4 +1,4 @@
-/* /app/learn/ — member learning library and module placeholder. Load tokens.css and app.css first. */
+/* /app/learn/ — member learning library and module page. Load tokens.css and app.css first. */
 
 .learn-count {
   margin: 0 0 16px;
@@ -146,10 +146,268 @@
   font-weight: 700;
 }
 
-.learn-module-placeholder .learn-module-slug {
-  font-family: var(--font-sans);
+/* ---- /app/learn/module/ ---------------------------------------------------- */
+
+.learn-module {
+  max-width: 760px;
+}
+
+.learn-module-body,
+.learn-module-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.learn-module-body {
+  gap: 32px;
+}
+
+.learn-module h1,
+.learn-module h2,
+.learn-module h3,
+.learn-module h4 {
   overflow-wrap: anywhere;
-  word-break: break-all;
+}
+
+.learn-module-back {
+  margin: 0 0 16px;
+}
+
+/* Text links get a 44px tall hit area without changing how they read. */
+.learn-module-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--app-forest);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+.learn-module-link:focus-visible,
+.learn-module a:focus-visible,
+.learn-module button:focus-visible,
+.learn-module textarea:focus-visible {
+  outline: 2px solid var(--app-forest);
+  outline-offset: 2px;
+}
+
+.learn-module-facts,
+.learn-module-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.learn-module-facts li {
+  color: var(--app-muted);
+  font-size: 14px;
+}
+
+.learn-module-facts li + li::before {
+  content: "·";
+  margin-right: 8px;
+}
+
+.learn-module-types li {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid var(--app-line);
+  border-radius: 999px;
+  background: var(--color-sand);
+  color: var(--app-forest);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.learn-module-note {
+  margin: 0;
+  padding: 12px 16px;
+  border-left: 3px solid var(--app-sage);
+  border-radius: 4px;
+  background: var(--app-surface);
+  color: var(--app-ink);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.learn-module-byline {
+  margin: 0;
+  color: var(--app-muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.learn-module-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.learn-module-section h2 {
+  margin: 0;
+}
+
+.learn-module-video {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--app-ink);
+}
+
+.learn-module-video iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.learn-module-prose {
+  font-size: 17px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.learn-module-prose > * + * {
+  margin-top: 16px;
+}
+
+.learn-module-prose h3,
+.learn-module-prose h4 {
+  margin-top: 24px;
+}
+
+.learn-module-prose a,
+.learn-module-list a {
+  color: var(--app-forest);
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+.learn-module-list {
+  margin: 0;
+  padding-left: 24px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.learn-module-list li + li {
+  margin-top: 8px;
+}
+
+.learn-module-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.learn-module-question {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.learn-module-question label {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.learn-module-question textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 12px;
+  border: 1px solid var(--app-line);
+  border-radius: 12px;
+  background: var(--app-surface);
+  color: var(--app-ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.learn-module-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.learn-module-actions .app-btn {
+  min-height: 44px;
+}
+
+.learn-module .learn-save {
+  margin: 0;
+}
+
+.learn-module [data-module-complete][aria-pressed="true"] {
+  font-weight: 700;
+}
+
+.learn-module-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.learn-module-links li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.learn-module-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.learn-module-member {
+  padding: 16px;
+  border: 1px solid var(--app-line);
+  border-radius: 12px;
+  background: var(--app-surface);
+}
+
+.learn-module [lang="hi"] {
+  font-family: var(--font-devanagari);
+  line-height: 1.7;
+}
+
+.learn-print-sheet {
+  white-space: pre-wrap;
+}
+
+@media print {
+  body[data-printing-reflection="true"] * {
+    visibility: hidden;
+  }
+  body[data-printing-reflection="true"] .learn-print-sheet,
+  body[data-printing-reflection="true"] .learn-print-sheet * {
+    visibility: visible;
+  }
+  body[data-printing-reflection="true"] .learn-print-sheet {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    color: var(--app-ink);
+  }
 }
 
 @media (min-width: 640px) {

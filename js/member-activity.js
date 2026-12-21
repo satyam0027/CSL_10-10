@@ -100,6 +100,19 @@
     return post(Object.assign({}, fields || {}, { action: "view" }));
   }
 
+  /** Module page: opened (once per module), mark completed, mark not completed. */
+  function openModule(slug) {
+    return post({ action: "module_open", item_key: slug });
+  }
+
+  function completeModule(slug) {
+    return post({ action: "module_complete", item_key: slug });
+  }
+
+  function uncompleteModule(slug) {
+    return post({ action: "module_uncomplete", item_key: slug });
+  }
+
   return {
     sessionId: sessionId,
     dedupe: dedupe,
@@ -109,6 +122,9 @@
     unsaveItem: unsaveItem,
     restart: restart,
     markViewed: markViewed,
+    openModule: openModule,
+    completeModule: completeModule,
+    uncompleteModule: uncompleteModule,
     get: get
   };
 });

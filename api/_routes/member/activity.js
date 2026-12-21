@@ -7,17 +7,23 @@ const {
   readJsonBody,
   sessionTokenFromReq,
   sessionOptsFromReq,
-  maybeRenewSessionCookie
+  maybeRenewSessionCookie,
+  hitApiRateLimit
 } = require("../../_lib/runtime");
 const { noStore, methodNotAllowed } = require("../../_lib/http");
 const { requireSignedIn } = require("../../_lib/authorize");
+const { safeLog } = require("../../_lib/safe-log");
 const { createActivityService } = require("../../_lib/activity-service");
 const { createPracticeHistoryService } = require("../../_lib/practice-history-service");
+
+// Module page actions; published free_member modules only. Rate limited here
+// only, so practice playback ticks never count against the shared API limit.
+const MODULE_ACTIONS = ["module_open", "module_complete", "module_uncomplete"];
 
 /**
  * One member activity endpoint.
  * GET  ?view=progress|history|saved|recent|practice&key=
- * POST { action: event|position|save|unsave|restart|view, ... }
+ * POST { action: event|position|save|unsave|restart|view|module_open|module_complete|module_uncomplete, ... }
  * Private — Cache-Control: no-store. Dedupe keys prevent refresh double-counts.
  */
 module.exports = async function handler(req, res) {
@@ -108,12 +114,26 @@ module.exports = async function handler(req, res) {
     result = await activity.restartPractice(userId, body);
   } else if (action === "view") {
     result = await activity.touchRecentlyViewed(userId, body);
+  } else if (MODULE_ACTIONS.indexOf(action) !== -1) {
+    if (!hitApiRateLimit(req, res, runtime)) return;
+    try {
+      result =
+        action === "module_open"
+          ? await activity.openModule(userId, body)
+          : await activity.setModuleCompletion(userId, body, action === "module_complete");
+    } catch (err) {
+      safeLog("member_activity:fail", {
+        reason: action,
+        db_code: err && typeof err.code === "string" ? err.code.slice(0, 12) : null
+      });
+      return json(res, 500, { ok: false, error: "unavailable" });
+    }
   } else {
     return json(res, 422, {
       ok: false,
       error: "validation",
       fields: ["action"],
-      allowed: ["event", "position", "save", "unsave", "restart", "view"]
+      allowed: ["event", "position", "save", "unsave", "restart", "view"].concat(MODULE_ACTIONS)
     });
   }
 

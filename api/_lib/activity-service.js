@@ -21,6 +21,8 @@ const EVENT_TYPES = [
   "membership_renewal"
 ];
 
+const { cleanModuleSlug, isMemberModule } = require("./learning-library-service");
+
 const DEFAULT_COMPLETION_PERCENT = 90;
 const POSITION_INTERVAL_EVENT = null; // position ticks update content_progress only
 
@@ -112,7 +114,7 @@ function createActivityService(deps) {
       const item = await safe(function () {
         return store.getLearningItemBySlug(key);
       }, null);
-      if (item && item.is_published === true) id = item.id;
+      id = item && item.is_published === true ? item.id : null;
     }
     return { kind: kind || null, key: key || null, id: id, durationSeconds: durationSeconds };
   }
@@ -222,6 +224,14 @@ function createActivityService(deps) {
     }
 
     const subject = await resolveSubject(body);
+    // A learning item that is not published gets no event, progress or save.
+    if ((subject.kind === "learning_item" || subject.kind === "lesson") && subject.key && !subject.id) {
+      return {
+        ok: false,
+        status: 422,
+        body: { ok: false, error: "validation", fields: ["subject_key"] }
+      };
+    }
     const dedupeKey = buildDedupeKey(eventType, body);
     const metadata = Object.assign(
       {},
@@ -811,10 +821,114 @@ function createActivityService(deps) {
     };
   }
 
+  // ---- module page actions (Part 7 Step 5) ---------------------------------
+
+  /** A published free_member module for this slug, or null. */
+  async function memberModule(body) {
+    const slug = cleanModuleSlug(body && (body.item_key || body.subject_key || body.slug));
+    if (!slug || !store.getPublishedModuleForMember) return null;
+    const row = await store.getPublishedModuleForMember(slug);
+    return isMemberModule(row) && row.slug === slug ? row : null;
+  }
+
+  function moduleNotFound() {
+    return { ok: false, status: 404, body: { ok: false, error: "not_found" } };
+  }
+
+  /**
+   * "Opened": one lesson_start event per member and module (the dedupe key has
+   * no date, so reloads never add events) and a recently_viewed upsert.
+   */
+  async function openModule(userId, body) {
+    const item = await memberModule(body);
+    if (!item) return moduleNotFound();
+    const insert = await store.insertActivityEvent({
+      user_id: userId,
+      event_type: "lesson_start",
+      subject_kind: "learning_item",
+      subject_id: item.id,
+      subject_key: item.slug,
+      dedupe_key: "lesson_start:module:" + item.slug,
+      metadata: {}
+    });
+    const viewed = await store.upsertRecentlyViewed({
+      user_id: userId,
+      item_kind: "learning_item",
+      item_id: item.id,
+      item_key: item.slug,
+      viewed_at: new Date().toISOString()
+    });
+    return {
+      ok: true,
+      status: 200,
+      body: {
+        ok: true,
+        first_open: !(insert && insert.duplicate),
+        last_viewed_at: (viewed && viewed.viewed_at) || null
+      }
+    };
+  }
+
+  /**
+   * Mark completed / not completed. Only content_progress.declared_completed_at
+   * changes, for this member only. Repeating either action changes nothing.
+   * lesson_complete is written once per member and module (first completion).
+   */
+  async function setModuleCompletion(userId, body, completed) {
+    const item = await memberModule(body);
+    if (!item) return moduleNotFound();
+    const existing = store.getContentProgress
+      ? await store.getContentProgress(userId, "learning_item", item.slug)
+      : null;
+    const already = !!(existing && existing.declared_completed_at);
+    let declaredAt = already ? existing.declared_completed_at : null;
+    let changed = false;
+
+    if (completed && !already) {
+      const row = await store.setLearningDeclaredCompletion(userId, {
+        content_key: item.slug,
+        content_id: item.id,
+        declared_completed_at: new Date().toISOString()
+      });
+      declaredAt = row && row.declared_completed_at ? row.declared_completed_at : null;
+      changed = true;
+      await store.insertActivityEvent({
+        user_id: userId,
+        event_type: "lesson_complete",
+        subject_kind: "learning_item",
+        subject_id: item.id,
+        subject_key: item.slug,
+        dedupe_key: "lesson_complete:module:" + item.slug,
+        metadata: { via: "declared" }
+      });
+    } else if (!completed && already) {
+      await store.setLearningDeclaredCompletion(userId, {
+        content_key: item.slug,
+        content_id: item.id,
+        declared_completed_at: null
+      });
+      declaredAt = null;
+      changed = true;
+    }
+
+    return {
+      ok: true,
+      status: 200,
+      body: {
+        ok: true,
+        progress: completed ? "completed" : "in_progress",
+        declared_completed_at: completed ? declaredAt : null,
+        changed: changed
+      }
+    };
+  }
+
   return {
     EVENT_TYPES: EVENT_TYPES,
     DEFAULT_COMPLETION_PERCENT: DEFAULT_COMPLETION_PERCENT,
     getCompletionPercent: getCompletionPercent,
+    openModule: openModule,
+    setModuleCompletion: setModuleCompletion,
     recordEvent: recordEvent,
     savePosition: savePosition,
     saveItem: saveItem,
