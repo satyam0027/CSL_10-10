@@ -483,6 +483,7 @@ const approvedRoutes = [
   ["human-transformation/life-decoding/index.html", "https://curesoullife.org/human-transformation/life-decoding"],
   ["human-operating-system/index.html", "https://curesoullife.org/human-operating-system"],
   ["knowledge/index.html", "https://curesoullife.org/knowledge"],
+  ["knowledge/learning/index.html", "https://curesoullife.org/knowledge/learning"],
   ["research/index.html", "https://curesoullife.org/research"],
   ["experiences/index.html", "https://curesoullife.org/experiences"],
   ["experiences/stories/index.html", "https://curesoullife.org/experiences/stories"],

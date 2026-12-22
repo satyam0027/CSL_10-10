@@ -1860,15 +1860,71 @@ function hosPage(depth) {
 
 const knowledgeResources = [];
 
+// The 5 Knowledge Domains: slug, English and Hindi titles mirror
+// supabase/migrations/20261219100000_part07_knowledge_domains.sql (a test checks this).
+// They are separate from the 9 Human Operating System™ dimensions; never merge them.
+const KNOWLEDGE_DOMAINS = [
+  ["understanding-the-human-being", "Understanding the Human Being", "मनुष्य को समझना", "Explore human biology, psychology, behaviour, identity, learning and the many ways people understand human experience.", ["Human Behaviour", "Psychology", "Neuroscience", "Identity and Beliefs", "Human Development", "Consciousness Studies"], "Explore the Human Being"],
+  ["living-well", "Living Well", "बेहतर जीवन जीना", "Explore the everyday foundations of wellbeing, including rest, movement, nutrition, routines and the relationship between physical life and personal habits.", ["Sleep", "Movement and Yoga", "Nutrition", "Breath and Attention", "Daily Routines", "Wellbeing and Environment"], "Explore Living Well"],
+  ["meaning-and-inner-development", "Meaning and Inner Development", "जीवन का अर्थ और आंतरिक विकास", "Explore awareness, values, meditation, philosophical traditions, self-reflection and the process of developing a more intentional relationship with life.", ["Meditation", "Self-Reflection", "Values and Purpose", "Ancient Wisdom", "Philosophy", "Resilience and Inner Development"], "Explore Inner Development"],
+  ["relationships-and-society", "Relationships and Society", "रिश्ते और समाज", "Explore how people relate, communicate, work together and contribute to the families, communities and societies they are part of.", ["Relationships", "Communication", "Family and Parenting", "Leadership", "Community", "Social Responsibility"], "Explore Relationships"],
+  ["future-and-contribution", "Future and Contribution", "भविष्य और योगदान", "Explore the relationship between human development, responsible innovation, work, society and the future we help create.", ["Work and Meaning", "Human Potential", "Entrepreneurship", "Technology and Society", "Sustainability", "Legacy and Contribution"], "Explore Future and Contribution"]
+];
+
+// DRAFT COPY (Part 7 Step 8, needs Sarvesh's approval): plain-word meaning of
+// the seven knowledge-type labels a learning module can carry.
+const KNOWLEDGE_TYPES = [
+  ["Established science", "Findings supported by a broad body of good-quality research. They are still described with their limits."],
+  ["Emerging research", "Early or limited studies. They can be interesting, but the question is not settled."],
+  ["Ancient wisdom", "Ideas from traditional and contemplative sources, presented in their historical and cultural context."],
+  ["Philosophical interpretation", "A way of thinking about a question. It invites reflection; it is not a factual finding."],
+  ["Founder perspective", "The personal view of CureSoulLife’s founder, marked as his perspective."],
+  ["Expert experience", "Observations from a practitioner’s experience in their own field. This is experience, not research evidence."],
+  ["Practical exercise", "A simple activity to try, such as a reflection or a small daily action, at your own pace."]
+];
+
+// DRAFT COPY (Part 7 Step 8, needs Sarvesh's approval): trust line shown with the labels.
+const PERSPECTIVES_LINE = "Perspectives and traditions are offered for reflection, not as scientific proof.";
+
+// DRAFT COPY (Part 7 Step 8, needs Sarvesh's approval): how a learning module is reviewed.
+// Matches the publish rule: author, reviewer, last-reviewed date, rights, approval,
+// and a named expert reviewer when expert review is required.
+const REVIEW_STEPS = [
+  ["Author", "Every module names the person who wrote it."],
+  ["Reviewer", "A named reviewer checks the module before it is published, and the module shows their name."],
+  ["Last-reviewed date", "Each module shows when it was last reviewed, so you can see how recent it is."],
+  ["Expert review where needed", "When a subject needs specialist knowledge, a named expert reviewer is required before the module can be published."],
+  ["Rights and approval", "The right to use the module’s content must be confirmed, and the module needs approval before it appears."]
+];
+
+// DRAFT COPY (Part 7 Step 8, needs Sarvesh's approval): general learning line.
+const GENERAL_LEARNING_LINE = "This is general learning, not medical, psychological or financial advice.";
+
+const LEARN_RETURN = "?return=%2Fapp%2Flearn%2F";
+
+/** One JSON-LD block: a WebPage with its breadcrumb, published by the CureSoulLife organisation. */
+function webPageJsonLd({ name, description, pageUrl, crumbs }) {
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name,
+    description,
+    url: pageUrl,
+    inLanguage: "en",
+    isPartOf: { "@type": "WebSite", name: "CureSoulLife", url: "https://curesoullife.org/" },
+    publisher: { "@type": "Organization", name: "CureSoulLife", url: "https://curesoullife.org/" },
+    breadcrumb: {
+      "@type": "BreadcrumbList",
+      itemListElement: crumbs.map(([crumbName, crumbUrl], index) => ({ "@type": "ListItem", position: index + 1, name: crumbName, item: crumbUrl }))
+    }
+  };
+  const json = JSON.stringify(data).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
+  return `  <script type="application/ld+json">${json}</script>`;
+}
+
 function knowledgePage(depth) {
   const p = pfx(depth);
-  const domains = [
-    ["understanding-the-human-being", "Understanding the Human Being", "Explore human biology, psychology, behaviour, identity, learning and the many ways people understand human experience.", ["Human Behaviour", "Psychology", "Neuroscience", "Identity and Beliefs", "Human Development", "Consciousness Studies"], "Explore the Human Being"],
-    ["living-well", "Living Well", "Explore the everyday foundations of wellbeing, including rest, movement, nutrition, routines and the relationship between physical life and personal habits.", ["Sleep", "Movement and Yoga", "Nutrition", "Breath and Attention", "Daily Routines", "Wellbeing and Environment"], "Explore Living Well"],
-    ["meaning-and-inner-development", "Meaning and Inner Development", "Explore awareness, values, meditation, philosophical traditions, self-reflection and the process of developing a more intentional relationship with life.", ["Meditation", "Self-Reflection", "Values and Purpose", "Ancient Wisdom", "Philosophy", "Resilience and Inner Development"], "Explore Inner Development"],
-    ["relationships-and-society", "Relationships and Society", "Explore how people relate, communicate, work together and contribute to the families, communities and societies they are part of.", ["Relationships", "Communication", "Family and Parenting", "Leadership", "Community", "Social Responsibility"], "Explore Relationships"],
-    ["future-and-contribution", "Future and Contribution", "Explore the relationship between human development, responsible innovation, work, society and the future we help create.", ["Work and Meaning", "Human Potential", "Entrepreneurship", "Technology and Society", "Sustainability", "Legacy and Contribution"], "Explore Future and Contribution"]
-  ];
+  const domains = KNOWLEDGE_DOMAINS;
   const formats = [
     ["Articles", "Clear, focused explanations of ideas, questions and human experiences."],
     ["Guides", "Structured resources that explore a subject in greater depth."],
@@ -1887,10 +1943,11 @@ function knowledgePage(depth) {
   const featuredHtml = featured.length
     ? `<div class="resource-grid">${featured.map((item) => `<article><h3>${item.title}</h3><p>${item.summary}</p></article>`).join("")}</div>`
     : `<div class="quiet-panel"><h3>Published work will appear here.</h3><p>No knowledge resource is published yet. This page does not list titles, authors, reading times, or counts.</p></div>`;
-  const domainCards = domains.map(([slug, name, description, topics, label], index) => `
+  const domainCards = domains.map(([slug, name, hindi, description, topics, label], index) => `
           <article class="domain-card" data-domain="${slug}">
             <p class="domain-index">${String(index + 1).padStart(2, "0")}</p>
             <h3>${name}</h3>
+            <p lang="hi">${hindi}</p>
             <p class="domain-state" hidden>Selected</p>
             <p>${description}</p>
             <p class="domain-topics">${topics.join(" · ")}</p>
@@ -1920,7 +1977,7 @@ function knowledgePage(depth) {
             ${eyebrow("CureSoulLife Knowledge")}
             <h1>Understand more. Explore deeper. Live with greater awareness.</h1>
             <p class="lede">The way we understand ourselves shapes the way we live. Explore knowledge that brings together Ancient Wisdom, Modern Science and lived human experience to help you understand human life more deeply and apply what you learn with greater intention.</p>
-            <p class="section-note">Access: the Human Transformation Library is public to read. No login is required for published articles and guides. Saving a reading list or member-only series—when those exist—may require free membership. Join Free is Coming Soon.</p>
+            <p class="section-note">Access: the Human Transformation Library is public to read. No login is required for published articles and guides. The member Learning Library of guided modules needs a free account, and joining is free.</p>
             <div class="cta-row">
               <a class="btn btn-primary" href="#knowledge-domains">Explore Knowledge${arrow}</a>
               <a class="btn btn-secondary" href="${url(depth, "human-transformation/index.html")}">Discover Human Transformation${arrow}</a>
@@ -1932,6 +1989,33 @@ function knowledgePage(depth) {
         </div>
       </div>
     </header>
+
+    <section class="section" id="knowledge-about" aria-labelledby="knowledge-about-title">
+      <div class="container">
+        <div class="section-head reading-block">
+          ${eyebrow("What the knowledge library is")}
+          <h2 id="knowledge-about-title">One library, two ways to learn.</h2>
+          <p class="support">The CureSoulLife knowledge library brings together public reading and guided learning for members. Both use the same five knowledge domains, so a subject is easy to find wherever you start.</p>
+        </div>
+        <div class="relation-grid">
+          <article>
+            <h3>Public articles</h3>
+            <p>Articles on the blog are open to everyone. No account is needed to read them.</p>
+            ${textLink(depth, "blog/index.html", "Read the blog")}
+          </article>
+          <article>
+            <h3>Learning Library for members</h3>
+            <p>Guided modules with video or reading, key insights, reflection questions and a daily action. A free account opens them.</p>
+            ${textLink(depth, "knowledge/learning/index.html", "About the Learning Library")}
+          </article>
+          <article>
+            <h3>Clear labels and review</h3>
+            <p>Every module carries labels that say what kind of knowledge it shares, and shows who wrote and reviewed it.</p>
+            <a class="link-arrow" href="#knowledge-types">How content is labelled${arrow}</a>
+          </article>
+        </div>
+      </div>
+    </section>
 
     <section class="section section-white" id="knowledge-context" aria-labelledby="knowledge-context-title">
       <div class="container">
@@ -1957,6 +2041,42 @@ function knowledgePage(depth) {
         </div>
         <div class="domain-grid">${domainCards}</div>
         <p class="section-note">Choosing a domain filters this page. No domain has a published resource yet, so the library shows an empty state rather than a new page.</p>
+      </div>
+    </section>
+
+    <section class="section section-white" id="knowledge-dimensions" aria-labelledby="knowledge-dimensions-title">
+      <div class="container">
+        <div class="section-head reading-block">
+          ${eyebrow("A separate structure")}
+          <h2 id="knowledge-dimensions-title">The nine dimensions of the Human Operating System™.</h2>
+          <p class="support">The five knowledge domains organise subjects. The nine dimensions of the Human Operating System™ describe areas of a person’s life. A learning module sits in one knowledge domain and may relate to one or more dimensions. The two structures stay separate.</p>
+        </div>
+        <ol class="community-cards community-wide">${dimensions.map(([, name, label]) => `<li><h3>${name}</h3><p>${label}</p></li>`).join("")}</ol>
+        <div class="cta-row">${cta(depth, "human-operating-system/index.html", "Explore the Human Operating System™", "btn btn-secondary")}</div>
+      </div>
+    </section>
+
+    <section class="section" id="knowledge-types" aria-labelledby="knowledge-types-title">
+      <div class="container">
+        <div class="section-head reading-block">
+          ${eyebrow("Knowledge-type labels")}
+          <h2 id="knowledge-types-title">Know what kind of knowledge you are reading.</h2>
+          <p class="support">Each learning module carries one or more labels, so you can tell research findings apart from traditions, interpretations and personal views.</p>
+        </div>
+        <div class="format-grid">${KNOWLEDGE_TYPES.map(([name, meaning]) => `<article><h3>${name}</h3><p>${meaning}</p></article>`).join("")}</div>
+        <p class="section-note"><strong>${PERSPECTIVES_LINE}</strong></p>
+      </div>
+    </section>
+
+    <section class="section section-sand" id="knowledge-review" aria-labelledby="knowledge-review-title">
+      <div class="container">
+        <div class="section-head reading-block">
+          ${eyebrow("How content is reviewed")}
+          <h2 id="knowledge-review-title">Reviewed before it is published.</h2>
+          <p class="support">A learning module appears in the member Learning Library only after these checks.</p>
+        </div>
+        <div class="principle-grid">${REVIEW_STEPS.map(([name, detail], i) => `<article class="approach-card"><p class="domain-index">${String(i + 1).padStart(2, "0")}</p><h3>${name}</h3><p>${detail}</p></article>`).join("")}</div>
+        <p class="section-note">${GENERAL_LEARNING_LINE}</p>
       </div>
     </section>
 
@@ -2000,6 +2120,19 @@ function knowledgePage(depth) {
           ${blogPosts.slice(0, 6).map((post) => `<article><h3>${post.title}</h3><p>${post.description}</p>${textLink(depth, `blog/${post.slug}/index.html`, post.readLabel)}</article>`).join("")}
         </div>
         <div class="cta-row">${cta(depth, "blog/index.html", "Explore all articles")}</div>
+      </div>
+    </section>
+
+    <section class="section" id="knowledge-learning-library" aria-labelledby="knowledge-learning-title">
+      <div class="container reading-block">
+        ${eyebrow("For members")}
+        <h2 id="knowledge-learning-title">Learn step by step in the Learning Library.</h2>
+        <p class="support">Free members can open guided learning modules across the five knowledge domains. Each module offers video or reading, key insights, reflection questions and one small daily action. You can save modules and keep track of your own progress.</p>
+        <p class="section-note">Joining is free. No payment is needed.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="${url(depth, "register/index.html")}${LEARN_RETURN}">Join free${arrow}</a>
+          <a class="btn btn-secondary" href="${url(depth, "knowledge/learning/index.html")}">About the Learning Library${arrow}</a>
+        </div>
       </div>
     </section>
 
@@ -2106,6 +2239,102 @@ function knowledgePage(depth) {
         <div class="cta-row">
           ${cta(depth, "human-transformation/index.html", "Discover Human Transformation", "btn btn-light")}
           ${cta(depth, "curesoullife/index.html", "Explore CureSoulLife", "btn btn-ghost-light")}
+        </div>
+      </div>
+    </section>`;
+}
+
+/**
+ * Public overview of the member Learning Library. Static only: no module list,
+ * titles, summaries or counts. Modules themselves stay member-only.
+ */
+function knowledgeLearningPage(depth) {
+  const join = `${url(depth, "register/index.html")}${LEARN_RETURN}`;
+  const signIn = `${url(depth, "login/index.html")}${LEARN_RETURN}`;
+  // DRAFT COPY (Part 7 Step 8, needs Sarvesh's approval): what a module offers,
+  // including the reflection and progress statements.
+  const includes = [
+    ["A guided module", "Each module is a short guided lesson on one subject. Some include a video; others are written for reading."],
+    ["Key insights", "The main ideas of the module, set out briefly so they are easy to come back to."],
+    ["Reflection", "Questions to think about in your own words. Your reflection answers stay on your screen and are never stored."],
+    ["A daily action", "One small, practical step to try in everyday life."],
+    ["Save and track", "Save a module for later and mark it as completed when you have finished. Your progress is kept in your own member account."]
+  ];
+  return `
+    <header class="page-hero" id="learning-hero">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <ol>
+            <li><a href="${url(depth, "index.html")}">Home</a></li>
+            <li><a href="${url(depth, "knowledge/index.html")}">Knowledge</a></li>
+            <li aria-current="page">Learning Library</li>
+          </ol>
+        </nav>
+        <div class="reading-block">
+          ${eyebrow("CureSoulLife Knowledge · Learning Library")}
+          <h1>The Learning Library for free members.</h1>
+          <p class="lede">Guided learning modules that explore one subject at a time, with space to reflect and one small action to try. Joining is free.</p>
+          <p class="section-note">Access: the Learning Library opens after you sign in with a free member account. No payment is needed. Public articles on the blog stay open to everyone without an account.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="${join}">Join free${arrow}</a>
+            <a class="btn btn-secondary" href="${signIn}">Sign in${arrow}</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section class="section section-white" id="learning-includes" aria-labelledby="learning-includes-title">
+      <div class="container">
+        <div class="section-head reading-block">
+          ${eyebrow("What a module offers")}
+          <h2 id="learning-includes-title">Learn, reflect and try one small step.</h2>
+          <p class="support">Every module follows the same calm structure, so you always know what comes next.</p>
+        </div>
+        <div class="principle-grid">${includes.map(([name, detail]) => `<article class="approach-card"><h3>${name}</h3><p>${detail}</p></article>`).join("")}</div>
+      </div>
+    </section>
+
+    <section class="section section-sand" id="learning-domains" aria-labelledby="learning-domains-title">
+      <div class="container">
+        <div class="section-head reading-block">
+          ${eyebrow("Knowledge domains")}
+          <h2 id="learning-domains-title">Five knowledge domains.</h2>
+          <p class="support">Modules are arranged in the same five knowledge domains as the public knowledge library. They are separate from the nine dimensions of the Human Operating System™.</p>
+        </div>
+        <ol class="community-cards community-wide">${KNOWLEDGE_DOMAINS.map(([slug, name, hindi, description]) => `<li data-domain="${slug}"><h3>${name}</h3><p lang="hi">${hindi}</p><p>${description}</p></li>`).join("")}</ol>
+        <div class="cta-row">${cta(depth, "knowledge/index.html#knowledge-domains", "Explore the knowledge domains", "btn btn-secondary")}</div>
+      </div>
+    </section>
+
+    <section class="section" id="learning-trust" aria-labelledby="learning-trust-title">
+      <div class="container reading-block">
+        ${eyebrow("Labels and review")}
+        <h2 id="learning-trust-title">Clear about what each module is.</h2>
+        <p class="support">Every module carries knowledge-type labels, such as established science, emerging research, ancient wisdom or a practical exercise. It also shows who wrote it, who reviewed it and when it was last reviewed. Subjects that need specialist knowledge also name an expert reviewer.</p>
+        <p class="support"><strong>${PERSPECTIVES_LINE}</strong></p>
+        <p class="support"><strong>${GENERAL_LEARNING_LINE}</strong></p>
+        <div class="link-row">
+          ${textLink(depth, "knowledge/index.html#knowledge-types", "Read about the knowledge-type labels")}
+          ${textLink(depth, "knowledge/index.html#knowledge-review", "How content is reviewed")}
+        </div>
+      </div>
+    </section>
+
+    <section class="finale finale-plain cta-section cta-forest about-finale" id="learning-closing" aria-labelledby="learning-close-title">
+      ${leaf("about-leaf-left")}
+      ${leaf("about-leaf-right")}
+      <div class="container">
+        <div>
+          ${eyebrow("Begin with yourself")}
+          <h2 id="learning-close-title">Start learning at your own pace.</h2>
+          <div class="finale-copy">
+            <p>Create a free account to open the Learning Library, or keep reading the public articles on the blog.</p>
+          </div>
+        </div>
+        <div class="cta-row">
+          <a class="btn btn-light" href="${join}">Join free${arrow}</a>
+          <a class="btn btn-ghost-light" href="${signIn}">Sign in</a>
+          ${cta(depth, "blog/index.html", "Read the blog", "btn btn-ghost-light")}
         </div>
       </div>
     </section>`;
@@ -5739,8 +5968,40 @@ const pages = [
   <meta property="og:site_name" content="CureSoulLife">
   <meta property="og:title" content="Human Transformation Knowledge Hub | CureSoulLife">
   <meta property="og:description" content="Explore knowledge about human behaviour, wellbeing, inner development, relationships and conscious living through CureSoulLife's educational resources, research and practical learning.">
-  <meta property="og:url" content="https://curesoullife.org/knowledge">`,
+  <meta property="og:url" content="https://curesoullife.org/knowledge">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Human Transformation Knowledge Hub | CureSoulLife">
+  <meta name="twitter:description" content="Explore knowledge about human behaviour, wellbeing, inner development, relationships and conscious living through CureSoulLife's educational resources, research and practical learning.">
+${webPageJsonLd({
+  name: "Human Transformation Knowledge Hub | CureSoulLife",
+  description: "Explore knowledge about human behaviour, wellbeing, inner development, relationships and conscious living through CureSoulLife's educational resources, research and practical learning.",
+  pageUrl: "https://curesoullife.org/knowledge",
+  crumbs: [["Home", "https://curesoullife.org/"], ["Knowledge", "https://curesoullife.org/knowledge"]]
+})}`,
     body: knowledgePage(1)
+  },
+  {
+    file: "knowledge/learning/index.html",
+    depth: 2,
+    current: "knowledge",
+    title: "Learning Library for Free Members | CureSoulLife Knowledge",
+    description: "How the CureSoulLife Learning Library works: guided modules with video or reading, key insights, reflection and a daily action across five knowledge domains. Free member account.",
+    head: `  <link rel="canonical" href="https://curesoullife.org/knowledge/learning">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CureSoulLife">
+  <meta property="og:title" content="Learning Library for Free Members | CureSoulLife Knowledge">
+  <meta property="og:description" content="How the CureSoulLife Learning Library works: guided modules with video or reading, key insights, reflection and a daily action across five knowledge domains. Free member account.">
+  <meta property="og:url" content="https://curesoullife.org/knowledge/learning">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Learning Library for Free Members | CureSoulLife Knowledge">
+  <meta name="twitter:description" content="How the CureSoulLife Learning Library works: guided modules with video or reading, key insights, reflection and a daily action across five knowledge domains. Free member account.">
+${webPageJsonLd({
+  name: "Learning Library for Free Members | CureSoulLife Knowledge",
+  description: "How the CureSoulLife Learning Library works: guided modules with video or reading, key insights, reflection and a daily action across five knowledge domains. Free member account.",
+  pageUrl: "https://curesoullife.org/knowledge/learning",
+  crumbs: [["Home", "https://curesoullife.org/"], ["Knowledge", "https://curesoullife.org/knowledge"], ["Learning Library", "https://curesoullife.org/knowledge/learning"]]
+})}`,
+    body: knowledgeLearningPage(2)
   },
   {
     file: "research/index.html",
@@ -6465,7 +6726,16 @@ const pages = [
   }))
 ];
 
+// --only=a/index.html,b/index.html writes just those pages and skips robots.txt and the app shell.
+const onlyArg = process.argv.find((arg) => arg.startsWith("--only="));
+const only = onlyArg ? new Set(onlyArg.slice("--only=".length).split(",").filter(Boolean)) : null;
+if (only) {
+  const unknown = [...only].filter((file) => !pages.some((page) => page.file === file));
+  if (unknown.length) throw new Error(`--only names unknown pages: ${unknown.join(", ")}`);
+}
+
 for (const page of pages) {
+  if (only && !only.has(page.file)) continue;
   if (page.file === "guided-practices/index.html" || /^guided-practices\/[^/]+\/index\.html$/.test(page.file)) {
     console.log("skipped server-rendered", page.file);
     continue;
@@ -6475,6 +6745,8 @@ for (const page of pages) {
   fs.writeFileSync(dest, shell(page), "utf8");
   console.log("wrote", page.file);
 }
+
+if (only) process.exit(0);
 
 fs.writeFileSync(path.join(root, "robots.txt"), `User-agent: *
 Allow: /

@@ -255,3 +255,35 @@ These items are accepted as deferred. Do not treat them as closed.
 
 71. **Service worker stamp.**  
     `app/css/app.css`, `app/i18n/en.json` and `app/i18n/hi.json` are in the SHELL list and changed. `npm run stamp` was run, and `app/sw.js` is now `csl-app-shell-f5b65867f060845a`. Commit it with this step before any push. `js/checkin-result.js`, the result page HTML and the admin files are not in the SHELL list.
+
+## Step 8: public knowledge hub, learning overview, SEO and sitemap
+
+72. **Rendering only the knowledge pages.**  
+    The committed public HTML has drifted from `scripts/render-site.mjs` output (most pages by one whitespace line; the ten legacy `/practices/<slug>` pages, the guidance pages, membership and login/register by more, because other scripts edited them later). A full render would rewrite all of them. Step 8 therefore added `node scripts/render-site.mjs --only=knowledge/index.html,knowledge/learning/index.html`, which writes just the named pages and skips `robots.txt` and the app shell. Only those two pages were regenerated. Bringing the generator and the other committed pages back in line is a separate clean-up.
+
+73. **The sitemap lists only indexable 200 pages, on the production host.**  
+    The ten `/practices/<slug>` addresses were removed because `vercel.json` redirects them (308) to `/guided-practices/<slug>`. `/practices` itself stays: it has no redirect, returns the static "Public practices" page and has its own canonical. It duplicates `/guided-practices/`; deciding whether to 301 it is a separate decision (a URL is never removed without a redirect plan). `/guided-practices` is now listed as `/guided-practices/`, the canonical the list page actually serves. `/knowledge/learning` was added. The sitemap now always uses `https://curesoullife.org`, the host every static canonical uses; before, it used `AUTH_REDIRECT_BASE` / `SITE_URL`, so a Preview deployment listed its own host. Published practice landing pages still build their canonical from that environment value, which is the production host in production.
+
+74. **`/practices` and `/my-account`, `/login`, `/register` stay in the sitemap.**  
+    They return 200 with no noindex and were listed before. `/my-account` is a Coming Soon page and login/register are sign-in screens, so they add little to search; noindexing them would be a content decision, not done here.
+
+75. **No Hindi version of the public pages.**  
+    Public pages are English (`<html lang="en">`) with Hindi phrases marked `lang="hi"`. There is no `hreflang` because there are no Hindi URLs. The five domains show their Hindi titles from the knowledge_domains migration (a test keeps them in sync).
+
+76. **Structured data and social tags.**  
+    The site already used JSON-LD on published practice landings (a plain `WebPage`). The two knowledge pages follow that: one `WebPage` block with `isPartOf` (WebSite), `publisher` (Organization: name and URL only, no logo, address or social profiles) and a `BreadcrumbList` that matches the visible breadcrumb. No medical, review or rating schema. Twitter tags (`summary` card, title, description) were added to these two pages only; no other public page has them yet. Neither page has an `og:image`, like the other non-blog pages.
+
+77. **New DRAFT COPY waiting for approval.**  
+    The perspectives line, the general learning line, the seven knowledge-type explanations, the five review steps, the reflection and progress lines and the new access note are marked `DRAFT COPY (Part 7 Step 8` in `scripts/render-site.mjs` and listed in `app/i18n/HI-REVIEW.md` for Sarvesh. The old "Join Free is Coming Soon." line on `/knowledge` was replaced, because joining is live.
+
+78. **The review steps describe modules, not blog posts.**  
+    "Reviewed before it is published" describes the module publish rule (author, reviewer, last-reviewed date, rights, approval, named expert when required), which the database enforces. The existing `/blog` articles were not written through that process, and the page does not say they were.
+
+79. **Reachability.**  
+    `/knowledge/learning` is linked from two places on `/knowledge`: the "What the knowledge library is" card and the Learning Library section. No other page links to it yet. From the home page it is two clicks: home links to `/knowledge` in several places. The shared header and footer were not changed, because that would rewrite every public page (point 72).
+
+80. **Not checked on a real deployment.**  
+    The sitemap, redirects and static routing are tested by simulating Vercel's order (redirects, then files, then rewrites) from `vercel.json`. The pages were not opened in a real browser, on a phone at 320px, with a screen reader, or in Google's Rich Results test. `scripts/check-links.mjs` was already failing before this step (it treats root-relative links such as `/js/csl-analytics.js` as missing and is not part of `npm test`); the new route was added to its list, and the new `tests/public-knowledge-seo.test.mjs` does the link check for the two pages.
+
+81. **Service worker stamp.**  
+    No file in the SHELL list changed. `npm run stamp` was run and `app/sw.js` stayed `csl-app-shell-f5b65867f060845a`.

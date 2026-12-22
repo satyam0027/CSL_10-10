@@ -114,7 +114,7 @@ module.exports = async function handler(req, res) {
 
     if (view === "sitemap") {
       const slugs = await landing.listPublishedSitemapSlugs();
-      return sendXml(res, 200, renderSitemap(origin, slugs), PUBLIC_CACHE);
+      return sendXml(res, 200, renderSitemap(slugs), PUBLIC_CACHE);
     }
 
     if (view === "list" || (!slug && !view)) {

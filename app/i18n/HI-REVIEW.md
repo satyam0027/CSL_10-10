@@ -466,3 +466,28 @@ Review checklist:
 5. DRAFT COPY (Part 7 Step 5 module page): `learnModule.perspectiveNote` (shown when a module is labelled Ancient wisdom, Philosophical interpretation or Founder perspective) and `learnModule.generalNote` (shown on every module). Both the English and the Hindi wording need Sarvesh's approval before production.
 6. Part 7 Step 6: `progress.learningModules` now means modules the member marked as completed (was "Learning modules" opened or started). New Saved, learning history and Home "Continue learning" strings are listed under dashboard.* and progress.*.
 7. Part 7 Step 7: check-in result "Learn more" strings are listed under checkinLearn.*. The six area names should match the Hindi area labels used on the check-in itself; the wording must stay neutral (only the area name, never a reason about the person).
+8. Part 7 Step 8: the public pages `/knowledge` and `/knowledge/learning` add the English DRAFT COPY listed below. These pages are English-only today (no Hindi version), so only the English needs approval now; a Hindi version would need its own review. The Hindi titles of the five knowledge domains shown on both pages are copied unchanged from the Part 7 knowledge_domains migration.
+
+## Part 7 Step 8 — public DRAFT COPY (English, needs Sarvesh's approval)
+
+Source: `scripts/render-site.mjs` (each item is marked `DRAFT COPY (Part 7 Step 8` in a code comment).
+
+| Where | Text (draft) |
+| --- | --- |
+| `/knowledge` and `/knowledge/learning`, labels section | Perspectives and traditions are offered for reflection, not as scientific proof. |
+| `/knowledge` review section and `/knowledge/learning` | This is general learning, not medical, psychological or financial advice. |
+| `/knowledge` knowledge-type labels: Established science | Findings supported by a broad body of good-quality research. They are still described with their limits. |
+| … Emerging research | Early or limited studies. They can be interesting, but the question is not settled. |
+| … Ancient wisdom | Ideas from traditional and contemplative sources, presented in their historical and cultural context. |
+| … Philosophical interpretation | A way of thinking about a question. It invites reflection; it is not a factual finding. |
+| … Founder perspective | The personal view of CureSoulLife’s founder, marked as his perspective. |
+| … Expert experience | Observations from a practitioner’s experience in their own field. This is experience, not research evidence. |
+| … Practical exercise | A simple activity to try, such as a reflection or a small daily action, at your own pace. |
+| `/knowledge` "Reviewed before it is published": Author | Every module names the person who wrote it. |
+| … Reviewer | A named reviewer checks the module before it is published, and the module shows their name. |
+| … Last-reviewed date | Each module shows when it was last reviewed, so you can see how recent it is. |
+| … Expert review where needed | When a subject needs specialist knowledge, a named expert reviewer is required before the module can be published. |
+| … Rights and approval | The right to use the module’s content must be confirmed, and the module needs approval before it appears. |
+| `/knowledge/learning` "What a module offers": Reflection | Questions to think about in your own words. Your reflection answers stay on your screen and are never stored. |
+| … Save and track | Save a module for later and mark it as completed when you have finished. Your progress is kept in your own member account. |
+| `/knowledge` hero access note (replaces "Join Free is Coming Soon.") | The member Learning Library of guided modules needs a free account, and joining is free. |

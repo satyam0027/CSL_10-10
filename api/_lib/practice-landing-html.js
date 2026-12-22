@@ -3,16 +3,25 @@
 const { escapeHtml, escapeJsonForHtml } = require("./html-escape");
 const safetyNote = require("../../js/practice-safety-note");
 
+/** Host used by every static page's canonical tag; the sitemap must match it on every deployment. */
+const CANONICAL_ORIGIN = "https://curesoullife.org";
+
+/**
+ * Public pages that return 200 and are indexable, written exactly as their
+ * canonical URL. Addresses that redirect (/practices/<slug>) and /app/ pages
+ * are never listed; tests check this list against vercel.json and the files.
+ */
 const STATIC_SITEMAP_PATHS = [
   "/",
   "/curesoullife",
   "/human-transformation",
   "/human-operating-system",
   "/knowledge",
+  "/knowledge/learning",
   "/research",
   "/experiences",
   "/experiences/stories",
-  "/guided-practices",
+  "/guided-practices/",
   "/community",
   "/community/global-network",
   "/about",
@@ -42,16 +51,6 @@ const STATIC_SITEMAP_PATHS = [
   "/wellness-disclaimer",
   "/programs/life-reset-check-in",
   "/practices",
-  "/practices/yoga-nidra",
-  "/practices/deep-sleep-meditation",
-  "/practices/sleep-body-scan",
-  "/practices/nervous-system-reset",
-  "/practices/grounding",
-  "/practices/progressive-muscle-relaxation",
-  "/practices/emotional-release",
-  "/practices/overthinking-reset",
-  "/practices/inner-silence-meditation",
-  "/practices/mental-clarity",
   "/mentorship",
   "/academy",
   "/yoga-ayurveda",
@@ -443,14 +442,14 @@ function renderListPage(cards, origin) {
   });
 }
 
-function renderSitemap(origin, publishedSlugs) {
+function renderSitemap(publishedSlugs) {
   const urls = STATIC_SITEMAP_PATHS.map(function (path) {
-    return "  <url><loc>" + escapeHtml(origin + path) + "</loc></url>";
+    return "  <url><loc>" + escapeHtml(CANONICAL_ORIGIN + path) + "</loc></url>";
   });
   (publishedSlugs || []).forEach(function (slug) {
     urls.push(
       "  <url><loc>" +
-        escapeHtml(origin + "/guided-practices/" + encodeURIComponent(slug) + "/") +
+        escapeHtml(CANONICAL_ORIGIN + "/guided-practices/" + encodeURIComponent(slug) + "/") +
         "</loc></url>"
     );
   });
@@ -472,5 +471,6 @@ module.exports = {
   renderUnavailable,
   renderListPage,
   renderSitemap,
+  CANONICAL_ORIGIN,
   STATIC_SITEMAP_PATHS
 };

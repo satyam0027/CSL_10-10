@@ -301,7 +301,19 @@ describe("public practice landing pages", () => {
     assert.equal(functions.length, 9, functions.join(", "));
   });
 
-  test("sitemap keeps every old non-practice URL and adds published practices", async () => {
+  test("sitemap keeps every indexable old URL, drops redirects and adds published practices", async () => {
+    const redirected = [
+      "https://curesoullife.org/practices/yoga-nidra",
+      "https://curesoullife.org/practices/deep-sleep-meditation",
+      "https://curesoullife.org/practices/sleep-body-scan",
+      "https://curesoullife.org/practices/nervous-system-reset",
+      "https://curesoullife.org/practices/grounding",
+      "https://curesoullife.org/practices/progressive-muscle-relaxation",
+      "https://curesoullife.org/practices/emotional-release",
+      "https://curesoullife.org/practices/overthinking-reset",
+      "https://curesoullife.org/practices/inner-silence-meditation",
+      "https://curesoullife.org/practices/mental-clarity"
+    ];
     const oldXml = [
       "https://curesoullife.org/",
       "https://curesoullife.org/curesoullife",
@@ -311,7 +323,7 @@ describe("public practice landing pages", () => {
       "https://curesoullife.org/research",
       "https://curesoullife.org/experiences",
       "https://curesoullife.org/experiences/stories",
-      "https://curesoullife.org/guided-practices",
+      "https://curesoullife.org/guided-practices/",
       "https://curesoullife.org/community",
       "https://curesoullife.org/community/global-network",
       "https://curesoullife.org/about",
@@ -341,16 +353,6 @@ describe("public practice landing pages", () => {
       "https://curesoullife.org/wellness-disclaimer",
       "https://curesoullife.org/programs/life-reset-check-in",
       "https://curesoullife.org/practices",
-      "https://curesoullife.org/practices/yoga-nidra",
-      "https://curesoullife.org/practices/deep-sleep-meditation",
-      "https://curesoullife.org/practices/sleep-body-scan",
-      "https://curesoullife.org/practices/nervous-system-reset",
-      "https://curesoullife.org/practices/grounding",
-      "https://curesoullife.org/practices/progressive-muscle-relaxation",
-      "https://curesoullife.org/practices/emotional-release",
-      "https://curesoullife.org/practices/overthinking-reset",
-      "https://curesoullife.org/practices/inner-silence-meditation",
-      "https://curesoullife.org/practices/mental-clarity",
       "https://curesoullife.org/mentorship",
       "https://curesoullife.org/academy",
       "https://curesoullife.org/yoga-ayurveda",
@@ -373,6 +375,10 @@ describe("public practice landing pages", () => {
     for (const loc of oldXml) {
       assert.match(res.body, new RegExp("<loc>" + loc.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "</loc>"));
     }
+    for (const loc of redirected) {
+      assert.equal(res.body.includes("<loc>" + loc + "</loc>"), false, loc + " redirects and must not be listed");
+    }
+    assert.match(res.body, /<loc>https:\/\/curesoullife.org\/knowledge\/learning<\/loc>/);
     assert.match(res.body, /https:\/\/curesoullife.org\/guided-practices\/published-rest\//);
   });
 
