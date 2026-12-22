@@ -107,6 +107,13 @@ Please review wording, formality, product names left in English, and regional va
 | dashboard.weeklyProgress | साप्ताहिक प्रगति |
 | dashboard.noWeekly | अभी दिखाने के लिए कोई साप्ताहिक प्रगति नहीं। |
 | dashboard.openProgress | मेरी प्रगति खोलें |
+| dashboard.learningContinue | सीखना जारी रखें |
+| dashboard.learningStart | सीखना शुरू करें |
+| dashboard.learningAllDone | आपने सभी मॉड्यूल पूर्ण कर लिए हैं |
+| dashboard.learningAllDoneNote | नए मॉड्यूल प्रकाशित होने पर पुस्तकालय में दिखेंगे। |
+| dashboard.learningContinueCta | जारी रखें |
+| dashboard.learningStartCta | शुरू करें |
+| dashboard.learningLibraryCta | पुस्तकालय खोलें |
 | install.title | इंस्टॉल |
 | install.copy | इंस्टॉल वैकल्पिक है। सदस्य शेल बिना इंस्टॉल किए ब्राउज़र में पूरा काम करता है। |
 | install.https | यह शेल केवल HTTPS पर काम करता है। इंस्टॉल के लिए यह डिवाइस पर व्यक्तिगत डेटा नहीं रखता। |
@@ -365,6 +372,21 @@ Please review wording, formality, product names left in English, and regional va
 | progress.learningEmpty | पाठ्यक्रम शुरू होने तक खाली। |
 | progress.checkin | चेक-इन |
 | progress.checkinEmpty | टूल जुड़ने तक खाली। |
+| progress.learningModules | पूर्ण मॉड्यूल (meaning changed in Part 7 Step 6: modules marked completed) |
+| progress.modulesTitle | अधिगम मॉड्यूल |
+| progress.modulesLine | {total} में से {done} मॉड्यूल पूर्ण |
+| progress.modulesNote | उन प्रकाशित मॉड्यूल की गिनती जिन्हें आपने पूर्ण चिह्नित किया है। |
+| progress.openLibrary | पुस्तकालय खोलें |
+| progress.learningHistory | अधिगम इतिहास |
+| progress.opened | खोला गया |
+| progress.completedLabel | पूर्ण |
+| progress.noLearningHistory | अभी कोई अधिगम इतिहास नहीं। आप जो मॉड्यूल खोलते या पूर्ण करते हैं, वे यहाँ दिखेंगे। |
+| progress.unavailable | अब उपलब्ध नहीं |
+| progress.remove | हटाएँ |
+| progress.removeLabel | {title} को सहेजे गए से हटाएँ |
+| progress.removeUnavailableLabel | इस अनुपलब्ध वस्तु को सहेजे गए से हटाएँ |
+| progress.removed | सहेजे गए से हटाया गया। |
+| progress.removeFailed | इसे हटाया नहीं जा सका। कृपया फिर कोशिश करें। |
 | payments.title | भुगतान |
 | payments.heading | भुगतान |
 | payments.blurb | वास्तविक भुगतान प्रणाली होने पर ही भुगतान इतिहास। निःशुल्क सामग्री यहाँ नहीं आती। |
@@ -433,3 +455,4 @@ Review checklist:
 3. Confirm tone: formal आप vs neutral instructional.
 4. Confirm Devanagari punctuation and · separators.
 5. DRAFT COPY (Part 7 Step 5 module page): `learnModule.perspectiveNote` (shown when a module is labelled Ancient wisdom, Philosophical interpretation or Founder perspective) and `learnModule.generalNote` (shown on every module). Both the English and the Hindi wording need Sarvesh's approval before production.
+6. Part 7 Step 6: `progress.learningModules` now means modules the member marked as completed (was "Learning modules" opened or started). New Saved, learning history and Home "Continue learning" strings are listed under dashboard.* and progress.*.

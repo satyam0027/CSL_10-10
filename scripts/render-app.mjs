@@ -349,6 +349,16 @@ function dashboardBody(base) {
           </div>
         </section>
 
+        <section class="app-home-section app-panel" data-home-section="continue_learning" aria-labelledby="continue-learning-title" hidden>
+          <h2 id="continue-learning-title"><span data-home-learning-heading="continue" data-i18n="dashboard.learningContinue">Continue learning</span><span data-home-learning-heading="start" hidden data-i18n="dashboard.learningStart">Start learning</span><span data-home-learning-heading="all_done" hidden data-i18n="dashboard.learningAllDone">You have completed every module</span></h2>
+          <p class="app-lede" data-home-learning-title></p>
+          <p class="app-note" data-home-learning-meta></p>
+          <p class="app-note" data-home-learning-done-note hidden data-i18n="dashboard.learningAllDoneNote">New modules appear in the library when they are published.</p>
+          <div class="app-card-actions">
+            <a class="app-btn" data-home-learning-link href="${base}learn/index.html"><span data-home-learning-cta="continue" data-i18n="dashboard.learningContinueCta">Continue</span><span data-home-learning-cta="start" hidden data-i18n="dashboard.learningStartCta">Start</span><span data-home-learning-cta="all_done" hidden data-i18n="dashboard.learningLibraryCta">Open the library</span></a>
+          </div>
+        </section>
+
         <section class="app-home-section app-today" data-home-section="today_practice" aria-labelledby="today-title" hidden>
           <div class="app-today-copy">
             <p class="app-eyebrow" data-i18n="dashboard.todayEyebrow">Today's Practice</p>
@@ -1100,12 +1110,25 @@ function pageBody(route, base) {
         <article class="app-dash-card"><h3 data-i18n="progress.activeDays">Active days</h3><p class="app-progress-metric" data-metric-active-days>0</p></article>
         <article class="app-dash-card"><h3 data-i18n="progress.practiceMinutes">Practice minutes</h3><p class="app-progress-metric" data-metric-practice-minutes>0</p></article>
         <article class="app-dash-card"><h3 data-i18n="progress.completedPractices">Completed practices</h3><p class="app-progress-metric" data-metric-completed-practices>0</p></article>
-        <article class="app-dash-card"><h3 data-i18n="progress.learningModules">Learning modules</h3><p class="app-progress-metric" data-metric-learning-modules>0</p></article>
+        <article class="app-dash-card"><h3 data-i18n="progress.learningModules">Modules completed</h3><p class="app-progress-metric" data-metric-learning-modules>0</p></article>
         <article class="app-dash-card"><h3 data-i18n="progress.checkIns">Check-ins</h3><p class="app-progress-metric" data-metric-check-ins>0</p></article>
+      </section>
+      <section class="app-panel app-progress-modules" data-progress-modules hidden aria-labelledby="progress-modules-title">
+        <h2 id="progress-modules-title" data-i18n="progress.modulesTitle">Learning modules</h2>
+        <p class="app-progress-modules-line" data-progress-modules-line></p>
+        <span class="app-home-progress app-progress-bar" aria-hidden="true"><i data-progress-modules-bar></i></span>
+        <p class="app-note" data-i18n="progress.modulesNote">Counts the published modules you marked as completed.</p>
+        <div class="app-card-actions">
+          <a class="app-btn app-btn-quiet" href="/app/learn/" data-i18n="progress.openLibrary">Open the library</a>
+        </div>
       </section>
       <section class="app-panel" aria-labelledby="progress-history-title">
         <h2 id="progress-history-title" data-i18n="practices.history">Practice History</h2>
         <div data-progress-history></div>
+      </section>
+      <section class="app-panel" aria-labelledby="progress-learning-history-title">
+        <h2 id="progress-learning-history-title" data-i18n="progress.learningHistory">Learning history</h2>
+        <div data-progress-learning-history></div>
       </section>
       <section class="app-panel" aria-labelledby="progress-recent-title">
         <h2 id="progress-recent-title" data-i18n="practices.recentlyViewed">Recently Viewed</h2>
@@ -1113,8 +1136,27 @@ function pageBody(route, base) {
       </section>
       <section class="app-panel" aria-labelledby="progress-saved-title">
         <h2 id="progress-saved-title" data-i18n="practices.saved">Saved</h2>
+        <p class="app-note" role="status" aria-live="polite" data-progress-saved-status></p>
         <div data-progress-saved></div>
       </section>
+      <div hidden data-progress-i18n>
+        <span data-i18n="progress.modulesLine">{done} of {total} modules completed</span>
+        <span data-i18n="progress.opened">Opened</span>
+        <span data-i18n="progress.completedLabel">Completed</span>
+        <span data-i18n="progress.noLearningHistory">No learning history yet. Modules you open or complete appear here.</span>
+        <span data-i18n="progress.unavailable">No longer available</span>
+        <span data-i18n="progress.remove">Remove</span>
+        <span data-i18n="progress.removeLabel">Remove {title} from saved</span>
+        <span data-i18n="progress.removeUnavailableLabel">Remove this unavailable item from saved</span>
+        <span data-i18n="progress.removed">Removed from saved.</span>
+        <span data-i18n="progress.removeFailed">That could not be removed. Please try again.</span>
+        <span data-i18n="learn.minutes">{n} min</span>
+        <span data-i18n="learn.progressNotStarted">Not started</span>
+        <span data-i18n="learn.progressInProgress">In progress</span>
+        <span data-i18n="learn.progressCompleted">Completed</span>
+        <span data-i18n="contentLang.en">English</span>
+        <span data-i18n="contentLang.hi">Hindi</span>
+      </div>
     </div>`;
     case "payments/index.html":
       return `

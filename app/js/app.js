@@ -721,6 +721,39 @@
         if (cpLink && contPractice.href) cpLink.setAttribute("href", contPractice.href);
       }
 
+      // Continue learning (one module card; hidden when no module is published)
+      var learnCard = sections.continue_learning;
+      var learnMode = learnCard && /^(continue|start|all_done)$/.test(learnCard.mode) ? learnCard.mode : "";
+      var learnModule = learnCard && learnCard.module && learnCard.module.slug ? learnCard.module : null;
+      var learnEl = showSection("continue_learning", !!learnMode && (learnMode === "all_done" || !!learnModule));
+      if (learnEl && learnMode) {
+        learnEl.querySelectorAll("[data-home-learning-heading]").forEach(function (node) {
+          node.hidden = node.getAttribute("data-home-learning-heading") !== learnMode;
+        });
+        learnEl.querySelectorAll("[data-home-learning-cta]").forEach(function (node) {
+          node.hidden = node.getAttribute("data-home-learning-cta") !== learnMode;
+        });
+        var lTitle = learnEl.querySelector("[data-home-learning-title]");
+        var lMeta = learnEl.querySelector("[data-home-learning-meta]");
+        var lDone = learnEl.querySelector("[data-home-learning-done-note]");
+        var lLink = learnEl.querySelector("[data-home-learning-link]");
+        if (lTitle) {
+          lTitle.textContent = learnModule ? learnModule.title || "" : "";
+          lTitle.hidden = !learnModule;
+          lTitle.setAttribute("lang", learnModule && learnModule.language === "hi" ? "hi" : "en");
+        }
+        if (lMeta) {
+          var minutes = learnModule && learnModule.estimated_minutes;
+          lMeta.textContent = minutes ? (t("learn.minutes") || "{n} min").replace("{n}", String(minutes)) : "";
+          lMeta.hidden = !minutes;
+        }
+        if (lDone) lDone.hidden = learnMode !== "all_done";
+        var learnHref = learnModule && /^\/app\/learn\/module\/\?m=[a-z0-9-]+$/.test(learnModule.href || "")
+          ? learnModule.href
+          : "/app/learn/";
+        if (lLink) lLink.setAttribute("href", learnMode === "all_done" ? "/app/learn/" : learnHref);
+      }
+
       // Today's practice
       var today = sections.today_practice;
       var todayEl = showSection("today_practice", !!(today && today.practice));

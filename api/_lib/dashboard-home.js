@@ -15,12 +15,14 @@ const {
 const { buildEntryCards } = require("./entry-cards");
 const { buildMemberAccessContext } = require("./member-access-context");
 const { memberMayOpenPractice, playerHref } = require("./practice-visibility");
+const { createLearningLibraryService } = require("./learning-library-service");
 
 const INACTIVE_DAYS = 30;
 
 const SECTION_KEYS = [
   "welcome",
   "continue_practice",
+  "continue_learning",
   "today_practice",
   "continue_journey",
   "upcoming_session",
@@ -39,6 +41,7 @@ const PERSONA_ORDERS = {
   first_time: [
     "welcome",
     "continue_practice",
+    "continue_learning",
     "explore_journey",
     "today_practice",
     "entry_cards",
@@ -54,6 +57,7 @@ const PERSONA_ORDERS = {
   returning: [
     "welcome",
     "continue_practice",
+    "continue_learning",
     "continue_journey",
     "today_practice",
     "recommended",
@@ -69,6 +73,7 @@ const PERSONA_ORDERS = {
   course_customer: [
     "welcome",
     "continue_practice",
+    "continue_learning",
     "my_learning",
     "continue_journey",
     "today_practice",
@@ -84,6 +89,7 @@ const PERSONA_ORDERS = {
   consultation_customer: [
     "welcome",
     "continue_practice",
+    "continue_learning",
     "upcoming_session",
     "today_practice",
     "continue_journey",
@@ -99,6 +105,7 @@ const PERSONA_ORDERS = {
   daily_member: [
     "welcome",
     "continue_practice",
+    "continue_learning",
     "today_practice",
     "continue_journey",
     "recommended",
@@ -114,6 +121,7 @@ const PERSONA_ORDERS = {
   inactive: [
     "welcome",
     "continue_practice",
+    "continue_learning",
     "continue_journey",
     "today_practice",
     "explore_journey",
@@ -135,6 +143,7 @@ const PERSONA_ORDERS = {
     "announcement",
     "install_pwa",
     "continue_practice",
+    "continue_learning",
     "continue_journey",
     "upcoming_session",
     "weekly_activity",
@@ -313,20 +322,100 @@ async function buildHomeDashboard(store, session, nowMs) {
       }, null)
     : null;
 
-  const todayBlock = await safe(function () {
-    return resolveTodayPractice(store, today, member, signedIn);
-  }, null);
-  const todayPractice = todayBlock && todayBlock.practice ? todayBlock.practice : null;
+  // Everything below depends only on the session and `member`, so it is read in
+  // parallel: one round for these reads, one for the per-row lookups after them.
+  const learning = createLearningLibraryService(store);
+  const reads = await Promise.all([
+    safe(function () {
+      return resolveTodayPractice(store, today, member, signedIn);
+    }, null),
+    safe(function () {
+      return buildRecommendations(store, {
+        userId: signedIn ? userId : null,
+        member: member,
+        weekAgoIso: weekAgoIso
+      });
+    }, null),
+    signedIn && store.listContentProgressForUser
+      ? safe(function () {
+          return store.listContentProgressForUser(userId, { limit: 20, incompleteOnly: true });
+        }, [])
+      : [],
+    signedIn && store.listSavedItemsForUser
+      ? safe(function () {
+          return store.listSavedItemsForUser(userId, { limit: 1 });
+        }, [])
+      : [],
+    signedIn && store.listMemberActivitySince
+      ? safe(function () {
+          return store.listMemberActivitySince(userId, weekAgoIso, { limit: 12 });
+        }, [])
+      : [],
+    signedIn && store.listUpcomingAppointmentsForMember
+      ? safe(function () {
+          return store.listUpcomingAppointmentsForMember(userId, {
+            limit: 1,
+            // Include an appointment that started earlier today so it can pin to the top.
+            nowIso: startOfUtcDay(nowDate).toISOString()
+          });
+        }, [])
+      : [],
+    signedIn && store.listCourseEnrollmentsForUser
+      ? safe(function () {
+          return store.listCourseEnrollmentsForUser(userId, { status: "active", limit: 5 });
+        }, [])
+      : [],
+    signedIn && store.listEntitlementsForUser
+      ? safe(function () {
+          return store.listEntitlementsForUser(userId);
+        }, [])
+      : [],
+    signedIn && store.listProgramEnrollmentsForUser
+      ? safe(function () {
+          return store.listProgramEnrollmentsForUser(userId, { status: "active", limit: 5 });
+        }, [])
+      : [],
+    store.listPublishedProductsByKind
+      ? safe(function () {
+          return store.listPublishedProductsByKind("program", { limit: 3 });
+        }, [])
+      : [],
+    // Continue learning card (published modules plus this member's own rows) and
+    // the published slugs, so weekly activity never names an unpublished module.
+    signedIn && store.listPublishedModuleIndex
+      ? safe(function () {
+          return learning.homeLearningForMember(userId);
+        }, null)
+      : null,
+    store.listModuleStatuses
+      ? safe(function () {
+          return store.listModuleStatuses();
+        }, [])
+      : [],
+    store.listDashboardSections
+      ? safe(function () {
+          return store.listDashboardSections();
+        }, [])
+      : [],
+    signedIn && store.countUnreadNotifications
+      ? safe(function () {
+          return store.countUnreadNotifications(userId);
+        }, 0)
+      : 0
+  ]);
 
-  const recommendedBlock = await safe(function () {
-    return buildRecommendations(store, {
-      userId: signedIn ? userId : null,
-      member: member,
-      weekAgoIso: weekAgoIso
-    });
-  }, null);
+  const todayBlock = reads[0];
+  const todayPractice = todayBlock && todayBlock.practice ? todayBlock.practice : null;
+  const recommendedBlock = reads[1];
   const recommended =
     recommendedBlock && recommendedBlock.items ? recommendedBlock.items : [];
+  const homeLearning = reads[10];
+  const continueLearning = homeLearning ? homeLearning.continue_learning : null;
+  // If the learning tables cannot be read, learning events are left out of weekly activity.
+  const publishedSlugs = homeLearning ? homeLearning.published_slugs : new Set();
+  const moduleRows = reads[11];
+  const sectionRows = reads[12];
+  const unreadCount = reads[13];
 
   let continueItems = [];
   let continuePractice = null;
@@ -340,93 +429,91 @@ async function buildHomeDashboard(store, session, nowMs) {
   let hasJourney = false;
 
   if (signedIn) {
-    const progressRows = await safe(function () {
-      return store.listContentProgressForUser
-        ? store.listContentProgressForUser(userId, { limit: 20, incompleteOnly: true })
-        : [];
-    }, []);
-    for (let i = 0; i < (progressRows || []).length; i += 1) {
-      const row = progressRows[i];
-      let title = row.content_key;
-      let href = "/app/practices/";
-      if (row.content_kind === "practice" && store.getPracticeBySlug) {
-        const p = await safe(function () {
-          return store.getPracticeBySlug(row.content_key);
-        }, null);
-        if (!memberMayOpenPractice(member, p)) {
-          continue;
-        }
-        title = p.title;
-        href = playerHref(p.slug);
-        if (!continuePractice) {
-          continuePractice = {
-            slug: p.slug,
-            title: p.title,
-            duration_seconds: p.duration_seconds == null ? null : Number(p.duration_seconds),
-            duration_label: durationLabel(p.duration_seconds),
-            progress_pct: Number(row.progress_pct) || 0,
-            href: href
-          };
-        }
-      } else if (
-        (row.content_kind === "learning_item" ||
-          row.content_kind === "article" ||
-          row.content_kind === "module") &&
-        store.getLearningItemBySlug
-      ) {
-        const l = await safe(function () {
-          return store.getLearningItemBySlug(row.content_key);
-        }, null);
-        if (!l || l.is_published !== true || row.declared_completed_at) {
-          continue;
-        }
-        title = l.title;
-        href =
-          l.item_kind === "module"
-            ? "/app/learn/module/?m=" + encodeURIComponent(String(l.slug || ""))
-            : "/app/learn/";
+    const progressRows = reads[2] || [];
+    const savedProbe = reads[3] || [];
+    const enrollments = reads[6] || [];
+    const entitlementRows = reads[7] || [];
+    const programEnrollments = reads[8] || [];
+
+    // Second round: practice and product lookups, all at once.
+    const practiceRows = progressRows.filter(function (row) {
+      return row.content_kind === "practice";
+    });
+    const lookups = await Promise.all([
+      Promise.all(
+        practiceRows.map(function (row) {
+          return store.getPracticeBySlug
+            ? safe(function () {
+                return store.getPracticeBySlug(row.content_key);
+              }, null)
+            : null;
+        })
+      ),
+      Promise.all(
+        enrollments.map(function (en) {
+          return store.getProductById
+            ? safe(function () {
+                return store.getProductById(en.product_id);
+              }, null)
+            : null;
+        })
+      ),
+      Promise.all(
+        entitlementRows.map(function (row) {
+          return store.getProductById
+            ? safe(function () {
+                return store.getProductById(row.product_id);
+              }, null)
+            : null;
+        })
+      )
+    ]);
+
+    // Learning rows are not listed here: the Continue learning card covers modules,
+    // and other learning items have no member page to continue on.
+    practiceRows.forEach(function (row, i) {
+      const p = lookups[0][i];
+      if (!memberMayOpenPractice(member, p)) return;
+      const href = playerHref(p.slug);
+      if (!continuePractice) {
+        continuePractice = {
+          slug: p.slug,
+          title: p.title,
+          duration_seconds: p.duration_seconds == null ? null : Number(p.duration_seconds),
+          duration_label: durationLabel(p.duration_seconds),
+          progress_pct: Number(row.progress_pct) || 0,
+          href: href
+        };
       }
       continueItems.push({
         content_kind: row.content_kind,
         content_key: row.content_key,
-        title: title,
+        title: p.title,
         progress_pct: Number(row.progress_pct) || 0,
         position_seconds: row.position_seconds == null ? null : Number(row.position_seconds),
         href: href
       });
-    }
-    hasJourney = continueItems.length > 0;
-
-    if (!hasJourney && store.listSavedItemsForUser) {
-      const saved = await safe(function () {
-        return store.listSavedItemsForUser(userId, { limit: 1 });
-      }, []);
-      if (saved && saved.length) hasJourney = true;
-    }
-
-    weeklyEvents = await safe(function () {
-      return store.listMemberActivitySince
-        ? store.listMemberActivitySince(userId, weekAgoIso, { limit: 12 })
-        : [];
-    }, []);
-    weeklyEvents = (weeklyEvents || []).map(function (ev) {
-      return {
-        event_type: ev.event_type,
-        subject_kind: ev.subject_kind || null,
-        subject_key: ev.subject_key || null,
-        occurred_at: ev.occurred_at || null
-      };
     });
+    hasJourney =
+      continueItems.length > 0 ||
+      !!(continueLearning && continueLearning.mode !== "start") ||
+      savedProbe.length > 0;
 
-    const appointments = await safe(function () {
-      return store.listUpcomingAppointmentsForMember
-        ? store.listUpcomingAppointmentsForMember(userId, {
-            limit: 1,
-            // Include an appointment that started earlier today so it can pin to the top.
-            nowIso: startOfUtcDay(nowDate).toISOString()
-          })
-        : [];
-    }, []);
+    weeklyEvents = (reads[4] || [])
+      .filter(function (ev) {
+        if (ev.subject_kind !== "learning_item" && ev.subject_kind !== "lesson") return true;
+        return publishedSlugs.has(String(ev.subject_key || ""));
+      })
+      .map(function (ev) {
+        return {
+          event_type: ev.event_type,
+          subject_kind: ev.subject_kind || null,
+          subject_key: ev.subject_key || null,
+          occurred_at: ev.occurred_at || null
+        };
+      });
+
+    const appointments = reads[5] || [];
     if (appointments && appointments[0]) {
       const appt = appointments[0];
       const start = appt.scheduled_start ? new Date(appt.scheduled_start) : null;
@@ -441,19 +528,9 @@ async function buildHomeDashboard(store, session, nowMs) {
       };
     }
 
-    const enrollments = await safe(function () {
-      return store.listCourseEnrollmentsForUser
-        ? store.listCourseEnrollmentsForUser(userId, { status: "active", limit: 5 })
-        : [];
-    }, []);
-    for (let i = 0; i < (enrollments || []).length; i += 1) {
+    for (let i = 0; i < enrollments.length; i += 1) {
       const en = enrollments[i];
-      const product = store.getProductById
-        ? await safe(function () {
-            return store.getProductById(en.product_id);
-          }, null)
-        : null;
-      const summary = summarizeProduct(product);
+      const summary = summarizeProduct(lookups[1][i]);
       if (summary) {
         courseOwned.push({
           enrollment_id: en.id,
@@ -463,17 +540,10 @@ async function buildHomeDashboard(store, session, nowMs) {
       }
     }
 
-    const entitlementRows = await safe(function () {
-      return store.listEntitlementsForUser ? store.listEntitlementsForUser(userId) : [];
-    }, []);
     const { isEntitlementActive, isProductActive } = require("./entitlements");
-    for (let i = 0; i < (entitlementRows || []).length; i += 1) {
+    for (let i = 0; i < entitlementRows.length; i += 1) {
       const row = entitlementRows[i];
-      const product = store.getProductById
-        ? await safe(function () {
-            return store.getProductById(row.product_id);
-          }, null)
-        : null;
+      const product = lookups[2][i];
       if (!product || !isProductActive(product)) continue;
       if (!isEntitlementActive(row, now)) continue;
       if (product.product_kind === "membership" && /daily/i.test(product.sku || "")) {
@@ -488,31 +558,9 @@ async function buildHomeDashboard(store, session, nowMs) {
       }
     }
 
-    const programEnrollments = await safe(function () {
-      return store.listProgramEnrollmentsForUser
-        ? store.listProgramEnrollmentsForUser(userId, { status: "active", limit: 5 })
-        : [];
-    }, []);
-    hasProgram = !!(programEnrollments && programEnrollments.length);
-
-    const programProducts = await safe(function () {
-      return store.listPublishedProductsByKind
-        ? store.listPublishedProductsByKind("program", { limit: 3 })
-        : [];
-    }, []);
-    programsUpcoming = (programProducts || [])
-      .map(summarizeProduct)
-      .filter(Boolean);
-  } else {
-    const programProducts = await safe(function () {
-      return store.listPublishedProductsByKind
-        ? store.listPublishedProductsByKind("program", { limit: 3 })
-        : [];
-    }, []);
-    programsUpcoming = (programProducts || [])
-      .map(summarizeProduct)
-      .filter(Boolean);
+    hasProgram = programEnrollments.length > 0;
   }
+  programsUpcoming = (reads[9] || []).map(summarizeProduct).filter(Boolean);
 
   const inactiveDays = signedIn ? daysSince(user.last_login_at || user.created_at, now) : null;
   const inactive = signedIn && inactiveDays != null && inactiveDays >= INACTIVE_DAYS;
@@ -531,20 +579,14 @@ async function buildHomeDashboard(store, session, nowMs) {
   const displayName = (profile && profile.display_name) || null;
   const welcome = welcomeCopy(persona, displayName);
 
-  const moduleRows = await safe(function () {
-    return store.listModuleStatuses ? store.listModuleStatuses() : [];
-  }, []);
-  const entryCards = buildEntryCards(moduleRows, {
+  const entryCards = buildEntryCards(moduleRows || [], {
     has_course: courseOwned.length > 0,
     has_program: hasProgram,
     has_mentorship: hasMentorship,
     is_daily_member: isDailyMember
   });
 
-  const sectionRows = await safe(function () {
-    return store.listDashboardSections ? store.listDashboardSections() : [];
-  }, []);
-  sectionOrder = applySectionToggles(sectionOrder, sectionRows);
+  sectionOrder = applySectionToggles(sectionOrder, sectionRows || []);
 
   const audience = isDailyMember ? "daily_member" : signedIn ? "free_member" : null;
   const announcements = await safe(function () {
@@ -582,6 +624,8 @@ async function buildHomeDashboard(store, session, nowMs) {
         }
       : null,
     continue_practice: continuePractice,
+    // null when no module is published (the card is hidden).
+    continue_learning: continueLearning || null,
     continue_journey: continueItems.length
       ? { items: continueItems }
       : null,
@@ -636,12 +680,7 @@ async function buildHomeDashboard(store, session, nowMs) {
     install_pwa: { client_gated: true }
   };
 
-  let unread = 0;
-  if (signedIn && store.countUnreadNotifications) {
-    unread = await safe(function () {
-      return store.countUnreadNotifications(userId);
-    }, 0);
-  }
+  const unread = signedIn ? unreadCount || 0 : 0;
 
   return {
     ok: true,

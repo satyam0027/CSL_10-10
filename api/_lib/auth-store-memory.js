@@ -1307,6 +1307,33 @@ function createMemoryAuthStore() {
         });
     },
 
+    async listPublishedModuleIndex(limit) {
+      const map = this._learningItems || (this._learningItems = new Map());
+      return Array.from(map.values())
+        .filter(function (row) {
+          return row.item_kind === "module" && row.publication_status === "published" && row.is_published === true;
+        })
+        .sort(function (a, b) {
+          return (Number(a.sequence_number) || 0) - (Number(b.sequence_number) || 0);
+        })
+        .slice(0, limit || 500)
+        .map(function (row) {
+          return {
+            id: row.id,
+            slug: row.slug,
+            title: row.title,
+            language: row.language || null,
+            estimated_minutes: row.estimated_minutes != null ? row.estimated_minutes : null,
+            knowledge_domain_id: row.knowledge_domain_id || null,
+            sequence_number: row.sequence_number != null ? row.sequence_number : null,
+            item_kind: row.item_kind,
+            publication_status: row.publication_status,
+            is_published: row.is_published,
+            access_level: row.access_level || null
+          };
+        });
+    },
+
     async getPublishedModuleForMember(slug) {
       const map = this._learningItems || (this._learningItems = new Map());
       for (const row of map.values()) {

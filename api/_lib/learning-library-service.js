@@ -273,6 +273,95 @@ function neighbourLink(row) {
   return row ? { slug: row.slug, title: row.title || "", language: row.language === "hi" ? "hi" : "en" } : null;
 }
 
+/* ---------- member pages: Saved, history, Home card, progress count (Step 6) ---------- */
+
+function moduleHref(slug) {
+  return "/app/learn/module/?m=" + encodeURIComponent(String(slug || ""));
+}
+
+function bySequence(a, b) {
+  return (Number(a.sequence_number) || 0) - (Number(b.sequence_number) || 0);
+}
+
+function laterIso(a, b) {
+  if (!a) return b ? String(b) : null;
+  if (!b) return String(a);
+  return String(b) > String(a) ? String(b) : String(a);
+}
+
+/**
+ * Per published module: when the member declared it completed, when they last
+ * opened it, and whether they have any progress row for it. Rows are matched
+ * by item id first, then by slug.
+ */
+function memberModuleState(modules, progressRows, viewedRows) {
+  const declaredById = new Map();
+  const declaredByKey = new Map();
+  const touchedIds = new Set();
+  const touchedKeys = new Set();
+  progressRows.forEach(function (row) {
+    if (LEARNING_PROGRESS_KINDS.indexOf(String(row.content_kind || "")) === -1) return;
+    if (row.content_id) touchedIds.add(String(row.content_id));
+    if (row.content_key) touchedKeys.add(String(row.content_key));
+    if (!row.declared_completed_at) return;
+    if (row.content_id) {
+      declaredById.set(String(row.content_id), laterIso(declaredById.get(String(row.content_id)), row.declared_completed_at));
+    }
+    if (row.content_key) {
+      declaredByKey.set(String(row.content_key), laterIso(declaredByKey.get(String(row.content_key)), row.declared_completed_at));
+    }
+  });
+  const viewedById = new Map();
+  const viewedByKey = new Map();
+  viewedRows.forEach(function (row) {
+    if (!row.viewed_at) return;
+    if (row.item_id) viewedById.set(String(row.item_id), laterIso(viewedById.get(String(row.item_id)), row.viewed_at));
+    if (row.item_key) viewedByKey.set(String(row.item_key), laterIso(viewedByKey.get(String(row.item_key)), row.viewed_at));
+  });
+
+  const declared = new Map();
+  const viewed = new Map();
+  const touched = new Set();
+  modules.forEach(function (m) {
+    const id = String(m.id);
+    const doneAt = declaredById.get(id) || declaredByKey.get(m.slug) || null;
+    if (doneAt) declared.set(id, doneAt);
+    const seenAt = laterIso(viewedById.get(id), viewedByKey.get(m.slug));
+    if (seenAt) viewed.set(id, seenAt);
+    if (touchedIds.has(id) || touchedKeys.has(m.slug)) touched.add(id);
+  });
+  return {
+    declared: declared,
+    viewed: viewed,
+    progressOf: function (m) {
+      const id = String(m.id);
+      if (declared.has(id)) return "completed";
+      if (viewed.has(id) || touched.has(id)) return "in_progress";
+      return "not_started";
+    }
+  };
+}
+
+const SAVED_MODULE_KEYS = [
+  "item_kind",
+  "item_id",
+  "available",
+  "slug",
+  "title",
+  "href",
+  "knowledge_domain",
+  "estimated_minutes",
+  "language",
+  "progress",
+  "saved_at"
+];
+// A saved module that is no longer published: only what Remove needs.
+const SAVED_UNAVAILABLE_KEYS = ["item_kind", "item_id", "available", "saved_at"];
+const HISTORY_LIMIT = 50;
+const HISTORY_KEYS = ["slug", "title", "href", "language", "activity", "at"];
+const CONTINUE_MODULE_KEYS = ["slug", "title", "language", "estimated_minutes", "href"];
+const RECENT_MODULE_KEYS = ["slug", "title", "language", "href"];
+
 function createLearningLibraryService(store) {
   async function libraryForMember(user) {
     if (!user || !user.id) {
@@ -474,7 +563,181 @@ function createLearningLibraryService(store) {
     };
   }
 
-  return { libraryForMember: libraryForMember, moduleForMember: moduleForMember };
+  /** Published free_member modules by sequence, plus this member's own rows, read in parallel. */
+  async function loadMemberModules(userId, opts) {
+    const o = opts || {};
+    const reads = await Promise.all([
+      store.listPublishedModuleIndex(LIBRARY_LIMIT),
+      o.progress === false ? [] : store.listLearningProgressForUser(userId, MEMBER_ROWS_LIMIT),
+      o.viewed === false ? [] : store.listRecentlyViewedLearningForUser(userId, MEMBER_ROWS_LIMIT),
+      o.domains ? store.listKnowledgeDomains() : []
+    ]);
+    const modules = asArray(reads[0]).filter(isMemberModule).slice().sort(bySequence);
+    const byId = new Map(
+      modules.map(function (m) {
+        return [String(m.id), m];
+      })
+    );
+    const domainById = new Map(
+      asArray(reads[3]).map(function (d) {
+        return [String(d.id), d];
+      })
+    );
+    return {
+      modules: modules,
+      byId: byId,
+      domainById: domainById,
+      state: memberModuleState(modules, ownRows(reads[1], userId), ownRows(reads[2], userId))
+    };
+  }
+
+  /**
+   * Saved learning rows for the Saved list, in the order given. A row whose
+   * module is no longer a published free_member module keeps only the fields
+   * Remove needs: no title, slug, link or anything else from the module.
+   */
+  async function savedModulesForMember(userId, savedRows) {
+    const rows = ownRows(savedRows, userId).filter(function (row) {
+      return row.item_kind === "learning_item";
+    });
+    if (!userId || !rows.length) return [];
+    const data = await loadMemberModules(userId, { domains: true });
+    return rows.map(function (row) {
+      const m = data.byId.get(String(row.item_id));
+      if (!m) {
+        return card({ item_kind: "learning_item", item_id: row.item_id, available: false, saved_at: row.saved_at || null }, SAVED_UNAVAILABLE_KEYS);
+      }
+      return card(
+        {
+          item_kind: "learning_item",
+          item_id: row.item_id,
+          available: true,
+          slug: m.slug,
+          title: m.title || "",
+          href: moduleHref(m.slug),
+          knowledge_domain: domainSummary(data.domainById.get(String(m.knowledge_domain_id))),
+          estimated_minutes: cleanMinutes(m.estimated_minutes),
+          language: m.language === "hi" ? "hi" : "en",
+          progress: data.state.progressOf(m),
+          saved_at: row.saved_at || null
+        },
+        SAVED_MODULE_KEYS
+      );
+    });
+  }
+
+  /** Opened (last open) and Completed entries for published modules, newest first. */
+  async function learningHistoryForMember(userId, limit) {
+    if (!userId) return [];
+    const data = await loadMemberModules(userId);
+    const entries = [];
+    data.modules.forEach(function (m) {
+      const base = { slug: m.slug, title: m.title || "", href: moduleHref(m.slug), language: m.language === "hi" ? "hi" : "en" };
+      const openedAt = data.state.viewed.get(String(m.id));
+      const completedAt = data.state.declared.get(String(m.id));
+      if (openedAt) entries.push(card(Object.assign({ activity: "opened", at: openedAt }, base), HISTORY_KEYS));
+      if (completedAt) entries.push(card(Object.assign({ activity: "completed", at: completedAt }, base), HISTORY_KEYS));
+    });
+    return entries
+      .sort(function (a, b) {
+        if (a.at !== b.at) return String(b.at).localeCompare(String(a.at));
+        return a.activity === b.activity ? 0 : a.activity === "completed" ? -1 : 1;
+      })
+      .slice(0, Math.max(1, Math.min(HISTORY_LIMIT, Number(limit) || HISTORY_LIMIT)));
+  }
+
+  /**
+   * Home card. "continue": the most recently opened module not completed.
+   * "start": otherwise the first module by sequence not completed.
+   * "all_done": every published module is completed. null: none published.
+   */
+  async function continueLearningForMember(userId) {
+    if (!userId) return null;
+    return continueCard(await loadMemberModules(userId));
+  }
+
+  /** Home: the card plus the published slugs (weekly activity hides other modules), from one read. */
+  async function homeLearningForMember(userId) {
+    if (!userId) return { continue_learning: null, published_slugs: new Set() };
+    const data = await loadMemberModules(userId);
+    return {
+      continue_learning: continueCard(data),
+      published_slugs: new Set(
+        data.modules.map(function (m) {
+          return m.slug;
+        })
+      )
+    };
+  }
+
+  function continueCard(data) {
+    if (!data.modules.length) return null;
+    const open = data.modules.filter(function (m) {
+      return !data.state.declared.has(String(m.id));
+    });
+    if (!open.length) return { mode: "all_done", module: null, href: "/app/learn/" };
+    let pick = null;
+    let pickAt = null;
+    open.forEach(function (m) {
+      const at = data.state.viewed.get(String(m.id));
+      if (at && (!pickAt || String(at) > pickAt)) {
+        pick = m;
+        pickAt = String(at);
+      }
+    });
+    const mode = pick ? "continue" : "start";
+    const chosen = pick || open[0];
+    return {
+      mode: mode,
+      module: card(
+        {
+          slug: chosen.slug,
+          title: chosen.title || "",
+          language: chosen.language === "hi" ? "hi" : "en",
+          estimated_minutes: cleanMinutes(chosen.estimated_minutes),
+          href: moduleHref(chosen.slug)
+        },
+        CONTINUE_MODULE_KEYS
+      ),
+      href: moduleHref(chosen.slug)
+    };
+  }
+
+  /**
+   * "X of N modules completed": X counts only this member's declared
+   * completions of modules that are published now; N is the published count.
+   * completed_at is for the dashboard's date ranges and is not sent as is.
+   */
+  async function moduleCompletionForMember(userId) {
+    if (!userId) return { published: 0, completed: 0, completed_at: [] };
+    const data = await loadMemberModules(userId, { viewed: false });
+    const completedAt = Array.from(data.state.declared.values());
+    return { published: data.modules.length, completed: completedAt.length, completed_at: completedAt };
+  }
+
+  /** Published free_member modules by id, for the Recently viewed list. */
+  async function publishedModuleLinks() {
+    const rows = asArray(await store.listPublishedModuleIndex(LIBRARY_LIMIT)).filter(isMemberModule);
+    return new Map(
+      rows.map(function (m) {
+        return [
+          String(m.id),
+          card({ slug: m.slug, title: m.title || "", language: m.language === "hi" ? "hi" : "en", href: moduleHref(m.slug) }, RECENT_MODULE_KEYS)
+        ];
+      })
+    );
+  }
+
+  return {
+    libraryForMember: libraryForMember,
+    moduleForMember: moduleForMember,
+    savedModulesForMember: savedModulesForMember,
+    learningHistoryForMember: learningHistoryForMember,
+    continueLearningForMember: continueLearningForMember,
+    homeLearningForMember: homeLearningForMember,
+    moduleCompletionForMember: moduleCompletionForMember,
+    publishedModuleLinks: publishedModuleLinks
+  };
 }
 
 module.exports = {
@@ -488,6 +751,14 @@ module.exports = {
   RELATED_CARD_KEYS,
   MODULE_KEYS,
   MODULE_OPTIONAL_KEYS,
+  SAVED_MODULE_KEYS,
+  SAVED_UNAVAILABLE_KEYS,
+  HISTORY_KEYS,
+  HISTORY_LIMIT,
+  CONTINUE_MODULE_KEYS,
+  RECENT_MODULE_KEYS,
+  memberModuleState,
+  moduleHref,
   PROGRESS_STATES,
   LIBRARY_LIMIT,
   MEMBER_ROWS_LIMIT,

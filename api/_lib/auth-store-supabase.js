@@ -78,6 +78,9 @@ const MEMBER_MODULE_COLUMNS = [
   "sequence_number"
 ].join(",");
 
+const MEMBER_MODULE_INDEX_COLUMNS =
+  "id,slug,title,language,estimated_minutes,knowledge_domain_id,sequence_number,item_kind,publication_status,is_published,access_level";
+
 const MEMBER_MODULE_CARD_COLUMNS =
   "id,slug,module_code,title,summary,language,estimated_minutes,knowledge_domain_id,main_media_kind,knowledge_types,item_kind,publication_status,is_published,access_level,sort_order,sequence_number";
 
@@ -1195,6 +1198,24 @@ function createSupabaseAuthStore(client) {
         .eq("user_id", userId)
         .eq("item_kind", "learning_item")
         .limit(limit || 1000);
+      if (error) throw error;
+      return data || [];
+    },
+
+    /**
+     * Published modules with list fields only (no summary or lesson text), by
+     * sequence. Feeds Home's Continue learning card, Saved, learning history and
+     * the "X of N modules completed" count.
+     */
+    async listPublishedModuleIndex(limit) {
+      const { data, error } = await client
+        .from("learning_items")
+        .select(MEMBER_MODULE_INDEX_COLUMNS)
+        .eq("item_kind", "module")
+        .eq("publication_status", "published")
+        .eq("is_published", true)
+        .order("sequence_number", { ascending: true })
+        .limit(limit || 500);
       if (error) throw error;
       return data || [];
     },

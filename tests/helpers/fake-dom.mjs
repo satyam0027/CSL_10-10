@@ -79,6 +79,29 @@ export class FakeElement {
   set className(v) {
     this.setAttribute("class", v);
   }
+  get classList() {
+    const el = this;
+    const list = () => el.className.split(/\s+/).filter(Boolean);
+    const write = (names) => el.setAttribute("class", names.join(" "));
+    return {
+      contains: (name) => list().includes(name),
+      add: (...names) => write(Array.from(new Set(list().concat(names)))),
+      remove: (...names) => write(list().filter((n) => !names.includes(n))),
+      toggle(name, force) {
+        const on = force === undefined ? !list().includes(name) : !!force;
+        if (on) this.add(name);
+        else this.remove(name);
+        return on;
+      }
+    };
+  }
+  get style() {
+    if (!this._style) this._style = {};
+    return this._style;
+  }
+  focus() {
+    this.ownerDocument.activeElement = this;
+  }
   get type() {
     return this.getAttribute("type") || "";
   }

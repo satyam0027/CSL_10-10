@@ -106,7 +106,7 @@ These items are accepted as deferred. Do not treat them as closed.
     Save and Remove go through `POST /api/member/activity` (`save` / `unsave`, item kind `learning_item`, the slug as the key) with CSRF, like practice favourites. The server now saves or marks viewed only a published learning item; removing works whatever the status, so a module unpublished later can still be removed from Saved. A refused save now returns 422 instead of ok (for practices too), so the Save button does not claim success; the `content_saved` activity event is still written first, as before. The library never returns item ids.
 
 33. **Saved items for unpublished modules stay in the table.**  
-    If a module is unpublished after a member saved it, the saved row remains but the module disappears from the library and the Saved tab. Home and activity lists no longer show an unpublished learning item's title. Clearing those rows is not automated.
+    If a module is unpublished after a member saved it, the saved row remains but the module disappears from the library and the Saved tab. Home and activity lists no longer show an unpublished learning item's title. Clearing those rows is not automated. Since Step 6 the Saved list on My Progress shows such a row as "No longer available" with only a Remove button (point 54).
 
 34. **Search and filters are browser-only.**  
     The library is loaded once; domain chips, tabs, search, language and time filters run in memory. Search text is never sent, logged, put in a URL or in analytics. The server ignores any `q` parameter. The list is capped at 500 published modules.
@@ -135,7 +135,7 @@ These items are accepted as deferred. Do not treat them as closed.
     The site sends no CSP header (a test checks this), and Permissions-Policy and COOP do not block the embed. The YouTube iframe therefore needed no header change. If a CSP is added later it must include `frame-src https://www.youtube-nocookie.com`. Real playback has not been tried: no YouTube id is seeded (one will be added through the admin screen), and the page has not been opened in a real browser.
 
 42. **"Mark as completed" is the member's own statement.**  
-    It sets `declared_completed_at` for this member and module only, and "Mark as not completed" clears it (the module goes back to In progress). Both are idempotent. The measured `completed` column is not touched. `lesson_complete` is written only on the first completion ever (dedupe key `lesson_complete:module:<slug>`), so completing again after un-completing writes no new event. Home's "continue" list now skips modules the member marked completed and links modules to their page.
+    It sets `declared_completed_at` for this member and module only, and "Mark as not completed" clears it (the module goes back to In progress). Both are idempotent. The measured `completed` column is not touched. `lesson_complete` is written only on the first completion ever (dedupe key `lesson_complete:module:<slug>`), so completing again after un-completing writes no new event. Home's "continue" list now skips modules the member marked completed and links modules to their page. Since Step 6 modules have left that list; Home shows one "Continue learning" card instead (point 56).
 
 43. **Opening a module.**  
     Each open updates the member's `recently_viewed` row. `lesson_start` is written once ever per member and module (dedupe key `lesson_start:module:<slug>`), so reloads do not flood events. Opening does not create a `content_progress` row; the view alone makes the module In progress. YouTube watching is never measured or counted.
@@ -166,3 +166,44 @@ These items are accepted as deferred. Do not treat them as closed.
 
 52. **Module page not tried in a real browser.**  
     Tested with fake-document tests (all sections, iframe attributes, lesson rebuild, references, states, Save, Mark as completed, Print, Copy, Hindi, language switch). It has not been checked in a real browser, with a screen reader, or on a phone at 320px.
+
+## Step 6: modules on the existing member pages
+
+53. **Everything lives on the existing pages and routes.**  
+    Saved, Recently viewed, the new Learning history panel and "X of N modules completed" are on My Progress (`/app/progress/`), fed by `GET /api/member/activity?view=saved|recent|history|progress`. The Home card comes from `GET /api/member/home`. Both are one-segment addresses in the existing member catch-all, so there is no `vercel.json` change, and the function count stays 9. No new page, table, migration, role or permission was added. Like Steps 4 and 5, all of this needs the Part 7 migrations on csl-test. If the learning tables cannot be read, saved modules are left out, the Learning history panel shows its empty note, the modules block is hidden and the Home card is hidden; practices still show.
+
+54. **"No longer available" keeps the saved row's own id.**  
+    A saved module that is no longer a published `free_member` module comes back as `{ item_kind, item_id, available: false, saved_at }` only: no title, slug, link, summary or domain. `item_id` is needed for Remove, and it is the id the member's own `saved_items` row already points to. Remove uses the existing `unsave` action with CSRF, and the server deletes only the signed-in member's row. A saved learning item that is not a module (for example an older `test-learn-*` article) is shown the same way.
+
+55. **Learning history is built from two existing columns.**  
+    "Opened" is the member's last `recently_viewed.viewed_at` for a module, so there is one Opened entry per module (the latest open), not one per visit. "Completed" is `content_progress.declared_completed_at`. Entries for modules that are not published now are left out entirely. The list is newest first and capped at 50. Un-completing a module removes its Completed entry, because the column is cleared.
+
+56. **Home "Continue learning" card.**  
+    It shows the most recently opened published module the member has not completed ("Continue learning"). Otherwise it shows the first published module by sequence that they have not completed ("Start learning"). When every published module is completed it shows a friendly "You have completed every module" state that links to the library. When no module is published the card is hidden. Learning items were removed from Home's old "continue" list, which now holds practices only. Weekly activity on Home also drops lesson events for modules that are not published now.
+
+57. **Home database calls.**  
+    Measured with the Supabase store over the PostgREST double for a signed-in member with one in-progress practice, one saved module and published modules. Before Step 6: 21 database requests in 24 sequential rounds. After: 24 requests in 10 rounds. The three new reads are the published module index, the member's learning progress and the member's module views. The per-row learning lookups that the old continue list made were removed. The first-screen reads now run in one `Promise.all`, with announcements still read afterwards. Not timed on csl-test or Vercel.
+
+58. **"Learning modules" on My Progress changed meaning.**  
+    The figure is now labelled "Modules completed". It counts the member's declared completions of modules that are published now, completed inside the chosen range. For "All time" it equals X in "X of N modules completed". Before Step 6 it counted lesson events and progress rows, including opens. The "X of N" block counts only published `free_member` modules, never shows a fixed 60, and is hidden when N is 0.
+
+59. **Older wildcard selects not changed.**  
+    The Step 6 store read (`listPublishedModuleIndex`) selects 11 named columns, checked against the migrations by the store-double test. Some older Part 3 and 4 member reads that these pages still call use `select("*")`: saved items, recently viewed, content progress, sessions, and Home's "newest learning" slice (`listNewestPublishedLearningItems`). They are server-side only and their output is allow-listed before it reaches the browser. Narrowing them was out of scope for this step.
+
+60. **What to click on csl-test to see each state.**  
+    First apply the Part 7 migrations, then run `--learning-modules` and `--learning-content`, so `zz-lib-understanding` (902), `zz-lib-living` (903, Hindi), `zz-lib-meaning` (904), `zz-lib-relationships` (905) and `zz-lib-future` (906) are published. Then sign in as a synthetic test member.
+    - **Start learning:** a member who has opened nothing sees Home's card with 902.
+    - **Continue learning:** open 904 from the library, go back to Home, and the card shows 904.
+    - **Next module:** on 904 press "Mark as completed"; Home falls back to the most recent other open module, or to Start with 902.
+    - **All done:** mark 902 to 906 completed; Home shows "You have completed every module".
+    - **No modules:** with nothing published, the card is hidden.
+    - **X of N:** My Progress shows "N of 5 modules completed" with a bar.
+    - **Saved and history:** Save 905, then open My Progress. Saved shows its title, domain, minutes, language and progress badge, and Learning history shows Opened and Completed entries with dates.
+    - **Unpublished module:** as staff, unpublish 905 in `/app/admin/modules/`. The member's Saved shows "No longer available" with Remove only, Learning history and Recently viewed drop 905, and N becomes 4. Remove clears the row.
+    - **Republish:** move back to draft, submit and publish again (point 4). Republishing needs a reviewer and approver.
+
+61. **Not tried in a real browser.**  
+    My Progress and the Home card are tested with fake-document tests (bar, hidden block, history labels, Saved rows, neutral row, Remove success, failure and 401, Hindi strings, no innerHTML). They have not been opened in a real browser, with a screen reader, or on a phone at 320px. CSS for the new rows uses existing variables and 44px buttons and links, but it has not been checked visually.
+
+62. **Service worker stamp.**  
+    `app/js/app.js`, `app/css/app.css`, `app/i18n/en.json` and `app/i18n/hi.json` are in the SHELL list and changed. `npm run stamp` was run, and `app/sw.js` is now `csl-app-shell-dd03dbad4ce41f1d`. Commit it with this step before any push. `js/progress-page.js` is not in the SHELL list, and `/app/progress` is never cached.

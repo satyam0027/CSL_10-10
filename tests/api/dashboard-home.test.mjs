@@ -109,21 +109,33 @@ test("buildHomeDashboard works without preferences", async () => {
   assert.ok(payload.meta.preferences_optional);
 });
 
-test("continue list links a module to its page and skips modules the member marked completed", async () => {
+test("continue list holds practices only; modules move to the one Continue learning card", async () => {
   const store = createMemoryAuthStore();
-  const items = {
-    "zz-lib-open-module": { id: "m1", slug: "zz-lib-open-module", title: "zz Module in progress", item_kind: "module", is_published: true },
-    "zz-lib-done-module": { id: "m2", slug: "zz-lib-done-module", title: "zz Module declared done", item_kind: "module", is_published: true },
-    "zz-lib-draft-module": { id: "m3", slug: "zz-lib-draft-module", title: "zz Draft", item_kind: "module", is_published: false },
-    "test-learn-article": { id: "a1", slug: "test-learn-article", title: "TEST article", item_kind: "article", is_published: true }
-  };
+  const published = { item_kind: "module", publication_status: "published", is_published: true, access_level: "free_member", language: "en" };
+  store.listPublishedModuleIndex = async () => [
+    { ...published, id: "m1", slug: "zz-lib-open-module", title: "zz Module in progress", sequence_number: 902, estimated_minutes: 8 },
+    { ...published, id: "m2", slug: "zz-lib-done-module", title: "zz Module declared done", sequence_number: 903 }
+  ];
   store.listContentProgressForUser = async () => [
+    { content_kind: "practice", content_key: "test-morning-breath", progress_pct: 40, completed: false },
     { content_kind: "learning_item", content_key: "zz-lib-open-module", progress_pct: 0, declared_completed_at: null },
-    { content_kind: "learning_item", content_key: "zz-lib-done-module", progress_pct: 0, declared_completed_at: "2026-12-10T00:00:00.000Z" },
-    { content_kind: "learning_item", content_key: "zz-lib-draft-module", progress_pct: 0, declared_completed_at: null },
     { content_kind: "learning_item", content_key: "test-learn-article", progress_pct: 30, declared_completed_at: null }
   ];
-  store.getLearningItemBySlug = async (slug) => items[slug] || null;
+  store.listLearningProgressForUser = async () => [
+    { user_id: "u1", content_kind: "learning_item", content_key: "zz-lib-done-module", content_id: "m2", declared_completed_at: "2026-12-10T00:00:00.000Z" }
+  ];
+  store.listRecentlyViewedLearningForUser = async () => [
+    { user_id: "u1", item_kind: "learning_item", item_id: "m1", item_key: "zz-lib-open-module", viewed_at: "2026-12-11T00:00:00.000Z" }
+  ];
+  store.getPracticeBySlug = async (slug) =>
+    slug === "test-morning-breath"
+      ? { id: "p1", slug, title: "Morning Breath (TEST)", duration_seconds: 600, publication_status: "published", is_published: true }
+      : null;
+  let learningLookups = 0;
+  store.getLearningItemBySlug = async () => {
+    learningLookups += 1;
+    return null;
+  };
 
   const payload = await buildHomeDashboard(store, {
     signed_in: true,
@@ -131,9 +143,19 @@ test("continue list links a module to its page and skips modules the member mark
     profile: { display_name: "zz Member" }
   });
 
-  const list = payload.sections.continue_journey.items.map((i) => [i.content_key, i.href]);
-  assert.deepEqual(list, [
-    ["zz-lib-open-module", "/app/learn/module/?m=zz-lib-open-module"],
-    ["test-learn-article", "/app/learn/"]
-  ]);
+  const list = (payload.sections.continue_journey ? payload.sections.continue_journey.items : []).map((i) => i.content_kind);
+  assert.ok(list.every((kind) => kind === "practice"), JSON.stringify(list));
+  assert.equal(learningLookups, 0, "no per-row learning lookups any more");
+  assert.deepEqual(payload.sections.continue_learning, {
+    mode: "continue",
+    module: {
+      slug: "zz-lib-open-module",
+      title: "zz Module in progress",
+      language: "en",
+      estimated_minutes: 8,
+      href: "/app/learn/module/?m=zz-lib-open-module"
+    },
+    href: "/app/learn/module/?m=zz-lib-open-module"
+  });
+  assert.ok(orderForPersona("returning", false).includes("continue_learning"));
 });

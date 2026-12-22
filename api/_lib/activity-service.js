@@ -21,7 +21,11 @@ const EVENT_TYPES = [
   "membership_renewal"
 ];
 
-const { cleanModuleSlug, isMemberModule } = require("./learning-library-service");
+const {
+  cleanModuleSlug,
+  isMemberModule,
+  createLearningLibraryService
+} = require("./learning-library-service");
 
 const DEFAULT_COMPLETION_PERCENT = 90;
 const POSITION_INTERVAL_EVENT = null; // position ticks update content_progress only
@@ -59,6 +63,7 @@ async function safe(fn, fallback) {
 
 function createActivityService(deps) {
   const store = deps.store;
+  const learning = createLearningLibraryService(store);
 
   async function getCompletionPercent() {
     if (!store.getModuleStatus) return DEFAULT_COMPLETION_PERCENT;
@@ -562,13 +567,14 @@ function createActivityService(deps) {
     };
   }
 
+  /** Practice rows only; learning rows go through the learning service. */
   async function enrichItems(rows, kindField, keyField, idField) {
     const out = [];
     for (let i = 0; i < (rows || []).length; i += 1) {
       const row = rows[i];
       const kind = row[kindField];
       let title = row[keyField] || row[idField];
-      let href = kind === "learning_item" ? "/app/learn/" : "/app/practices/";
+      let href = "/app/practices/";
       let duration = null;
       if (kind === "practice" && store.getPracticeById) {
         const p = await safe(function () {
@@ -579,11 +585,6 @@ function createActivityService(deps) {
           href = "/guided-practices/" + encodeURIComponent(p.slug) + "/";
           duration = p.duration_seconds;
         }
-      } else if (kind === "learning_item" && store.getLearningItemById) {
-        const l = await safe(function () {
-          return store.getLearningItemById(row[idField]);
-        }, null);
-        if (l && l.is_published === true) title = l.title;
       }
       out.push({
         item_kind: kind,
@@ -655,7 +656,11 @@ function createActivityService(deps) {
     };
   }
 
-  async function buildRangeStats(userId, range, nowMs) {
+  /**
+   * learning_modules = declared completions of modules that are published now,
+   * completed inside the range. For "all" it equals X in "X of N modules completed".
+   */
+  async function buildRangeStats(userId, range, nowMs, moduleCompletion) {
     const since = rangeStartIso(range, nowMs);
     const events = await safe(function () {
       return store.listMemberActivitySince
@@ -670,7 +675,6 @@ function createActivityService(deps) {
     const daySet = {};
     let playbackSeconds = 0;
     const completedPractices = {};
-    const learningModules = {};
     let checkIns = 0;
 
     (events || []).forEach(function (ev) {
@@ -690,12 +694,6 @@ function createActivityService(deps) {
       if (ev.event_type === "practice_complete" && ev.subject_key) {
         completedPractices[ev.subject_key] = true;
       }
-      if (
-        (ev.event_type === "lesson_complete" || ev.event_type === "lesson_start") &&
-        ev.subject_key
-      ) {
-        learningModules[ev.subject_key] = true;
-      }
       if (ev.event_type === "assessment_complete") checkIns += 1;
     });
 
@@ -708,7 +706,6 @@ function createActivityService(deps) {
     }, []);
     let progressPlaybackAll = 0;
     let progressCompletedInRange = 0;
-    let progressLearningInRange = 0;
     (progressRows || []).forEach(function (row) {
       if (row.content_kind === "practice") {
         progressPlaybackAll += clampInt(row.playback_seconds || 0, 0, 10 * 86400);
@@ -717,18 +714,10 @@ function createActivityService(deps) {
           progressCompletedInRange += 1;
         }
       }
-      if (
-        (row.content_kind === "learning_item" ||
-          row.content_kind === "module" ||
-          row.content_kind === "article") &&
-        row.completed
-      ) {
-        const doneAt = row.completed_on || row.completed_at || row.updated_at;
-        if (doneAt && (!since || String(doneAt) >= String(since))) {
-          progressLearningInRange += 1;
-        }
-      }
     });
+    const modulesInRange = ((moduleCompletion && moduleCompletion.completed_at) || []).filter(function (at) {
+      return !since || String(at) >= String(since);
+    }).length;
 
     const secondsForMinutes =
       range === "all" ? Math.max(playbackSeconds, progressPlaybackAll) : playbackSeconds;
@@ -740,25 +729,29 @@ function createActivityService(deps) {
         Object.keys(completedPractices).length,
         progressCompletedInRange
       ),
-      learning_modules: Math.max(
-        Object.keys(learningModules).length,
-        progressLearningInRange
-      ),
+      learning_modules: modulesInRange,
       check_ins: checkIns
     };
   }
 
   async function getProgressSummary(userId, nowMs) {
     const completionPercent = await getCompletionPercent();
+    const moduleCompletion = await safe(function () {
+      return learning.moduleCompletionForMember(userId);
+    }, null);
     const ranges = {
-      "7d": await buildRangeStats(userId, "7d", nowMs),
-      "30d": await buildRangeStats(userId, "30d", nowMs),
-      all: await buildRangeStats(userId, "all", nowMs)
+      "7d": await buildRangeStats(userId, "7d", nowMs, moduleCompletion),
+      "30d": await buildRangeStats(userId, "30d", nowMs, moduleCompletion),
+      all: await buildRangeStats(userId, "all", nowMs, moduleCompletion)
     };
     return {
       ok: true,
       completion_percent: completionPercent,
       ranges: ranges,
+      // null when the learning tables could not be read; the page then hides the block.
+      modules: moduleCompletion
+        ? { completed: moduleCompletion.completed, published: moduleCompletion.published }
+        : null,
       note: "Private to you. No health score and no public leaderboard.",
       metrics: [
         "active_days",
@@ -785,6 +778,10 @@ function createActivityService(deps) {
         ev.event_type === "practice_complete"
       );
     });
+    // Module Opened / Completed entries, published modules only; null when unreadable.
+    const learningHistory = await safe(function () {
+      return learning.learningHistoryForMember(userId);
+    }, null);
     return {
       ok: true,
       history: practiceEvents.map(function (ev) {
@@ -795,30 +792,100 @@ function createActivityService(deps) {
           occurred_at: ev.occurred_at,
           playback_delta_seconds: (ev.metadata && ev.metadata.playback_delta_seconds) || 0
         };
-      })
+      }),
+      learning: learningHistory
     };
   }
 
+  function splitByKind(rows) {
+    const practices = [];
+    const modules = [];
+    (rows || []).forEach(function (row) {
+      if (!row) return;
+      if (row.item_kind === "learning_item") modules.push(row);
+      else practices.push(row);
+    });
+    return { practices: practices, modules: modules };
+  }
+
+  /** Practices as before; saved modules via the learning service, same order (newest first). */
   async function getSaved(userId) {
     const rows = await safe(function () {
       return store.listSavedItemsForUser ? store.listSavedItemsForUser(userId, { limit: 40 }) : [];
     }, []);
-    return {
-      ok: true,
-      saved: await enrichItems(rows, "item_kind", "item_key", "item_id")
-    };
+    const own = (rows || []).filter(function (row) {
+      return !row.user_id || row.user_id === userId;
+    });
+    const split = splitByKind(own);
+    const results = await Promise.all([
+      enrichItems(split.practices, "item_kind", "item_key", "item_id"),
+      // If the learning tables cannot be read, saved modules are left out rather
+      // than all shown as "No longer available".
+      safe(function () {
+        return learning.savedModulesForMember(userId, split.modules);
+      }, [])
+    ]);
+    const practiceOut = results[0];
+    const moduleOut = results[1];
+    let p = 0;
+    let m = 0;
+    const saved = [];
+    own.forEach(function (row) {
+      if (row.item_kind === "learning_item") {
+        if (moduleOut[m]) saved.push(moduleOut[m]);
+        m += 1;
+      } else {
+        saved.push(practiceOut[p]);
+        p += 1;
+      }
+    });
+    return { ok: true, saved: saved };
   }
 
+  /** Practices as before; a module appears only while it is published, linked to its page. */
   async function getRecent(userId) {
     const rows = await safe(function () {
       return store.listRecentlyViewedForUser
         ? store.listRecentlyViewedForUser(userId, { limit: 20 })
         : [];
     }, []);
-    return {
-      ok: true,
-      recent: await enrichItems(rows, "item_kind", "item_key", "item_id")
-    };
+    const own = (rows || []).filter(function (row) {
+      return !row.user_id || row.user_id === userId;
+    });
+    const split = splitByKind(own);
+    const results = await Promise.all([
+      enrichItems(split.practices, "item_kind", "item_key", "item_id"),
+      split.modules.length
+        ? safe(function () {
+            return learning.publishedModuleLinks();
+          }, new Map())
+        : new Map()
+    ]);
+    const practiceOut = results[0];
+    const links = results[1];
+    let p = 0;
+    const recent = [];
+    own.forEach(function (row) {
+      if (row.item_kind !== "learning_item") {
+        recent.push(practiceOut[p]);
+        p += 1;
+        return;
+      }
+      const link = links.get(String(row.item_id));
+      if (!link) return;
+      recent.push({
+        item_kind: "learning_item",
+        item_id: row.item_id,
+        item_key: link.slug,
+        title: link.title,
+        language: link.language,
+        href: link.href,
+        duration_seconds: null,
+        saved_at: null,
+        viewed_at: row.viewed_at || null
+      });
+    });
+    return { ok: true, recent: recent };
   }
 
   // ---- module page actions (Part 7 Step 5) ---------------------------------
