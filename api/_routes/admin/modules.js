@@ -24,7 +24,8 @@ const { safeLog } = require("../../_lib/safe-log");
  * GET  ?view=link_options       published practices + modules for the pickers
  * POST action — create | save | set_links | submit_for_review | publish |
  *               unpublish | archive | back_to_draft | preview (stores nothing) |
- *               import_check (dry run, writes nothing) | import_commit
+ *               import_check (dry run, writes nothing) | import_commit |
+ *               get_checkin_areas | set_checkin_areas (check-in "Learn more" map)
  */
 
 // Written content may be 20,000 characters; Hindi is 3 bytes a character in UTF-8.
@@ -43,6 +44,8 @@ const ACTION_PERMISSIONS = {
   preview: "module:edit",
   import_check: "module:edit",
   import_commit: "module:edit",
+  get_checkin_areas: "module:edit",
+  set_checkin_areas: "module:edit",
   back_to_draft: "module:review",
   publish: "module:publish",
   unpublish: "module:publish",
@@ -106,6 +109,8 @@ async function runAction(service, actor, action, body) {
   if (action === "preview") return service.preview(body);
   if (action === "import_check") return service.importCheck(body);
   if (action === "import_commit") return service.importCommit(actor, body);
+  if (action === "get_checkin_areas") return service.getCheckinAreas(moduleId);
+  if (action === "set_checkin_areas") return service.setCheckinAreas(actor, moduleId, body);
   throw new Error("unmapped_action");
 }
 

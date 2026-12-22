@@ -1196,6 +1196,19 @@ body.app-nav-lock { overflow: hidden; }
 .checkin-result-block h2 { margin: 0; font-size: 20px; }
 .checkin-result-list { margin: 0; padding-left: 1.2rem; display: grid; gap: 10px; }
 .checkin-result-resource-summary { margin: 4px 0 0; color: var(--app-muted); font-size: 14px; }
+.checkin-learn-because { margin: 0; color: var(--app-muted); font-size: 14px; }
+.checkin-learn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.checkin-learn-card {
+  display: grid; gap: 4px; min-height: 44px; padding: 12px 16px; border-radius: 12px;
+  border: 1px solid var(--app-line); background: var(--app-surface); color: var(--app-ink);
+  text-decoration: none; overflow-wrap: anywhere;
+}
+.checkin-learn-card:hover { border-color: var(--app-forest); }
+.checkin-learn-card:hover .checkin-learn-title { text-decoration: underline; }
+.checkin-learn-card:focus-visible { outline: 2px solid var(--app-forest); outline-offset: 2px; }
+.checkin-learn-title { font-weight: 650; font-size: 16px; color: var(--app-forest); }
+.checkin-learn-meta { color: var(--app-muted); font-size: 14px; }
+.checkin-learn .app-note { margin: 0; }
 .checkin-result-safety {
   padding: 14px 16px; border-radius: 12px; border: 1px solid var(--app-line);
   background: rgba(18, 54, 45, 0.05); color: var(--app-ink); font-size: 14px; line-height: 1.45;

@@ -160,15 +160,19 @@ describe("module permissions (no new roles)", () => {
       "archive",
       "back_to_draft",
       "create",
+      "get_checkin_areas",
       "import_check",
       "import_commit",
       "preview",
       "publish",
       "save",
+      "set_checkin_areas",
       "set_links",
       "submit_for_review",
       "unpublish"
     ]);
+    assert.equal(modulesRoute.permissionForAction("get_checkin_areas"), "module:edit");
+    assert.equal(modulesRoute.permissionForAction("set_checkin_areas"), "module:edit");
     assert.equal(modulesRoute.permissionForAction("import_check"), "module:edit");
     assert.equal(modulesRoute.permissionForAction("import_commit"), "module:edit");
     assert.equal(modulesRoute.permissionForAction("publish"), "module:publish");
@@ -852,7 +856,9 @@ const MODULE_STORE_METHODS = [
   "listLearningItemKindsByIds",
   "listModuleLinkOptions",
   "findLearningItemsForImport",
-  "listModuleIdsWithDimensions"
+  "listModuleIdsWithDimensions",
+  "listCheckinAreaRowsForModule",
+  "replaceCheckinAreaRowsForModule"
 ];
 
 async function httpHarness() {
@@ -1700,5 +1706,166 @@ describe("HTTP CSV import: permission before data, limits", () => {
       const result = await h.call({ method: "POST", token: staff, url: "/api/admin/modules", query, body: { action: "import_check", csv_text: GOOD_CSV } });
       assert.equal(result.status, 200, JSON.stringify(query) + " " + JSON.stringify(result.body));
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Step 7: check-in areas (recommendation_map tag 'checkin:<area>' -> module slug).
+
+const AREAS = ["thinking", "emotional", "rest", "relationships", "intention", "decisions"];
+
+function mapRows(store) {
+  return Array.from((store._recommendationMap || new Map()).values()).map((r) => ({
+    map_key: r.map_key,
+    source_kind: r.source_kind,
+    source_value: r.source_value,
+    target_kind: r.target_kind,
+    target_ref: r.target_ref
+  }));
+}
+
+function checkinRowsFor(store, slug) {
+  return mapRows(store)
+    .filter((r) => r.target_ref === slug && r.source_kind === "tag" && r.target_kind === "learning_item" && r.source_value.startsWith("checkin:"))
+    .map((r) => r.map_key + "|" + r.source_value)
+    .sort();
+}
+
+describe("check-in areas: service", () => {
+  test("get and set use only the six areas, replace only this module's check-in rows, and audit counts only", async () => {
+    const ctx = makeService();
+    const mod = await createDraft(ctx.service, "zz Areas Module");
+    const keep = [
+      { map_key: "tag_rest_learn", source_kind: "tag", source_value: "rest", target_kind: "learning_item", target_ref: mod.slug },
+      { map_key: "checkin_module", source_kind: "tag", source_value: "checkin:rest", target_kind: "learning_item", target_ref: "zz-other-module" },
+      { map_key: "interest_rest", source_kind: "interest", source_value: "checkin:rest", target_kind: "learning_item", target_ref: mod.slug },
+      { map_key: "org_general_1", source_kind: "segment", source_value: "general", target_kind: "practice", target_ref: mod.slug }
+    ];
+    for (const row of keep) await ctx.store.upsertRecommendationMap(row);
+    // Same module, another map_key: replaced by a save like any other check-in row.
+    await ctx.store.upsertRecommendationMap({ map_key: "seed_checkin", source_kind: "tag", source_value: "checkin:decisions", target_kind: "learning_item", target_ref: mod.slug });
+
+    const before = await ctx.service.getCheckinAreas(mod.id);
+    assert.equal(before.status, 200);
+    assert.deepEqual(before.body.areas, ["decisions"]);
+    assert.deepEqual(before.body.allowed, AREAS);
+
+    const set = await ctx.service.setCheckinAreas(STAFF, mod.id, { areas: ["rest", "thinking", "rest"] });
+    assert.equal(set.status, 200, JSON.stringify(set.body));
+    assert.deepEqual(set.body.areas, ["thinking", "rest"], "kept in area order, duplicates dropped");
+    assert.deepEqual(checkinRowsFor(ctx.store, mod.slug), ["checkin_module|checkin:rest", "checkin_module|checkin:thinking"]);
+    for (const row of keep) assert.ok(mapRows(ctx.store).some((r) => JSON.stringify(r) === JSON.stringify(row)), row.map_key + " untouched");
+    assert.deepEqual((await ctx.service.getCheckinAreas(mod.id)).body.areas, ["thinking", "rest"]);
+
+    const audit = ctx.audits[ctx.audits.length - 1];
+    assert.equal(audit.action, "module_checkin_areas");
+    assert.equal(audit.resource_type, "learning_module");
+    assert.equal(audit.resource_id, mod.id);
+    assert.deepEqual(audit.details, { area_count: 2, added_count: 2, removed_count: 1 });
+    assert.doesNotMatch(JSON.stringify(audit), /zz Areas Module|zz-areas-module|checkin:/);
+
+    const cleared = await ctx.service.setCheckinAreas(STAFF, mod.id, { areas: [] });
+    assert.deepEqual(cleared.body.areas, []);
+    assert.deepEqual(checkinRowsFor(ctx.store, mod.slug), []);
+    assert.deepEqual(ctx.audits[ctx.audits.length - 1].details, { area_count: 0, added_count: 0, removed_count: 2 });
+    for (const row of keep) assert.ok(mapRows(ctx.store).some((r) => JSON.stringify(r) === JSON.stringify(row)), row.map_key + " still untouched");
+    assert.equal(ctx.logs.length, 0);
+  });
+
+  test("anything but the six area values is refused before any read or write", async () => {
+    const ctx = makeService();
+    const mod = await createDraft(ctx.service, "zz Areas Refuse");
+    const calls = spyStore(ctx.store);
+    const bad = [
+      ["sleep"],
+      ["Rest"],
+      ["rest "],
+      ["checkin:rest"],
+      ["emotions"],
+      [""],
+      [null],
+      [1],
+      [["rest"]],
+      ["__proto__"],
+      ["rest", "anxiety"],
+      Array(7).fill("rest"),
+      "rest",
+      { rest: true },
+      null,
+      undefined
+    ];
+    for (const areas of bad) {
+      const result = await ctx.service.setCheckinAreas(STAFF, mod.id, { areas });
+      assert.equal(result.status, 400, JSON.stringify(areas));
+      assert.equal(result.body.error, "invalid_area");
+      assert.deepEqual(result.body.allowed, AREAS);
+    }
+    assert.deepEqual(calls, [], "no store call for a refused area list");
+    assert.equal(ctx.audits.length, 1, "only the create audit");
+    const unknown = await ctx.service.setCheckinAreas(STAFF, "11111111-1111-4111-8111-111111111111", { areas: ["rest"] });
+    assert.equal(unknown.status, 404);
+    const notUuid = await ctx.service.getCheckinAreas("zz-areas-refuse");
+    assert.equal(notUuid.status, 400);
+  });
+});
+
+describe("HTTP check-in areas: permission before data, CSRF, routing", () => {
+  test("signed out, member, expert, staff without MFA and staff without module:edit: no store method runs", async () => {
+    const h = await httpHarness();
+    const member = await h.user("member.areas.modules@curesoullife.test", null, false);
+    const expert = await h.user("expert.areas.modules@curesoullife.test", "expert", true);
+    const staffNoMfa = await h.user("staff.nomfa.areas.modules@curesoullife.test", "staff", false);
+    const staff = await h.user("staff.noedit.areas.modules@curesoullife.test", "staff", true);
+    h.calls.length = 0;
+    const id = "11111111-1111-4111-8111-111111111111";
+    for (const action of ["get_checkin_areas", "set_checkin_areas"]) {
+      const body = { action, id, areas: ["rest"] };
+      assert.equal((await h.call({ method: "POST", body })).status, 401, action);
+      for (const token of [member, expert, staffNoMfa]) {
+        assert.equal((await h.call({ method: "POST", token, body })).status, 403, action);
+      }
+    }
+    const saved = roles.PERMISSIONS["module:edit"];
+    roles.PERMISSIONS["module:edit"] = ["admin"];
+    try {
+      for (const action of ["get_checkin_areas", "set_checkin_areas"]) {
+        const result = await h.call({ method: "POST", token: staff, body: { action, id, areas: ["rest"] } });
+        assert.equal(result.status, 403, action);
+        assert.equal(result.body.error, "forbidden");
+      }
+    } finally {
+      roles.PERMISSIONS["module:edit"] = saved;
+    }
+    assert.deepEqual(h.calls, [], "no store method may run before the permission check");
+  });
+
+  test("staff with MFA: CSRF required, set then get, no-store, bad values refused", async () => {
+    const h = await httpHarness();
+    const staff = await h.user("staff.areas.modules@curesoullife.test", "staff", true);
+    const created = await h.call({ method: "POST", token: staff, body: { action: "create", fields: { title: "zz Areas HTTP", language: "en" } } });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const id = created.body.module.id;
+    h.calls.length = 0;
+
+    const noCsrf = await h.call({ method: "POST", token: staff, csrf: false, body: { action: "set_checkin_areas", id, areas: ["rest"] } });
+    assert.equal(noCsrf.status, 403);
+    assert.equal(h.calls.includes("replaceCheckinAreaRowsForModule"), false);
+
+    const set = await h.call({ method: "POST", token: staff, body: { action: "set_checkin_areas", id, areas: ["rest", "decisions"] } });
+    assert.equal(set.status, 200, JSON.stringify(set.body));
+    assert.match(String(set.headers["cache-control"]), /no-store/);
+    assert.deepEqual(set.body.areas, ["rest", "decisions"]);
+
+    for (const query of [{ path: ["modules"] }, { path: "modules" }, {}]) {
+      const got = await h.call({ method: "POST", token: staff, url: "/api/admin/modules", query, body: { action: "get_checkin_areas", id } });
+      assert.equal(got.status, 200, JSON.stringify(query));
+      assert.deepEqual(got.body.areas, ["rest", "decisions"]);
+      assert.match(String(got.headers["cache-control"]), /no-store/);
+    }
+
+    const bad = await h.call({ method: "POST", token: staff, body: { action: "set_checkin_areas", id, areas: ["rest", "worry"] } });
+    assert.equal(bad.status, 400);
+    assert.equal(bad.body.error, "invalid_area");
+    assert.deepEqual(checkinRowsFor(h.store, created.body.module.slug), ["checkin_module|checkin:decisions", "checkin_module|checkin:rest"]);
   });
 });

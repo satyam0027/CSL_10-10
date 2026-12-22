@@ -397,6 +397,26 @@
           </fieldset>
         </form>
 
+        <section class="admin-part admin-checkin-areas" data-checkin-areas aria-labelledby="admin-checkin-areas-title">
+          <h3 id="admin-checkin-areas-title">Check-in areas</h3>
+          <p class="app-note">After a Life Reset Check-in, a signed-in member sees up to 3 modules for the one area their result emphasises (the area they chose to focus on, otherwise their highest-scored area). Only published modules they have not completed are shown. Tick the areas this module fits. These are saved on their own, not with the fields above.</p>
+          <fieldset class="admin-choice-group" data-checkin-area-options>
+            <legend>Suggest this module for</legend>
+            <label class="admin-choice"><input type="checkbox" name="checkin_areas" value="thinking"> Thinking Patterns</label>
+            <label class="admin-choice"><input type="checkbox" name="checkin_areas" value="emotional"> Emotional Patterns</label>
+            <label class="admin-choice"><input type="checkbox" name="checkin_areas" value="rest"> Rest and Energy</label>
+            <label class="admin-choice"><input type="checkbox" name="checkin_areas" value="relationships"> Relationships and Personal Boundaries</label>
+            <label class="admin-choice"><input type="checkbox" name="checkin_areas" value="intention"> Intention to Action</label>
+            <label class="admin-choice"><input type="checkbox" name="checkin_areas" value="decisions"> Decisions and Direction</label>
+          </fieldset>
+          <span class="admin-action">
+            <button type="button" class="app-btn" data-checkin-areas-save>Save check-in areas</button>
+            <span class="admin-action-reason" data-checkin-areas-reason hidden></span>
+          </span>
+          <p class="app-note" data-checkin-areas-status role="status" aria-live="polite"></p>
+          <p class="admin-error" data-checkin-areas-error role="alert"></p>
+        </section>
+
         <section class="admin-revisions" aria-labelledby="admin-revisions-title">
           <h3 id="admin-revisions-title">Revision history</h3>
           <p class="app-note" data-revisions-empty>No revisions yet. A revision is saved when the module is submitted, published, unpublished, or edited while published.</p>

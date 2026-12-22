@@ -1,10 +1,11 @@
 "use strict";
 
 /**
- * Rule-based Today + Recommended for You.
+ * Rule-based Today + Recommended for You, and the check-in "Learn more" modules.
  * Uses featured_schedule, recommendation_map, interests, recent activity tags,
  * and (only with assessment_processing consent) assessment insight tags.
  * No external AI. Never diagnoses or promises treatment.
+ * Learning items are suggested only as published free_member modules.
  */
 
 const onboardingSuggestions = require("../../js/onboarding-suggestions.js");
@@ -12,6 +13,20 @@ const {
   memberMayOpenPractice,
   practiceHref
 } = require("./practice-visibility");
+const { DOMAIN_ORDER, emphasisedArea, areaName } = require("./checkin-result");
+const {
+  createLearningLibraryService,
+  isMemberModule,
+  moduleHref,
+  LIBRARY_LIMIT,
+  MAX_SUGGESTED_MODULES
+} = require("./learning-library-service");
+
+/** The six check-in areas a module can be mapped to (recommendation_map 'checkin:<area>'). */
+const CHECKIN_AREAS = DOMAIN_ORDER.slice();
+const CHECKIN_SOURCE_PREFIX = "checkin:";
+const CHECKIN_MAP_KEY = "checkin_module";
+const CHECKIN_TARGET_LIMIT = 60;
 
 const DISCLAIMER =
   "Suggestions are learning ideas from your interests and activity. They are not a diagnosis, medical advice or a treatment plan.";
@@ -100,17 +115,28 @@ function summarizePractice(row, member, signedIn) {
   };
 }
 
+/** Card fields only, and only for a published free_member module. */
 function summarizeLearning(row) {
-  if (!row || row.is_published === false) return null;
+  if (!isMemberModule(row)) return null;
+  const minutes = Number(row.estimated_minutes);
   return {
     id: row.id,
     slug: row.slug,
-    title: row.title,
-    summary: row.summary || null,
-    item_kind: row.item_kind || "article",
-    href: "/app/learn/",
-    tags: tagsFromMetadata(row.metadata)
+    title: row.title || "",
+    item_kind: "module",
+    language: row.language === "hi" ? "hi" : "en",
+    estimated_minutes: Number.isInteger(minutes) && minutes > 0 ? minutes : null,
+    duration_label: Number.isInteger(minutes) && minutes > 0 ? minutes + " min" : null,
+    href: moduleHref(row.slug)
   };
+}
+
+function checkinSourceValue(area) {
+  return CHECKIN_AREAS.indexOf(area) === -1 ? null : CHECKIN_SOURCE_PREFIX + area;
+}
+
+function isCheckinSource(value) {
+  return String(value || "").toLowerCase().indexOf(CHECKIN_SOURCE_PREFIX) === 0;
 }
 
 function itemKey(kind, item) {
@@ -250,7 +276,7 @@ function reasonForMapRow(row, signals) {
   return "map";
 }
 
-async function resolveTargetItem(store, row, member, signedIn) {
+async function resolveTargetItem(store, row, member, signedIn, modulesBySlug) {
   if (!row) return null;
   if (row.target_kind === "practice" && store.getPracticeBySlug) {
     const p = await safe(function () {
@@ -259,14 +285,33 @@ async function resolveTargetItem(store, row, member, signedIn) {
     const item = summarizePractice(p, member, signedIn);
     return item ? { kind: "practice", item: item } : null;
   }
-  if (row.target_kind === "learning_item" && store.getLearningItemBySlug) {
-    const l = await safe(function () {
-      return store.getLearningItemBySlug(row.target_ref);
-    }, null);
-    const item = summarizeLearning(l);
+  if (row.target_kind === "learning_item") {
+    const index = await modulesBySlug();
+    const item = summarizeLearning(index.get(String(row.target_ref || "")));
     return item ? { kind: "learning_item", item: item } : null;
   }
   return null;
+}
+
+/**
+ * Published free_member modules by slug, read once per request (the store query
+ * applies the rule). listIndex, when given, is a reader shared with Home's other cards.
+ */
+function moduleIndexLoader(store, listIndex) {
+  let index = null;
+  return async function () {
+    if (index) return index;
+    const rows = await safe(function () {
+      if (listIndex) return listIndex(LIBRARY_LIMIT);
+      return store.listPublishedModuleIndex ? store.listPublishedModuleIndex(LIBRARY_LIMIT) : [];
+    }, []);
+    index = new Map(
+      (rows || []).filter(isMemberModule).map(function (m) {
+        return [m.slug, m];
+      })
+    );
+    return index;
+  };
 }
 
 /**
@@ -383,6 +428,7 @@ async function buildRecommendations(store, opts) {
       : [];
   }, []);
 
+  const modulesBySlug = moduleIndexLoader(store, opts && opts.listPublishedModuleIndex);
   const scored = [];
   for (let i = 0; i < (mapRows || []).length; i += 1) {
     const row = mapRows[i];
@@ -391,6 +437,8 @@ async function buildRecommendations(store, opts) {
     const value = String(row.source_value || "")
       .trim()
       .toLowerCase();
+    // Check-in area rows belong to the check-in result's "Learn more" only.
+    if (isCheckinSource(value)) continue;
 
     let include = false;
     if (signals.hasInterests || allTags.length) {
@@ -408,7 +456,7 @@ async function buildRecommendations(store, opts) {
     // and skip personal interest/tag rows that did not match.
     if (!include) continue;
 
-    const resolved = await resolveTargetItem(store, row, member, signedIn);
+    const resolved = await resolveTargetItem(store, row, member, signedIn, modulesBySlug);
     if (!resolved) continue;
     scored.push({
       score: scoreMapRow(row, signals),
@@ -500,10 +548,82 @@ async function buildRecommendations(store, opts) {
   };
 }
 
+function isCheckinModuleTarget(row, source) {
+  return (
+    !!row &&
+    row.is_active === true &&
+    row.source_kind === "tag" &&
+    row.source_value === source &&
+    row.target_kind === "learning_item" &&
+    typeof row.target_ref === "string" &&
+    row.target_ref !== ""
+  );
+}
+
+/**
+ * Check-in result "Learn more": up to 3 modules mapped to one check-in area
+ * (recommendation_map tag 'checkin:<area>' -> learning_item slug), for a
+ * signed-in member. The area is the only input from the check-in; answers
+ * are never read here. Nothing is stored. Returns null when nothing matches.
+ */
+async function checkinLearnMore(store, opts) {
+  const userId = opts && opts.userId;
+  const area = opts && typeof opts.area === "string" ? opts.area : "";
+  const source = checkinSourceValue(area);
+  if (!userId || !source || !store || !store.listCheckinModuleTargets) return null;
+  const rows = await store.listCheckinModuleTargets([source], CHECKIN_TARGET_LIMIT);
+  const ranked = (rows || [])
+    .filter(function (row) {
+      return isCheckinModuleTarget(row, source);
+    })
+    .map(function (row) {
+      return { slug: row.target_ref, weight: Number(row.weight) || 0 };
+    });
+  if (!ranked.length) return null;
+  const modules = await createLearningLibraryService(store).suggestedModulesForMember(
+    userId,
+    ranked,
+    MAX_SUGGESTED_MODULES
+  );
+  if (!modules.length) return null;
+  return {
+    area: { key: area, name: (opts && opts.areaName) || null },
+    modules: modules
+  };
+}
+
+/**
+ * Adds learn_more to a public check-in result for a signed-in member, and
+ * drops those modules from the general suggestions so none shows twice.
+ * Without a match the result is left exactly as it was (no learn_more key).
+ */
+async function attachCheckinLearnMore(result, store, userId) {
+  if (!result || !userId) return result;
+  const area = emphasisedArea(result);
+  if (!area) return result;
+  const learnMore = await checkinLearnMore(store, { userId: userId, area: area, areaName: areaName(result, area) });
+  if (!learnMore) return result;
+  const shown = learnMore.modules.map(function (m) {
+    return m.slug;
+  });
+  result.learn_more = learnMore;
+  result.recommendations = (result.recommendations || []).filter(function (r) {
+    return !(r && r.kind === "lesson" && shown.indexOf(r.slug) !== -1);
+  });
+  return result;
+}
+
 module.exports = {
   DISCLAIMER,
+  attachCheckinLearnMore,
   MIN_RECOMMENDATIONS,
   MAX_RECOMMENDATIONS,
+  CHECKIN_AREAS,
+  CHECKIN_SOURCE_PREFIX,
+  CHECKIN_MAP_KEY,
+  checkinSourceValue,
+  checkinLearnMore,
+  summarizeLearning,
   tagsFromMetadata,
   safeInsightTags,
   collectInterestSignals,

@@ -115,8 +115,70 @@
     safety: root.querySelector("[data-result-safety]"),
     report: root.querySelector("[data-result-report]"),
     save: root.querySelector("[data-result-save]"),
-    continueBtn: root.querySelector("[data-result-continue]")
+    continueBtn: root.querySelector("[data-result-continue]"),
+    learn: root.querySelector("[data-result-learn]")
   };
+
+  var MODULE_HREF_RE = /^\/app\/learn\/module\/\?m=[A-Za-z0-9%_-]+$/;
+  var LEARN_AREAS = ["thinking", "emotional", "rest", "relationships", "intention", "decisions"];
+
+  function learnLabel(key, fallback) {
+    var el = els.learn && els.learn.querySelector('[data-result-learn-i18n] [data-i18n="' + key + '"]');
+    var text = el && el.textContent ? el.textContent.trim() : "";
+    return text || fallback;
+  }
+
+  function uiLang() {
+    var lang = document.documentElement.getAttribute("data-ui-lang") || document.documentElement.getAttribute("lang") || "en";
+    return lang.indexOf("hi") === 0 ? "hi" : "en";
+  }
+
+  // "Learn more about this area": only the area name explains why, never the answers.
+  function renderLearnMore(learnMore) {
+    if (!els.learn) return;
+    var list = els.learn.querySelector("[data-result-learn-list]");
+    var because = els.learn.querySelector("[data-result-learn-because]");
+    if (list) list.textContent = "";
+    var modules = (learnMore && Array.isArray(learnMore.modules) ? learnMore.modules : []).filter(function (m) {
+      return m && m.title && MODULE_HREF_RE.test(String(m.href || ""));
+    });
+    var area = learnMore && learnMore.area ? learnMore.area : {};
+    if (!list || !modules.length || LEARN_AREAS.indexOf(area.key) === -1) {
+      els.learn.hidden = true;
+      return;
+    }
+    var areaLabel = learnLabel("checkinLearn.area." + area.key, area.name || area.key);
+    var areaText = uiLang() === "hi" ? areaLabel : area.name || areaLabel;
+    if (because) {
+      because.textContent = learnLabel("checkinLearn.because", "Because you looked at: {area}").replace("{area}", areaText);
+    }
+    modules.slice(0, 3).forEach(function (m) {
+      var li = document.createElement("li");
+      var a = document.createElement("a");
+      a.className = "checkin-learn-card";
+      a.href = m.href;
+      var title = document.createElement("span");
+      title.className = "checkin-learn-title";
+      title.setAttribute("lang", m.language === "hi" ? "hi" : "en");
+      title.textContent = m.title;
+      a.appendChild(title);
+      var bits = [];
+      var domain = m.knowledge_domain || null;
+      if (domain) {
+        var domainTitle = uiLang() === "hi" && domain.title_hi ? domain.title_hi : domain.title_en;
+        if (domainTitle) bits.push(domainTitle);
+      }
+      if (m.estimated_minutes) bits.push(learnLabel("learn.minutes", "{n} min").replace("{n}", String(m.estimated_minutes)));
+      bits.push(learnLabel("contentLang." + (m.language === "hi" ? "hi" : "en"), m.language === "hi" ? "Hindi" : "English"));
+      var meta = document.createElement("span");
+      meta.className = "checkin-learn-meta";
+      meta.textContent = bits.join(" · ");
+      a.appendChild(meta);
+      li.appendChild(a);
+      list.appendChild(li);
+    });
+    els.learn.hidden = false;
+  }
 
   function setStatus(msg) {
     if (els.status) els.status.textContent = msg || "";
@@ -233,6 +295,8 @@
         return li;
       }
     );
+
+    renderLearnMore(result.learn_more);
 
     renderList(
       els.resources,

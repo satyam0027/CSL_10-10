@@ -302,6 +302,15 @@ Please review wording, formality, product names left in English, and regional va
 | checkin.factAccess | पहुँच: निःशुल्क |
 | checkin.factPay | भुगतान स्क्रीन: कभी नहीं |
 | checkin.factStatus | स्थिति: जल्द आ रहा है |
+| checkinLearn.title | इस क्षेत्र के बारे में और जानें |
+| checkinLearn.because | क्योंकि आपने यह क्षेत्र देखा: {area} |
+| checkinLearn.note | वैकल्पिक अधिगम मॉड्यूल। ये निदान या चिकित्सा सलाह नहीं हैं। |
+| checkinLearn.area.thinking | विचार पैटर्न |
+| checkinLearn.area.emotional | भावनात्मक पैटर्न |
+| checkinLearn.area.rest | विश्राम और ऊर्जा |
+| checkinLearn.area.relationships | रिश्ते और व्यक्तिगत सीमाएँ |
+| checkinLearn.area.intention | इरादे से कार्य तक |
+| checkinLearn.area.decisions | निर्णय और दिशा |
 | experts.title | विशेषज्ञ |
 | experts.heading | योग और आयुर्वेद |
 | experts.blurb | विशेषज्ञ सत्यापन के बाद निःशुल्क प्रारंभिक मार्गदर्शन। बुकिंग कभी अनिवार्य नहीं। |
@@ -456,3 +465,4 @@ Review checklist:
 4. Confirm Devanagari punctuation and · separators.
 5. DRAFT COPY (Part 7 Step 5 module page): `learnModule.perspectiveNote` (shown when a module is labelled Ancient wisdom, Philosophical interpretation or Founder perspective) and `learnModule.generalNote` (shown on every module). Both the English and the Hindi wording need Sarvesh's approval before production.
 6. Part 7 Step 6: `progress.learningModules` now means modules the member marked as completed (was "Learning modules" opened or started). New Saved, learning history and Home "Continue learning" strings are listed under dashboard.* and progress.*.
+7. Part 7 Step 7: check-in result "Learn more" strings are listed under checkinLearn.*. The six area names should match the Hindi area labels used on the check-in itself; the wording must stay neutral (only the area name, never a reason about the person).

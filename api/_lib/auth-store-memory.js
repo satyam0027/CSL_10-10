@@ -1606,7 +1606,12 @@ function createMemoryAuthStore() {
       const map = this._learningItems || (this._learningItems = new Map());
       return Array.from(map.values())
         .filter(function (row) {
-          return row.is_published !== false;
+          return (
+            row.item_kind === "module" &&
+            row.publication_status === "published" &&
+            row.is_published === true &&
+            row.access_level === "free_member"
+          );
         })
         .sort(function (a, b) {
           return String(b.created_at || "").localeCompare(String(a.created_at || ""));
@@ -1969,6 +1974,92 @@ function createMemoryAuthStore() {
       };
       map.set(key, next);
       return { ...next };
+    },
+
+    async listCheckinModuleTargets(sourceValues, limit) {
+      const map = this._recommendationMap || (this._recommendationMap = new Map());
+      if (!Array.isArray(sourceValues) || !sourceValues.length) return [];
+      return Array.from(map.values())
+        .filter(function (row) {
+          return (
+            row.is_active === true &&
+            row.source_kind === "tag" &&
+            row.target_kind === "learning_item" &&
+            sourceValues.indexOf(row.source_value) !== -1
+          );
+        })
+        .sort(function (a, b) {
+          return (b.weight || 0) - (a.weight || 0);
+        })
+        .slice(0, limit || 60)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async listCheckinAreaRowsForModule(slug, sourceValues) {
+      const map = this._recommendationMap || (this._recommendationMap = new Map());
+      if (!slug || !Array.isArray(sourceValues) || !sourceValues.length) return [];
+      return Array.from(map.values())
+        .filter(function (row) {
+          return (
+            row.source_kind === "tag" &&
+            row.target_kind === "learning_item" &&
+            row.target_ref === slug &&
+            sourceValues.indexOf(row.source_value) !== -1
+          );
+        })
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async replaceCheckinAreaRowsForModule(slug, opts) {
+      const map = this._recommendationMap || (this._recommendationMap = new Map());
+      const wanted = opts.sourceValues;
+      const current = await this.listCheckinAreaRowsForModule(slug, opts.allSourceValues);
+      const now = new Date().toISOString();
+      wanted.forEach(function (value) {
+        const key = [opts.mapKey, "tag", value, "learning_item", slug].join("|");
+        const existing = map.get(key) || {};
+        map.set(key, {
+          id: existing.id || "rec-" + key,
+          map_key: opts.mapKey,
+          source_kind: "tag",
+          source_value: value,
+          target_kind: "learning_item",
+          target_ref: slug,
+          weight: existing.weight || 0,
+          is_active: true,
+          metadata: existing.metadata || {},
+          updated_at: now,
+          created_at: existing.created_at || now
+        });
+      });
+      const stale = current.filter(function (row) {
+        return !(row.map_key === opts.mapKey && wanted.indexOf(row.source_value) !== -1);
+      });
+      Array.from(map.entries()).forEach(function (entry) {
+        if (
+          stale.some(function (row) {
+            return row.id === entry[1].id;
+          })
+        ) {
+          map.delete(entry[0]);
+        }
+      });
+      const before = [];
+      current.forEach(function (row) {
+        if (row.is_active === true && before.indexOf(row.source_value) === -1) before.push(row.source_value);
+      });
+      return {
+        added: wanted.filter(function (v) {
+          return before.indexOf(v) === -1;
+        }).length,
+        removed: before.filter(function (v) {
+          return wanted.indexOf(v) === -1;
+        }).length
+      };
     },
 
     async deactivateRecommendationMap(match) {

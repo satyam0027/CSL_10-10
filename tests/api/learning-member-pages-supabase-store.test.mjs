@@ -170,12 +170,14 @@ describe("Step 6 Supabase store reads (PostgREST double)", () => {
     });
     assert.equal(payload.sections.continue_learning.mode, "start");
     assert.equal(payload.sections.continue_learning.module.slug, "zz-pub-a");
-    // One Step 6 module index read. The other learning_items read is the older
-    // Part 4 "newest learning" slice (listNewestPublishedLearningItems), unchanged.
-    const learningReads = d.ops.filter((o) => o.table === "learning_items" && o.select !== "*");
-    assert.equal(learningReads.length, 1, learningReads.map((o) => o.select).join(" | "));
-    learningReads.forEach((o) => assert.doesNotMatch(o.select, FORBIDDEN_COLUMNS));
-    assert.ok(d.ops.filter((o) => o.table === "learning_items").length <= 2, "no per-row learning lookups");
+    // One module index read, shared by the Continue card and the recommendations
+    // (Step 7), plus at most the "newest modules" fallback slice. Neither uses "*".
+    const learningReads = d.ops.filter((o) => o.table === "learning_items");
+    assert.ok(learningReads.length >= 1 && learningReads.length <= 2, learningReads.map((o) => o.select).join(" | "));
+    learningReads.forEach((o) => {
+      assert.notEqual(o.select, "*");
+      assert.doesNotMatch(o.select, FORBIDDEN_COLUMNS);
+    });
     d.ops
       .filter((o) => ["learning_items", "content_progress", "recently_viewed", "saved_items"].includes(o.table))
       .forEach((o) => {

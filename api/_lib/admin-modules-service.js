@@ -16,6 +16,9 @@ const {
   MAX_MARKDOWN_LENGTH
 } = require("./learning-markdown");
 const { readImportTable, ALL_COLUMNS: IMPORT_COLUMNS } = require("./module-import-csv");
+const { CHECKIN_AREAS, CHECKIN_MAP_KEY, checkinSourceValue } = require("./recommendations");
+
+const CHECKIN_SOURCE_VALUES = CHECKIN_AREAS.map(checkinSourceValue);
 
 const STATUSES = ["draft", "in_review", "published", "unpublished", "archived"];
 const LANGUAGES = ["en", "hi"];
@@ -1303,6 +1306,71 @@ function createAdminModulesService(deps) {
     return ok({ ok: true, module: adminModuleRow(saved, next) });
   }
 
+  /** Only the six check-in areas; anything else refuses the whole request. */
+  function parseCheckinAreas(raw) {
+    const refuse = deny(
+      400,
+      "invalid_area",
+      "Choose only from the six check-in areas: " + CHECKIN_AREAS.join(", ") + ".",
+      { allowed: CHECKIN_AREAS }
+    );
+    if (!Array.isArray(raw) || raw.length > CHECKIN_AREAS.length) return { error: refuse };
+    for (let i = 0; i < raw.length; i += 1) {
+      if (typeof raw[i] !== "string" || CHECKIN_AREAS.indexOf(raw[i]) === -1) return { error: refuse };
+    }
+    return {
+      value: CHECKIN_AREAS.filter(function (area) {
+        return raw.indexOf(area) !== -1;
+      })
+    };
+  }
+
+  function areasFromRows(rows) {
+    return CHECKIN_AREAS.filter(function (area) {
+      const source = checkinSourceValue(area);
+      return asArray(rows).some(function (row) {
+        return row.is_active === true && row.source_value === source;
+      });
+    });
+  }
+
+  /** Check-in areas this module is suggested for on the check-in result. */
+  async function getCheckinAreas(moduleId) {
+    const loaded = await loadModule(moduleId, null);
+    if (loaded.error) return loaded.error;
+    const rows = await store.listCheckinAreaRowsForModule(loaded.item.slug, CHECKIN_SOURCE_VALUES);
+    return ok({ ok: true, module_id: loaded.item.id, areas: areasFromRows(rows), allowed: CHECKIN_AREAS });
+  }
+
+  /**
+   * Replaces this module's 'checkin:<area>' rows in recommendation_map with the
+   * chosen areas. Other recommendation rows are not touched. Audit: counts only.
+   */
+  async function setCheckinAreas(actor, moduleId, input) {
+    const parsed = parseCheckinAreas(input && input.areas);
+    if (parsed.error) return parsed.error;
+    const loaded = await loadModule(moduleId, null);
+    if (loaded.error) return loaded.error;
+    const item = loaded.item;
+    let counts;
+    try {
+      counts = await store.replaceCheckinAreaRowsForModule(item.slug, {
+        sourceValues: parsed.value.map(checkinSourceValue),
+        allSourceValues: CHECKIN_SOURCE_VALUES,
+        mapKey: CHECKIN_MAP_KEY
+      });
+    } catch (err) {
+      logFailure("checkin_areas_failed", err);
+      throw err;
+    }
+    await auditAction(actor, "module_checkin_areas", item.id, {
+      area_count: parsed.value.length,
+      added_count: counts.added,
+      removed_count: counts.removed
+    });
+    return ok({ ok: true, module_id: item.id, areas: parsed.value });
+  }
+
   async function changeStatus(actor, item, links, opts) {
     const patch = Object.assign({ publication_status: opts.to }, opts.extra || {});
     if (opts.revision) patch.content_version = (Number(item.content_version) || 1) + 1;
@@ -1750,6 +1818,8 @@ function createAdminModulesService(deps) {
     createModule,
     saveModule,
     setLinks,
+    getCheckinAreas,
+    setCheckinAreas,
     submitForReview,
     publish,
     unpublish,
@@ -1768,5 +1838,6 @@ module.exports = {
   EXPERT_TYPES,
   KNOWLEDGE_TYPES,
   EDITABLE_FIELDS,
-  CREATE_FIELDS
+  CREATE_FIELDS,
+  CHECKIN_SOURCE_VALUES
 };

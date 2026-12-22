@@ -11,6 +11,7 @@ const {
   memberMayOpenPractice,
   landingHref
 } = require("./practice-visibility");
+const { isMemberModule, moduleHref } = require("./learning-library-service");
 
 const UNAVAILABLE_RESOURCE_TITLE = "No longer available";
 
@@ -229,7 +230,7 @@ function recommendResources(opts) {
     if (kind === "practice") {
       if (!isPublishedPractice(item)) return null;
       if (!memberMayOpenPractice(opts.member || null, item)) return null;
-    } else if (item.is_published === false) {
+    } else if (!isMemberModule(item)) {
       return null;
     }
     const tags = tagsFromMetadata(item.metadata);
@@ -260,7 +261,7 @@ function recommendResources(opts) {
       href:
         kind === "practice"
           ? "/guided-practices/" + encodeURIComponent(item.slug) + "/"
-          : "/app/learn/",
+          : moduleHref(item.slug),
       score: score
     };
   }
@@ -294,6 +295,20 @@ function recommendResources(opts) {
     });
   });
   return out.slice(0, 6);
+}
+
+const LESSON_COLUMNS =
+  "id,slug,title,summary,metadata,item_kind,publication_status,is_published,access_level";
+
+/** Lessons a result may suggest: published free_member modules (re-checked by isMemberModule). */
+function selectMemberModuleLessons(db) {
+  return db
+    .from("learning_items")
+    .select(LESSON_COLUMNS)
+    .eq("item_kind", "module")
+    .eq("publication_status", "published")
+    .eq("is_published", true)
+    .eq("access_level", "free_member");
 }
 
 function resourceRefsFromItems(items) {
@@ -335,13 +350,13 @@ function refreshSuggestedResources(refs, practices, lessons, member) {
     const kind = ref && ref.kind === "lesson" ? "lesson" : "practice";
     if (kind === "lesson") {
       const lesson = findResourceRow(lessons, ref || {});
-      if (!lesson || lesson.is_published === false) return unavailableResource("lesson");
+      if (!lesson || !isMemberModule(lesson)) return unavailableResource("lesson");
       return {
         kind: "lesson",
         slug: lesson.slug,
         title: lesson.title,
         summary: lesson.summary || null,
-        href: "/app/learn/",
+        href: moduleHref(lesson.slug),
         available: true
       };
     }
@@ -492,13 +507,47 @@ function buildPublicResult(opts) {
   };
 }
 
+/**
+ * The one area a result emphasises: the area picked in question 31, otherwise
+ * the highest scored area (ties keep DOMAIN_ORDER), the same order
+ * recommendResources uses. Reads option values and scores only.
+ */
+function emphasisedArea(result) {
+  const prefs = (result && result.preferences) || {};
+  const chosen = Q31_TO_DOMAIN[prefs.priority_area];
+  if (chosen) return chosen;
+  let best = null;
+  ((result && result.domains) || []).forEach(function (d) {
+    if (!d || d.status !== "scored" || DOMAIN_ORDER.indexOf(d.domain_key) === -1) return;
+    const score = Number(d.score_display);
+    if (!Number.isFinite(score) || score <= 0) return;
+    if (!best || score > best.score) best = { key: d.domain_key, score: score };
+  });
+  return best ? best.key : null;
+}
+
+/** Display name of an area: the result's approved label, else the fallback. */
+function areaName(result, key) {
+  const domains = (result && result.domains) || [];
+  for (let i = 0; i < domains.length; i += 1) {
+    if (domains[i] && domains[i].domain_key === key && domains[i].name) return String(domains[i].name);
+  }
+  return DOMAIN_FALLBACK_NAMES[key] || null;
+}
+
 module.exports = {
   DOMAIN_ORDER,
+  DOMAIN_FALLBACK_NAMES,
+  Q31_TO_DOMAIN,
+  emphasisedArea,
+  areaName,
   SAFETY_MESSAGE,
   buildPublicResult,
   buildPublicDomains,
   selectObservations,
   recommendResources,
+  selectMemberModuleLessons,
+  LESSON_COLUMNS,
   resourceRefsFromItems,
   refreshSuggestedResources,
   resourcesNeedRefresh,

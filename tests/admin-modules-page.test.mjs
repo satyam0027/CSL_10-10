@@ -644,7 +644,7 @@ describe("admin modules page: saving", () => {
     dimBoxes[1].dispatchEvent(makeEvent("change"));
     page.q('[data-module-action="save"]').click();
     await tick();
-    const posts = page.calls.filter((c) => c[0] === "POST");
+    const posts = page.calls.filter((c) => c[0] === "POST" && c[1] !== "get_checkin_areas");
     assert.deepEqual(posts.map((c) => c[1]), ["save", "set_links"]);
     assert.equal(posts[0][2].expected_updated_at, "2026-12-19T10:00:00.000Z");
     assert.equal(posts[0][2].fields.summary, "New summary");
@@ -974,5 +974,91 @@ describe("admin modules page: CSV import", () => {
     chooseFile(page, fakeFile("module-import-test-good.csv", GOOD_CSV));
     await clickAndWait(page, "[data-import-check]");
     assert.equal(page.q("[data-import-summary]").textContent, "Nothing to import: every row is already imported.");
+  });
+});
+
+describe("admin modules page: check-in areas (Part 7 Step 7)", () => {
+  const AREA_VALUES = ["thinking", "emotional", "rest", "relationships", "intention", "decisions"];
+
+  function areasPost(over) {
+    return (action, body) => {
+      if (over && over[action]) return over[action](body);
+      if (action === "get_checkin_areas") return ok({ module_id: MODULE_ID, areas: ["rest"], allowed: AREA_VALUES });
+      if (action === "set_checkin_areas") {
+        const sent = plain(body.areas);
+        return ok({ module_id: MODULE_ID, areas: AREA_VALUES.filter((a) => sent.includes(a)) });
+      }
+      return ok({ module: moduleRow() });
+    };
+  }
+
+  const boxes = (page) => page.qa('[data-checkin-area-options] input[name="checkin_areas"]');
+
+  test("six English checkboxes; opening a module loads its areas", async () => {
+    const page = await mountPage({ post: areasPost() });
+    await page.openFirst();
+    assert.deepEqual(boxes(page).map((b) => b.getAttribute("value")), AREA_VALUES);
+    assert.match(page.q("[data-checkin-areas]").textContent, /Thinking Patterns[\s\S]*Decisions and Direction/);
+    const call = page.calls.find((c) => c[1] === "get_checkin_areas");
+    assert.deepEqual(plain(call[2]), { id: MODULE_ID });
+    assert.deepEqual(boxes(page).filter((b) => b.checked).map((b) => b.getAttribute("value")), ["rest"]);
+    assert.equal(boxes(page).every((b) => !b.disabled), true);
+    assert.equal(page.q("[data-checkin-areas-save]").disabled, false);
+    assert.equal(page.q("[data-checkin-areas-reason]").hidden, true);
+  });
+
+  test("Save sends only the ticked areas, says so in place, and does not touch the module form", async () => {
+    const page = await mountPage({ post: areasPost() });
+    await page.openFirst();
+    boxes(page)[0].checked = true;
+    page.q("[data-checkin-areas-save]").click();
+    await tick();
+    const call = page.calls.find((c) => c[1] === "set_checkin_areas");
+    assert.deepEqual(plain(call[2]), { id: MODULE_ID, areas: ["thinking", "rest"] });
+    assert.equal(page.q("[data-checkin-areas-status]").textContent, "Check-in areas saved (2 selected).");
+    assert.equal(page.q("[data-checkin-areas-error]").textContent, "");
+    assert.equal(page.q("[data-unsaved]").hidden, true, "the module form is not marked unsaved");
+    assert.equal(page.calls.some((c) => c[1] === "save"), false);
+
+    boxes(page).forEach((b) => (b.checked = false));
+    page.q("[data-checkin-areas-save]").click();
+    await tick();
+    assert.equal(page.q("[data-checkin-areas-status]").textContent, "Check-in areas saved. This module is not suggested for any area.");
+  });
+
+  test("a refused save shows the server message; a 403 says module:edit is needed without hiding the editor", async () => {
+    const refused = await mountPage({
+      post: areasPost({ set_checkin_areas: () => fail(400, { error: "invalid_area", message: "Choose only from the six check-in areas." }) })
+    });
+    await refused.openFirst();
+    refused.q("[data-checkin-areas-save]").click();
+    await tick();
+    assert.equal(refused.q("[data-checkin-areas-error]").textContent, "Choose only from the six check-in areas.");
+    assert.equal(refused.q("[data-checkin-areas-status]").textContent, "");
+
+    const forbidden = await mountPage({ post: areasPost({ set_checkin_areas: () => fail(403, { error: "forbidden" }) }) });
+    await forbidden.openFirst();
+    forbidden.q("[data-checkin-areas-save]").click();
+    await tick();
+    assert.equal(forbidden.q("[data-checkin-areas-error]").textContent, "You need module:edit permission to see or change check-in areas.");
+    assert.equal(forbidden.q("[data-edit-view]").hidden, false);
+    assert.equal(forbidden.q("[data-admin-gate]").hidden, true);
+
+    const ended = await mountPage({ post: areasPost({ get_checkin_areas: () => fail(401, { error: "unauthorized" }) }) });
+    await ended.openFirst();
+    assert.equal(ended.q("[data-admin-gate]").hidden, false);
+  });
+
+  test("without module:edit the areas are disabled with a reason and are not requested", async () => {
+    const page = await mountPage({ post: areasPost(), permissions: { edit: false, review: true, publish: true } });
+    await page.openFirst();
+    assert.equal(page.calls.some((c) => c[1] === "get_checkin_areas"), false);
+    assert.equal(boxes(page).every((b) => b.disabled), true);
+    assert.equal(page.q("[data-checkin-areas-save]").disabled, true);
+    assert.equal(page.q("[data-checkin-areas-reason]").hidden, false);
+    assert.equal(page.q("[data-checkin-areas-reason]").textContent, "You need module:edit permission to see or change check-in areas.");
+    page.q("[data-checkin-areas-save]").click();
+    await tick();
+    assert.equal(page.calls.some((c) => c[1] === "set_checkin_areas"), false);
   });
 });

@@ -9,7 +9,7 @@ const {
   DEFAULT_CAPTION,
   DEFAULT_OPTION_SCORES
 } = require("./checkin-scoring");
-const { buildPublicResult } = require("./checkin-result");
+const { buildPublicResult, selectMemberModuleLessons } = require("./checkin-result");
 const {
   filterPublishedOpenPractices,
   loadPracticeAccessMember
@@ -1149,10 +1149,7 @@ function createCheckinService(deps) {
     const member = await loadPracticeAccessMember(db, options.userId || attempt.user_id || null);
     const openPractices = filterPublishedOpenPractices(practices || [], member);
 
-    const { data: lessons } = await db
-      .from("learning_items")
-      .select("id, slug, title, summary, is_published, metadata, item_kind")
-      .eq("is_published", true);
+    const { data: lessons } = await selectMemberModuleLessons(db);
 
     const { data: pricing } = await db
       .from("report_pricing")

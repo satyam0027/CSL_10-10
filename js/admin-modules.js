@@ -104,6 +104,7 @@
   var IMPORT_NOT_TEXT = "This does not look like a CSV text file. In your spreadsheet choose Save As, then CSV UTF-8.";
   var IMPORT_NOT_UTF8 = "The file is not UTF-8 text. In your spreadsheet choose Save As, then CSV UTF-8, and try again.";
   var GATE_MESSAGE = "Sign in with a staff account that can edit learning modules. Staff accounts need MFA.";
+  var AREAS_NEED_EDIT = "You need module:edit permission to see or change check-in areas.";
 
   function $(scope, sel) {
     return scope ? scope.querySelector(sel) : null;
@@ -561,7 +562,8 @@
       busy: false,
       pendingSecret: null,
       importText: null,
-      importBusy: false
+      importBusy: false,
+      areasBusy: false
     };
 
     var status = $(root, "[data-admin-status]");
@@ -1002,6 +1004,91 @@
       showView("edit");
       renderEditor(data.module, data.revisions);
       say((message || "") + optionsNote);
+      await loadCheckinAreas(data.module.id);
+    }
+
+    // ---- check-in areas (saved separately from the module form) ----
+
+    var areasBox = $(root, "[data-checkin-area-options]");
+    var areasStatus = $(root, "[data-checkin-areas-status]");
+    var areasError = $(root, "[data-checkin-areas-error]");
+
+    function areaInputs() {
+      return $$(areasBox, 'input[name="checkin_areas"]');
+    }
+
+    function setAreasEnabled(on) {
+      areaInputs().forEach(function (el) {
+        el.disabled = !on;
+      });
+      var btn = $(root, "[data-checkin-areas-save]");
+      if (btn) btn.disabled = !on;
+    }
+
+    function showAreas(areas) {
+      areaInputs().forEach(function (el) {
+        el.checked = areas.indexOf(el.value) !== -1;
+      });
+    }
+
+    function areasFailure(res, fallback) {
+      setText(areasStatus, "");
+      if (res && res.status === 403 && bodyOf(res).error === "forbidden") {
+        setText(areasError, AREAS_NEED_EDIT);
+        return;
+      }
+      if (!authFailure(res, areasError)) setText(areasError, messageOf(res, fallback));
+    }
+
+    async function loadCheckinAreas(id) {
+      setText(areasStatus, "");
+      setText(areasError, "");
+      showAreas([]);
+      setAreasEnabled(false);
+      var canEdit = !!state.permissions.edit;
+      var reason = $(root, "[data-checkin-areas-reason]");
+      setText(reason, canEdit ? "" : AREAS_NEED_EDIT);
+      show(reason, !canEdit);
+      if (!canEdit) return;
+      setText(areasStatus, "Loading check-in areas…");
+      var res = await AuthApi.adminModulesPost("get_checkin_areas", { id: id });
+      if (!state.module || state.module.id !== id) return;
+      if (!okResult(res)) {
+        areasFailure(res, "Could not load the check-in areas.");
+        return;
+      }
+      var areas = bodyOf(res).areas || [];
+      showAreas(areas);
+      setAreasEnabled(true);
+      setText(areasStatus, areas.length ? "" : "Not suggested for any check-in area yet.");
+    }
+
+    async function saveCheckinAreas() {
+      var m = state.module;
+      if (!m || state.areasBusy || !state.permissions.edit) return;
+      state.areasBusy = true;
+      setText(areasError, "");
+      setText(areasStatus, "Saving check-in areas…");
+      try {
+        var res = await AuthApi.adminModulesPost("set_checkin_areas", {
+          id: m.id,
+          areas: checkedValues(areasBox, "checkin_areas")
+        });
+        if (!okResult(res)) {
+          areasFailure(res, "Could not save the check-in areas. Try again.");
+          return;
+        }
+        var saved = bodyOf(res).areas || [];
+        showAreas(saved);
+        setText(
+          areasStatus,
+          saved.length
+            ? "Check-in areas saved (" + saved.length + " selected)."
+            : "Check-in areas saved. This module is not suggested for any area."
+        );
+      } finally {
+        state.areasBusy = false;
+      }
     }
 
     async function reloadModule(message) {
@@ -1296,6 +1383,13 @@
 
     var previewBtn = $(root, "[data-preview]");
     if (previewBtn) previewBtn.addEventListener("click", runPreview);
+
+    var areasSaveBtn = $(root, "[data-checkin-areas-save]");
+    if (areasSaveBtn) {
+      areasSaveBtn.addEventListener("click", function () {
+        if (!areasSaveBtn.disabled) saveCheckinAreas();
+      });
+    }
 
     var reloadBtn = $(root, "[data-reload]");
     if (reloadBtn) {

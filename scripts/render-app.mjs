@@ -910,6 +910,25 @@ function pageBody(route, base) {
         <div data-result-observations></div>
       </section>
 
+      <section class="checkin-result-block checkin-learn" data-result-learn hidden aria-labelledby="checkin-learn-title">
+        <h2 id="checkin-learn-title" data-i18n="checkinLearn.title">Learn more about this area</h2>
+        <p class="checkin-learn-because" data-result-learn-because></p>
+        <ul class="checkin-learn-list" data-result-learn-list></ul>
+        <p class="app-note" data-i18n="checkinLearn.note">Optional learning modules. They are not a diagnosis or medical advice.</p>
+        <div hidden data-result-learn-i18n>
+          <span data-i18n="checkinLearn.because">Because you looked at: {area}</span>
+          <span data-i18n="checkinLearn.area.thinking">Thinking Patterns</span>
+          <span data-i18n="checkinLearn.area.emotional">Emotional Patterns</span>
+          <span data-i18n="checkinLearn.area.rest">Rest and Energy</span>
+          <span data-i18n="checkinLearn.area.relationships">Relationships and Personal Boundaries</span>
+          <span data-i18n="checkinLearn.area.intention">Intention to Action</span>
+          <span data-i18n="checkinLearn.area.decisions">Decisions and Direction</span>
+          <span data-i18n="learn.minutes">{n} min</span>
+          <span data-i18n="contentLang.en">English</span>
+          <span data-i18n="contentLang.hi">Hindi</span>
+        </div>
+      </section>
+
       <section class="checkin-result-block" aria-labelledby="checkin-res-title">
         <h2 id="checkin-res-title">Suggested free practices</h2>
         <div data-result-resources></div>

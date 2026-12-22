@@ -361,8 +361,19 @@ const HISTORY_LIMIT = 50;
 const HISTORY_KEYS = ["slug", "title", "href", "language", "activity", "at"];
 const CONTINUE_MODULE_KEYS = ["slug", "title", "language", "estimated_minutes", "href"];
 const RECENT_MODULE_KEYS = ["slug", "title", "language", "href"];
+const SUGGESTED_MODULE_KEYS = ["slug", "title", "language", "estimated_minutes", "knowledge_domain", "href"];
+const MAX_SUGGESTED_MODULES = 3;
 
-function createLearningLibraryService(store) {
+/**
+ * options.listPublishedModuleIndex lets one request (Home) share a single
+ * module index read between this service and the recommendations.
+ */
+function createLearningLibraryService(store, options) {
+  const listModuleIndex =
+    (options && options.listPublishedModuleIndex) ||
+    function (limit) {
+      return store.listPublishedModuleIndex(limit);
+    };
   async function libraryForMember(user) {
     if (!user || !user.id) {
       return { ok: false, status: 401, body: { ok: false, error: "unauthorized" } };
@@ -567,7 +578,7 @@ function createLearningLibraryService(store) {
   async function loadMemberModules(userId, opts) {
     const o = opts || {};
     const reads = await Promise.all([
-      store.listPublishedModuleIndex(LIBRARY_LIMIT),
+      listModuleIndex(LIBRARY_LIMIT),
       o.progress === false ? [] : store.listLearningProgressForUser(userId, MEMBER_ROWS_LIMIT),
       o.viewed === false ? [] : store.listRecentlyViewedLearningForUser(userId, MEMBER_ROWS_LIMIT),
       o.domains ? store.listKnowledgeDomains() : []
@@ -717,7 +728,7 @@ function createLearningLibraryService(store) {
 
   /** Published free_member modules by id, for the Recently viewed list. */
   async function publishedModuleLinks() {
-    const rows = asArray(await store.listPublishedModuleIndex(LIBRARY_LIMIT)).filter(isMemberModule);
+    const rows = asArray(await listModuleIndex(LIBRARY_LIMIT)).filter(isMemberModule);
     return new Map(
       rows.map(function (m) {
         return [
@@ -728,6 +739,48 @@ function createLearningLibraryService(store) {
     );
   }
 
+  /**
+   * Check-in "Learn more": ranked is [{ slug, weight }]. Returns cards for the
+   * published free_member modules among them that this member has not declared
+   * completed, highest weight first, then library (sequence) order. At most 3.
+   * Card fields only: never lesson text, reviewer or approver data.
+   */
+  async function suggestedModulesForMember(userId, ranked, limit) {
+    const weightOf = new Map();
+    asArray(ranked).forEach(function (r) {
+      if (!r || typeof r.slug !== "string" || !r.slug) return;
+      const w = Number(r.weight) || 0;
+      if (!weightOf.has(r.slug) || w > weightOf.get(r.slug)) weightOf.set(r.slug, w);
+    });
+    if (!userId || !weightOf.size) return [];
+    const max = Math.max(1, Math.min(MAX_SUGGESTED_MODULES, Number(limit) || MAX_SUGGESTED_MODULES));
+    const data = await loadMemberModules(userId, { viewed: false, domains: true });
+    const candidates = data.modules
+      .filter(function (m) {
+        return weightOf.has(m.slug) && isMemberModule(m) && !data.state.declared.has(String(m.id));
+      })
+      .sort(function (a, b) {
+        return weightOf.get(b.slug) - weightOf.get(a.slug) || bySequence(a, b);
+      });
+    const out = [];
+    candidates.slice(0, max).forEach(function (m) {
+      out.push(
+        card(
+          {
+            slug: m.slug,
+            title: m.title || "",
+            language: m.language === "hi" ? "hi" : "en",
+            estimated_minutes: cleanMinutes(m.estimated_minutes),
+            knowledge_domain: domainSummary(data.domainById.get(String(m.knowledge_domain_id))),
+            href: moduleHref(m.slug)
+          },
+          SUGGESTED_MODULE_KEYS
+        )
+      );
+    });
+    return out;
+  }
+
   return {
     libraryForMember: libraryForMember,
     moduleForMember: moduleForMember,
@@ -736,7 +789,8 @@ function createLearningLibraryService(store) {
     continueLearningForMember: continueLearningForMember,
     homeLearningForMember: homeLearningForMember,
     moduleCompletionForMember: moduleCompletionForMember,
-    publishedModuleLinks: publishedModuleLinks
+    publishedModuleLinks: publishedModuleLinks,
+    suggestedModulesForMember: suggestedModulesForMember
   };
 }
 
@@ -757,6 +811,8 @@ module.exports = {
   HISTORY_LIMIT,
   CONTINUE_MODULE_KEYS,
   RECENT_MODULE_KEYS,
+  SUGGESTED_MODULE_KEYS,
+  MAX_SUGGESTED_MODULES,
   memberModuleState,
   moduleHref,
   PROGRESS_STATES,

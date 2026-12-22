@@ -184,6 +184,23 @@
   color: var(--color-deep-green);
 }
 
+.admin-checkin-areas {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.admin-checkin-areas > h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  color: var(--color-deep-green);
+}
+
+.admin-checkin-areas .app-note:empty {
+  display: none;
+}
+
 .admin-block-label {
   display: grid;
   gap: 6px;

@@ -81,6 +81,9 @@ const MEMBER_MODULE_COLUMNS = [
 const MEMBER_MODULE_INDEX_COLUMNS =
   "id,slug,title,language,estimated_minutes,knowledge_domain_id,sequence_number,item_kind,publication_status,is_published,access_level";
 
+const CHECKIN_MAP_COLUMNS = "id,map_key,source_kind,source_value,target_kind,target_ref,weight,is_active";
+const RECOMMENDATION_MAP_CONFLICT = "map_key,source_kind,source_value,target_kind,target_ref";
+
 const MEMBER_MODULE_CARD_COLUMNS =
   "id,slug,module_code,title,summary,language,estimated_minutes,knowledge_domain_id,main_media_kind,knowledge_types,item_kind,publication_status,is_published,access_level,sort_order,sequence_number";
 
@@ -1508,11 +1511,15 @@ function createSupabaseAuthStore(client) {
       return data || [];
     },
 
+    /** Home fallback: newest published free_member modules, list fields only. */
     async listNewestPublishedLearningItems(limit) {
       const { data, error } = await client
         .from("learning_items")
-        .select("*")
+        .select(MEMBER_MODULE_INDEX_COLUMNS)
+        .eq("item_kind", "module")
+        .eq("publication_status", "published")
         .eq("is_published", true)
+        .eq("access_level", "free_member")
         .order("created_at", { ascending: false })
         .limit(limit || 4);
       if (error) throw error;
@@ -1909,6 +1916,98 @@ function createSupabaseAuthStore(client) {
         .single();
       if (error) throw error;
       return data;
+    },
+
+    /** Check-in "Learn more": active tag rows for the given 'checkin:<area>' values pointing at learning items. */
+    async listCheckinModuleTargets(sourceValues, limit) {
+      if (!Array.isArray(sourceValues) || !sourceValues.length) return [];
+      const { data, error } = await client
+        .from("recommendation_map")
+        .select(CHECKIN_MAP_COLUMNS)
+        .eq("is_active", true)
+        .eq("source_kind", "tag")
+        .eq("target_kind", "learning_item")
+        .in("source_value", sourceValues)
+        .order("weight", { ascending: false })
+        .limit(limit || 60);
+      if (error) throw error;
+      return data || [];
+    },
+
+    /** One module's check-in area rows (any map_key, active or not). */
+    async listCheckinAreaRowsForModule(slug, sourceValues) {
+      if (!slug || !Array.isArray(sourceValues) || !sourceValues.length) return [];
+      const { data, error } = await client
+        .from("recommendation_map")
+        .select(CHECKIN_MAP_COLUMNS)
+        .eq("source_kind", "tag")
+        .eq("target_kind", "learning_item")
+        .eq("target_ref", slug)
+        .in("source_value", sourceValues);
+      if (error) throw error;
+      return data || [];
+    },
+
+    /**
+     * Makes the module's check-in rows exactly opts.sourceValues (under opts.mapKey):
+     * upserts those, then deletes this module's other check-in rows by id.
+     * Rows with any other source or target are never touched.
+     */
+    async replaceCheckinAreaRowsForModule(slug, opts) {
+      const all = opts.allSourceValues;
+      const wanted = opts.sourceValues;
+      const current = await this.listCheckinAreaRowsForModule(slug, all);
+      if (wanted.length) {
+        const now = new Date().toISOString();
+        const { error } = await client
+          .from("recommendation_map")
+          .upsert(
+            wanted.map(function (value) {
+              return {
+                map_key: opts.mapKey,
+                source_kind: "tag",
+                source_value: value,
+                target_kind: "learning_item",
+                target_ref: slug,
+                is_active: true,
+                updated_at: now
+              };
+            }),
+            { onConflict: RECOMMENDATION_MAP_CONFLICT }
+          )
+          .select("id");
+        if (error) throw error;
+      }
+      const staleIds = current
+        .filter(function (row) {
+          return !(row.map_key === opts.mapKey && wanted.indexOf(row.source_value) !== -1);
+        })
+        .map(function (row) {
+          return row.id;
+        })
+        .filter(Boolean);
+      if (staleIds.length) {
+        const { error } = await client
+          .from("recommendation_map")
+          .delete()
+          .in("id", staleIds)
+          .eq("source_kind", "tag")
+          .eq("target_kind", "learning_item")
+          .eq("target_ref", slug);
+        if (error) throw error;
+      }
+      const before = [];
+      current.forEach(function (row) {
+        if (row.is_active === true && before.indexOf(row.source_value) === -1) before.push(row.source_value);
+      });
+      return {
+        added: wanted.filter(function (v) {
+          return before.indexOf(v) === -1;
+        }).length,
+        removed: before.filter(function (v) {
+          return wanted.indexOf(v) === -1;
+        }).length
+      };
     },
 
     async deactivateRecommendationMap(match) {

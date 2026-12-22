@@ -62,7 +62,8 @@ export const UNIQUE = {
   saved_items: [["user_id", "item_kind", "item_id"]],
   recently_viewed: [["user_id", "item_kind", "item_id"]],
   content_progress: [["user_id", "content_kind", "content_key"]],
-  member_activity_events: [["user_id", "dedupe_key"]]
+  member_activity_events: [["user_id", "dedupe_key"]],
+  recommendation_map: [["map_key", "source_kind", "source_value", "target_kind", "target_ref"]]
 };
 
 export function createPostgrestDouble() {

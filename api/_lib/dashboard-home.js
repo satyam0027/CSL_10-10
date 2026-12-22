@@ -208,18 +208,6 @@ function summarizePractice(row) {
   };
 }
 
-function summarizeLearning(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    slug: row.slug,
-    title: row.title,
-    summary: row.summary || null,
-    item_kind: row.item_kind || "article",
-    href: "/app/learn/"
-  };
-}
-
 function summarizeProduct(row) {
   if (!row) return null;
   return {
@@ -324,7 +312,14 @@ async function buildHomeDashboard(store, session, nowMs) {
 
   // Everything below depends only on the session and `member`, so it is read in
   // parallel: one round for these reads, one for the per-row lookups after them.
-  const learning = createLearningLibraryService(store);
+  // The Continue learning card and the recommendations share one module index read.
+  let moduleIndexRead = null;
+  function listPublishedModuleIndex(limit) {
+    if (!moduleIndexRead) moduleIndexRead = Promise.resolve(store.listPublishedModuleIndex(limit));
+    return moduleIndexRead;
+  }
+  const sharedIndex = store.listPublishedModuleIndex ? listPublishedModuleIndex : null;
+  const learning = createLearningLibraryService(store, { listPublishedModuleIndex: sharedIndex });
   const reads = await Promise.all([
     safe(function () {
       return resolveTodayPractice(store, today, member, signedIn);
@@ -333,7 +328,8 @@ async function buildHomeDashboard(store, session, nowMs) {
       return buildRecommendations(store, {
         userId: signedIn ? userId : null,
         member: member,
-        weekAgoIso: weekAgoIso
+        weekAgoIso: weekAgoIso,
+        listPublishedModuleIndex: sharedIndex
       });
     }, null),
     signedIn && store.listContentProgressForUser

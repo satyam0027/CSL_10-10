@@ -57,30 +57,37 @@ function seedCatalog(store) {
       }
     ]
   ]);
+  // Learning items are suggested only as published free_member modules (Part 7 Step 7).
+  const module = {
+    item_kind: "module",
+    publication_status: "published",
+    is_published: true,
+    access_level: "free_member",
+    language: "en",
+    estimated_minutes: 8
+  };
   store._learningItems = new Map([
     [
       "l1",
-      {
+      Object.assign({}, module, {
         id: "l1",
         slug: "test-learn-rest",
         title: "Rest Literacy (TEST)",
-        item_kind: "article",
-        is_published: true,
+        sequence_number: 901,
         created_at: now,
         metadata: { tags: ["rest", "learning"] }
-      }
+      })
     ],
     [
       "l2",
-      {
+      Object.assign({}, module, {
         id: "l2",
         slug: "test-learn-nidra-intro",
         title: "Yoga Nidra Intro (TEST)",
-        item_kind: "article",
-        is_published: true,
+        sequence_number: 902,
         created_at: now,
         metadata: { tags: ["sleep", "learning"] }
-      }
+      })
     ]
   ]);
   store._recommendationMap = new Map([

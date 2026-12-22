@@ -6,6 +6,8 @@ const { getRuntime, resolveRequestSession } = require("../../_lib/runtime");
 const { createCheckinService } = require("../../_lib/checkin-service");
 const { createCheckinReportService } = require("../../_lib/checkin-report-service");
 const { CHECKIN_GUEST_COOKIE } = require("../../_lib/checkin-cookie");
+const { attachCheckinLearnMore } = require("../../_lib/recommendations");
+const { safeLog } = require("../../_lib/safe-log");
 const { createClient } = require("@supabase/supabase-js");
 
 function serviceDb(env) {
@@ -115,6 +117,14 @@ async function handler(req, res) {
       }
     } catch (_reportErr) {
       /* free result still returns without detailed report status */
+    }
+    if (userId) {
+      try {
+        await attachCheckinLearnMore(payload, runtime.store, userId);
+      } catch (_learnErr) {
+        // The result still shows; the page simply has no "Learn more" block.
+        safeLog("checkin_result:learn_more_failed", {});
+      }
     }
     if (userId) {
       try {

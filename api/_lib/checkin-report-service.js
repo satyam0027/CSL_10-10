@@ -14,7 +14,8 @@ const {
 const {
   resourceRefsFromItems,
   refreshSuggestedResources,
-  resourcesNeedRefresh
+  resourcesNeedRefresh,
+  selectMemberModuleLessons
 } = require("./checkin-result");
 const { isEntitlementActive } = require("./entitlements");
 const { buildReportDocument } = require("./checkin-report-document");
@@ -218,10 +219,7 @@ function createCheckinReportService(deps) {
       )
       .eq("publication_status", "published");
 
-    const { data: lessons } = await db
-      .from("learning_items")
-      .select("id, slug, title, summary, is_published, metadata, item_kind")
-      .eq("is_published", true);
+    const { data: lessons } = await selectMemberModuleLessons(db);
 
     return {
       questions: questions || [],

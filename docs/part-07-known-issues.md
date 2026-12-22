@@ -188,7 +188,7 @@ These items are accepted as deferred. Do not treat them as closed.
     The figure is now labelled "Modules completed". It counts the member's declared completions of modules that are published now, completed inside the chosen range. For "All time" it equals X in "X of N modules completed". Before Step 6 it counted lesson events and progress rows, including opens. The "X of N" block counts only published `free_member` modules, never shows a fixed 60, and is hidden when N is 0.
 
 59. **Older wildcard selects not changed.**  
-    The Step 6 store read (`listPublishedModuleIndex`) selects 11 named columns, checked against the migrations by the store-double test. Some older Part 3 and 4 member reads that these pages still call use `select("*")`: saved items, recently viewed, content progress, sessions, and Home's "newest learning" slice (`listNewestPublishedLearningItems`). They are server-side only and their output is allow-listed before it reaches the browser. Narrowing them was out of scope for this step.
+    The Step 6 store read (`listPublishedModuleIndex`) selects 11 named columns, checked against the migrations by the store-double test. Some older Part 3 and 4 member reads that these pages still call use `select("*")`: saved items, recently viewed, content progress, sessions, and Home's "newest learning" slice (`listNewestPublishedLearningItems`). They are server-side only and their output is allow-listed before it reaches the browser. Narrowing them was out of scope for this step. (Since Step 7, `listNewestPublishedLearningItems` selects the same 11 named columns and only published `free_member` modules; see point 63.)
 
 60. **What to click on csl-test to see each state.**  
     First apply the Part 7 migrations, then run `--learning-modules` and `--learning-content`, so `zz-lib-understanding` (902), `zz-lib-living` (903, Hindi), `zz-lib-meaning` (904), `zz-lib-relationships` (905) and `zz-lib-future` (906) are published. Then sign in as a synthetic test member.
@@ -207,3 +207,51 @@ These items are accepted as deferred. Do not treat them as closed.
 
 62. **Service worker stamp.**  
     `app/js/app.js`, `app/css/app.css`, `app/i18n/en.json` and `app/i18n/hi.json` are in the SHELL list and changed. `npm run stamp` was run, and `app/sw.js` is now `csl-app-shell-dd03dbad4ce41f1d`. Commit it with this step before any push. `js/progress-page.js` is not in the SHELL list, and `/app/progress` is never cached.
+
+## Step 7: check-in result to module suggestions
+
+63. **Every learning suggestion now uses the published-module rule.**  
+    The check-in result's "Suggested free practices" list, the detailed report's resource list and Home's "Recommended for you" used to accept any `learning_items` row with `is_published` true and linked it to the generic `/app/learn/`. They now accept only modules with `publication_status` published, `is_published` true and `access_level` `free_member` (in the query and again in the code), and link to `/app/learn/module/?m=<slug>`. Older `test-learn-*` articles therefore no longer appear in those lists. A report generated earlier that listed such an article now shows "No longer available" for that line. The library and "Learn" navigation links to `/app/learn/` (Home's Explore card, the onboarding suggestions, the "all done" card) are library links, not item suggestions, and are unchanged.
+
+64. **Learn more is for signed-in members only.**  
+    Module pages are member-only, and skipping completed modules needs the member's identity, so guests see the result without the block (and without any extra database read). The block shows at most 3 modules for one area. That area is the one picked in question 31 ("Which area of your life would you like to work on first right now?"). If the person picked "Not decided yet" or skipped the question, it is the highest-scored area instead, with ties going to the earlier area in the usual order. If every area scores 0 or has too few answers, there is no area and no block. Nothing else from the check-in is used, and there are no typed answers in the check-in.
+
+65. **Nothing new is stored.**  
+    The block is worked out each time the result page loads and is never saved: no new table, no new column, no analytics event, nothing sent to ad platforms. The existing stored report resources are unchanged. The wording names only the area ("Because you looked at: Rest and Energy") and adds "Optional learning modules. They are not a diagnosis or medical advice."
+
+66. **The map lives in `recommendation_map`, set from the admin screen.**  
+    Each ticked area is one row: `map_key` `checkin_module`, `source_kind` `tag`, `source_value` `checkin:<area>`, `target_kind` `learning_item`, `target_ref` the module slug, `weight` 0. Saving replaces that module's `checkin:*` tag rows (whatever their `map_key`) and touches no other row. It adds the new rows first and then deletes the old ones by id, so a failure part-way leaves an extra area, never a missing one (as in point 2). The audit row `module_checkin_areas` holds only `area_count`, `added_count` and `removed_count`. Areas can be set on a module in any status; they only take effect while it is published. Order on the result page: highest weight first (only a seeded row could have a weight), then library sequence. Home's "Recommended for you" ignores `checkin:` rows.
+
+67. **The check-in result route was not run end to end.**  
+    `/api/checkin/result/<id>` builds the result with its own Supabase client, so the tests drive `attachCheckinLearnMore` (the step the route adds) directly, over the Supabase store and a PostgREST double. A Vercel-style routing test checks that the route is still reached at its rewritten address. The route catches any error from the block and still returns the result, logging only `checkin_result:learn_more_failed`. Not tried on csl-test or in a real browser, and it needs the Part 7 migrations there.
+
+68. **What to tick on csl-test, and how to land on each area.**  
+    With the `zz-lib-*` modules seeded and published (point 60), sign in as staff with MFA, open `/app/admin/modules/`, open each module and use "Check-in areas" then "Save check-in areas":
+
+    | Module | Tick |
+    | --- | --- |
+    | `zz-lib-understanding` (902) | Thinking Patterns, Emotional Patterns, Rest and Energy |
+    | `zz-lib-living` (903, Hindi) | Rest and Energy |
+    | `zz-lib-meaning` (904) | Rest and Energy, Intention to Action |
+    | `zz-lib-relationships` (905) | Relationships and Personal Boundaries |
+    | `zz-lib-future` (906) | Decisions and Direction |
+
+    Then sign in as a synthetic test member, take the Life Reset Check-in, and on question 31 choose:
+    - **Thinking** for Thinking Patterns: 902.
+    - **Emotions** for Emotional Patterns: 902.
+    - **Sleep and energy** for Rest and Energy: 902, 903 and 904. Four areas point at Rest only if you also tick it on 906; then still only 3 show, in sequence order.
+    - **Relationships** for Relationships and Personal Boundaries: 905.
+    - **Habits** for Intention to Action: 904.
+    - **Life direction** for Decisions and Direction: 906.
+    - **Not decided yet**: the highest-scored area is used. Answer the Rest questions with "8–14 days" and the others with "Never" to land on Rest.
+
+    To see the other states: mark 902 as completed on its module page and check-in again with Thinking (no block, because nothing is left); unpublish 905 and choose Relationships (no block); sign out and open a result (no block). The Hindi module 903 shows its title in Hindi; switch the app to Hindi to see the block's own labels in Hindi.
+
+69. **Home reads the module index once.**  
+    The Continue learning card and the recommendations now share one published-module index read per Home request, and recommendation targets are looked up in it instead of one `getLearningItemBySlug` call per map row. The "newest modules" fallback is still a separate small read.
+
+70. **Not tried in a real browser.**  
+    The result block and the admin "Check-in areas" section are tested with fake-document tests (cards, links, hostile titles as text, hidden when empty, Hindi labels, save, refusals, 403 and 401, no module:edit). They have not been opened in a real browser, with a screen reader, or on a phone at 320px. The cards use existing variables, 44px minimum height and a visible focus ring.
+
+71. **Service worker stamp.**  
+    `app/css/app.css`, `app/i18n/en.json` and `app/i18n/hi.json` are in the SHELL list and changed. `npm run stamp` was run, and `app/sw.js` is now `csl-app-shell-f5b65867f060845a`. Commit it with this step before any push. `js/checkin-result.js`, the result page HTML and the admin files are not in the SHELL list.
