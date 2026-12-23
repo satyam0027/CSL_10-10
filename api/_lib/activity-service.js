@@ -31,8 +31,47 @@ const { createLearningAnalytics } = require("./learning-analytics-service");
 const DEFAULT_COMPLETION_PERCENT = 90;
 const POSITION_INTERVAL_EVENT = null; // position ticks update content_progress only
 
+// What the browser may send. Everything else is dropped; no browser text is stored.
+const SUBJECT_KINDS = ["practice", "learning_item", "lesson", "dashboard"];
+const SAVE_KINDS = ["practice", "learning_item"];
+const SUBJECT_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const MAX_SUBJECT_KEY = 120;
+const DEDUPE_KEY = /^[A-Za-z0-9_.:-]{1,220}$/;
+const POSITION_REASONS = ["position", "interval", "pause", "seek", "ended", "exit", "complete"];
+/** Event metadata allow-list: whole seconds only, clamped. */
+const EVENT_METADATA_LIMITS = {
+  playback_delta_seconds: { min: 0, max: 3600, missing: 0 },
+  position_seconds: { min: 0, max: 86400, missing: null }
+};
+
 function isEventType(value) {
   return EVENT_TYPES.indexOf(String(value || "")) !== -1;
+}
+
+function rawText(value) {
+  return value == null ? "" : String(value).trim();
+}
+
+/** A slug-shaped key, or "" when it is missing or malformed. */
+function cleanSubjectKey(value) {
+  const key = rawText(value);
+  if (!key || key.length > MAX_SUBJECT_KEY || !SUBJECT_KEY.test(key)) return "";
+  return key;
+}
+
+function eventMetadata(body) {
+  const nested = body && body.metadata && typeof body.metadata === "object" ? body.metadata : {};
+  const out = {};
+  Object.keys(EVENT_METADATA_LIMITS).forEach(function (key) {
+    const limit = EVENT_METADATA_LIMITS[key];
+    const value = body && body[key] != null ? body[key] : nested[key];
+    out[key] = value == null || !Number.isFinite(Number(value)) ? limit.missing : clampInt(value, limit.min, limit.max);
+  });
+  return out;
+}
+
+function validationError(fields) {
+  return { ok: false, status: 422, body: { ok: false, error: "validation", fields: fields } };
 }
 
 function clampInt(value, min, max) {
@@ -81,10 +120,10 @@ function createActivityService(deps) {
     return clampInt(raw, 1, 100);
   }
 
-  function buildDedupeKey(eventType, body) {
-    const provided = String((body && body.dedupe_key) || "").trim();
-    if (provided) return provided.slice(0, 220);
-    const subject = String((body && (body.subject_key || body.item_key)) || "none").slice(0, 80);
+  function buildDedupeKey(eventType, providedKey, subjectKey) {
+    const provided = rawText(providedKey);
+    if (DEDUPE_KEY.test(provided)) return provided;
+    const subject = String(subjectKey || "none").slice(0, 80);
     const day = isoDateUtc(new Date());
     // Day-scoped fallbacks so a refresh without a client key cannot double-count.
     if (eventType === "dashboard_view") return "dashboard_view:" + day;
@@ -96,10 +135,11 @@ function createActivityService(deps) {
     return eventType + ":" + subject + ":" + day;
   }
 
+  /** Ids come only from the store lookups below, never from the browser. */
   async function resolveSubject(body) {
-    const kind = String((body && body.subject_kind) || "").trim();
-    const key = String((body && (body.subject_key || body.item_key)) || "").trim();
-    let id = body && body.subject_id ? String(body.subject_id) : null;
+    const kind = rawText(body && body.subject_kind);
+    const key = cleanSubjectKey(body && (body.subject_key || body.item_key));
+    let id = null;
     let durationSeconds =
       body && body.duration_seconds != null ? clampInt(body.duration_seconds, 0, 86400) : null;
 
@@ -231,30 +271,28 @@ function createActivityService(deps) {
       };
     }
 
+    const rawKind = rawText(body && body.subject_kind);
+    if (rawKind && SUBJECT_KINDS.indexOf(rawKind) === -1) return validationError(["subject_kind"]);
+    const rawKey = rawText(body && (body.subject_key || body.item_key));
+    if (rawKey && !cleanSubjectKey(rawKey)) return validationError(["subject_key"]);
+
     const subject = await resolveSubject(body);
-    // A learning item that is not published gets no event, progress or save.
-    if ((subject.kind === "learning_item" || subject.kind === "lesson") && subject.key && !subject.id) {
-      return {
-        ok: false,
-        status: 422,
-        body: { ok: false, error: "validation", fields: ["subject_key"] }
-      };
+    // An unknown practice or an unpublished learning item gets no event, progress or save.
+    if (
+      (subject.kind === "practice" || subject.kind === "learning_item" || subject.kind === "lesson") &&
+      subject.key &&
+      !subject.id
+    ) {
+      return validationError(["subject_key"]);
     }
-    const dedupeKey = buildDedupeKey(eventType, body);
-    const metadata = Object.assign(
-      {},
-      body && body.metadata && typeof body.metadata === "object" ? body.metadata : {},
-      {
-        playback_delta_seconds:
-          body && body.playback_delta_seconds != null
-            ? clampInt(body.playback_delta_seconds, 0, 3600)
-            : 0,
-        position_seconds:
-          body && body.position_seconds != null
-            ? clampInt(body.position_seconds, 0, 86400)
-            : null
-      }
-    );
+
+    // A refused save writes nothing, not even the content_saved event.
+    if (eventType === "content_saved") {
+      if (SAVE_KINDS.indexOf(subject.kind) === -1) return validationError(["item_kind"]);
+      if (!subject.key) return validationError(["item_key"]);
+      const saved = await saveItem(userId, { item_kind: subject.kind, item_key: subject.key });
+      if (!saved.ok) return saved;
+    }
 
     const insert = await store.insertActivityEvent({
       user_id: userId,
@@ -262,9 +300,9 @@ function createActivityService(deps) {
       subject_kind: subject.kind,
       subject_id: subject.id,
       subject_key: subject.key,
-      dedupe_key: dedupeKey,
-      metadata: metadata,
-      occurred_at: body && body.occurred_at ? body.occurred_at : new Date().toISOString()
+      dedupe_key: buildDedupeKey(eventType, body && body.dedupe_key, subject.key),
+      metadata: eventMetadata(body),
+      occurred_at: new Date().toISOString()
     });
 
     let progressResult = null;
@@ -302,15 +340,6 @@ function createActivityService(deps) {
         dedupe_key: "practice_complete:" + subject.key + ":" + isoDateUtc(new Date()),
         metadata: { via: eventType, completion_percent: progressResult.completionPercent }
       });
-    }
-
-    if (eventType === "content_saved" && subject.key) {
-      const saved = await saveItem(userId, {
-        item_kind: subject.kind === "learning_item" ? "learning_item" : "practice",
-        item_key: subject.key,
-        item_id: subject.id
-      });
-      if (!saved.ok) return saved;
     }
 
     if (
@@ -380,7 +409,7 @@ function createActivityService(deps) {
         subject_key: subject.key,
         dedupe_key: "playback:" + subject.key + ":" + session + ":" + bucket,
         metadata: {
-          via: String(body.reason || "position"),
+          via: POSITION_REASONS.indexOf(rawText(body.reason)) !== -1 ? rawText(body.reason) : "position",
           playback_delta_seconds: delta,
           position_seconds: clampInt(body.position_seconds || 0, 0, 86400)
         }
@@ -417,31 +446,29 @@ function createActivityService(deps) {
     };
   }
 
+  /**
+   * Save a published learning item (by slug or by its id) or a practice (by slug).
+   * A missing, malformed or unknown key is 422 and nothing is written.
+   */
   async function saveItem(userId, body) {
-    const kind =
-      String(body.item_kind || body.subject_kind || "practice") === "learning_item"
-        ? "learning_item"
-        : "practice";
-    let itemId = body.item_id || body.subject_id || null;
-    let itemKey = String(body.item_key || body.subject_key || "").trim();
+    const kind = rawText(body.item_kind || body.subject_kind || "practice");
+    if (SAVE_KINDS.indexOf(kind) === -1) return validationError(["item_kind"]);
+    const rawKey = rawText(body.item_key || body.subject_key);
+    let itemKey = cleanSubjectKey(rawKey);
+    if (rawKey && !itemKey) return validationError(["item_key"]);
+    let itemId = null;
     let learningItem = null;
     if (kind === "learning_item") {
-      learningItem = await publishedLearningItem(itemId, itemKey);
+      learningItem = await publishedLearningItem(itemKey ? null : body.item_id || body.subject_id || null, itemKey);
       itemId = learningItem ? learningItem.id : null;
       itemKey = learningItem ? learningItem.slug : "";
-    } else if (!itemId && itemKey && store.getPracticeBySlug) {
+    } else if (itemKey && store.getPracticeBySlug) {
       const p = await safe(function () {
         return store.getPracticeBySlug(itemKey);
       }, null);
       if (p) itemId = p.id;
     }
-    if (!itemId) {
-      return {
-        ok: false,
-        status: 422,
-        body: { ok: false, error: "validation", fields: ["item_id", "item_key"] }
-      };
-    }
+    if (!itemId) return validationError(["item_id", "item_key"]);
     const row = await store.upsertSavedItem({
       user_id: userId,
       item_kind: kind,
@@ -497,7 +524,11 @@ function createActivityService(deps) {
       const item = await publishedLearningItem(itemId, itemKey);
       itemId = item ? item.id : null;
       itemKey = item ? item.slug : "";
-    } else if (!itemId && itemKey && store.getPracticeBySlug) {
+    } else {
+      itemId = null;
+      itemKey = cleanSubjectKey(itemKey);
+    }
+    if (kind === "practice" && itemKey && store.getPracticeBySlug) {
       const p = await safe(function () {
         return store.getPracticeBySlug(itemKey);
       }, null);

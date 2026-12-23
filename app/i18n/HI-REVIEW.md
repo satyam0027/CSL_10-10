@@ -503,6 +503,15 @@ Knowledge-type labels are optional when a module is published, so the three sent
 | `/knowledge/learning` "Labels and review" | Modules can carry knowledge-type labels, such as established science, emerging research, ancient wisdom or a practical exercise. Where a label applies, it says what kind of knowledge the module shares. Every module shows who wrote it, who reviewed it and when it was last reviewed. Subjects that need specialist knowledge also name an expert reviewer. | Every module carries knowledge-type labels, such as … It also shows who wrote it, … |
 | Admin module editor (English-only staff screen) | No knowledge-type label is selected. You can still save and publish; a label helps members see what kind of knowledge this is. | (new reminder; does not block saving or publishing) |
 
+## Part 7 loose ends — free Learning Library versus paid Academy (English, needs Sarvesh's approval)
+
+Says in plain words that the Learning Library is free for members and stays free, and that the Academy is a separate, paid offering. No dates, prices, certificates or features are promised. Source: `scripts/render-site.mjs` (`LIBRARY_VS_ACADEMY_LINE`, `ACADEMY_VS_LIBRARY_LINE`, marked `DRAFT COPY (Part 7 loose ends`). Both pages are English-only, so only the English needs approval now.
+
+| Where | Text (draft) |
+| --- | --- |
+| `/knowledge/learning` hero, under the access note | Free and paid learning are kept apart. The Learning Library is free for members, and it stays free. The CureSoulLife Academy is a separate, structured, paid offering. It is not part of this library. |
+| `/academy` hero, under the Coming Soon note (followed by an "About the Learning Library" link) | The Academy is a separate, paid offering. It is not part of the Learning Library, which is free for members and stays free. |
+
 ## Part 7 Step 9 — learning pathways (member strings, English and Hindi need review)
 
 New member strings for the Pathways section on `/app/learn/`, the pathway page `/app/learn/pathway/?p=<slug>` and the "Part of" line on the module page. The Hindi is a first draft: "पथ" is used for "pathway" and "अधिगम पथ" for "Learning pathway", to match "अधिगम पुस्तकालय" already used for the learning library. Please confirm or replace the term in all of them together.

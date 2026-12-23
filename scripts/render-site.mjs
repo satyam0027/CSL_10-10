@@ -1892,6 +1892,11 @@ const LABELS_CARD_LINE = "Modules can carry labels that say what kind of knowled
 const LABELS_INTRO_LINE = "A learning module can carry one or more of these labels. Where a label applies, it says what kind of knowledge you are reading, so research findings can be told apart from traditions, interpretations and personal views.";
 const LEARNING_TRUST_LINE = "Modules can carry knowledge-type labels, such as established science, emerging research, ancient wisdom or a practical exercise. Where a label applies, it says what kind of knowledge the module shares. Every module shows who wrote it, who reviewed it and when it was last reviewed. Subjects that need specialist knowledge also name an expert reviewer.";
 
+// DRAFT COPY (Part 7 loose ends, needs Sarvesh's approval): free Learning Library versus
+// the paid Academy. No dates, prices, certificates or features may be added here.
+const LIBRARY_VS_ACADEMY_LINE = "Free and paid learning are kept apart. The Learning Library is free for members, and it stays free. The CureSoulLife Academy is a separate, structured, paid offering. It is not part of this library.";
+const ACADEMY_VS_LIBRARY_LINE = "The Academy is a separate, paid offering. It is not part of the Learning Library, which is free for members and stays free.";
+
 // DRAFT COPY (Part 7 Step 8, needs Sarvesh's approval): how a learning module is reviewed.
 // Matches the publish rule: author, reviewer, last-reviewed date, rights, approval,
 // and a named expert reviewer when expert review is required.
@@ -2281,6 +2286,7 @@ function knowledgeLearningPage(depth) {
           <h1>The Learning Library for free members.</h1>
           <p class="lede">Guided learning modules that explore one subject at a time, with space to reflect and one small action to try. Joining is free.</p>
           <p class="section-note">Access: the Learning Library opens after you sign in with a free member account. No payment is needed. Public articles on the blog stay open to everyone without an account.</p>
+          <p class="section-note">${LIBRARY_VS_ACADEMY_LINE}</p>
           <div class="cta-row">
             <a class="btn btn-primary" href="${join}">Join free${arrow}</a>
             <a class="btn btn-secondary" href="${signIn}">Sign in${arrow}</a>
@@ -5502,6 +5508,7 @@ function academyLandingPage(depth) {
         <h1>Learn. Understand. Transform.</h1>
         <p class="lede">The Academy will host structured courses when content is ready. Framework pages remain freely readable. No payment is collected here.</p>
         <p class="status-note">Course library Coming Soon. Notify Me is available. No certificate, price or enrolment claim is published.</p>
+        <p class="section-note">${ACADEMY_VS_LIBRARY_LINE} <a href="${url(depth, "knowledge/learning/index.html")}">About the Learning Library</a></p>
         <div class="cta-row">
           <a class="btn btn-primary" href="#notify-form" data-ga-event="notify_me">Notify Me${arrow}</a>
           ${cta(depth, "human-operating-system/index.html", "Explore the Human Operating System™", "btn btn-secondary")}

@@ -8,9 +8,9 @@ Status on 23 December 2026, branch `feature/part-7-learning` (not pushed).
 - **PARTIAL**: some of it is built; the rest is named in the note.
 - **NOT BUILT** / **NOT APPLICABLE YET**: as written.
 
-Automated suite: **935 tests, 0 failures**. Every test uses the in-memory store, a PostgREST double that reads tables, columns and functions from `supabase/migrations`, a fake DOM built from the real HTML, or PGlite (verify files).
+Automated suite: **945 tests, 0 failures**. Every test uses the in-memory store, a PostgREST double that reads tables, columns and functions from `supabase/migrations`, a fake DOM built from the real HTML, or PGlite (verify files).
 
-**Totals:** BUILT 2 · BUILT - NEEDS BROWSER TEST 21 · PARTIAL 4 · NOT BUILT 0 · NOT APPLICABLE YET 0.
+**Totals:** BUILT 2 · BUILT - NEEDS BROWSER TEST 22 · PARTIAL 3 · NOT BUILT 0 · NOT APPLICABLE YET 0.
 
 ---
 
@@ -60,9 +60,9 @@ Automated suite: **935 tests, 0 failures**. Every test uses the in-memory store,
 **Note:** Not tried in a real browser on csl-test.
 
 ### 10. Free Library versus paid Academy clear
-**Status:** PARTIAL  
-**Evidence:** `/knowledge/learning`: "the Learning Library opens after you sign in with a free member account. No payment is needed." `/app/learn/`: "Published learning stays free to read. No payment screen appears for free content." and "Free membership never becomes paid automatically." `/academy`: "The Academy will host structured courses when content is ready … No payment is collected here." and "Course library Coming Soon."  
-**Note:** Each page is clear on its own, but no page says in one place that the Learning Library is free and the Academy will be the paid part. The paid Academy does not exist yet (Part 10), and the wording for that difference needs Sarvesh.
+**Status:** BUILT - NEEDS BROWSER TEST  
+**Evidence:** `/knowledge/learning` now says, under the access note: "Free and paid learning are kept apart. The Learning Library is free for members, and it stays free. The CureSoulLife Academy is a separate, structured, paid offering. It is not part of this library." `/academy` now says, under its Coming Soon note: "The Academy is a separate, paid offering. It is not part of the Learning Library, which is free for members and stays free." with a link to `/knowledge/learning`. These sit alongside the existing lines: "No payment is needed" (`/knowledge/learning`), "Free membership never becomes paid automatically" (`/app/learn/`) and "Course library Coming Soon … No payment is collected here" (`/academy`). `tests/public-knowledge-seo.test.mjs` checks that both lines are on the pages, marked DRAFT COPY, listed in `app/i18n/HI-REVIEW.md`, and contain no price, date, certificate or "will"/"soon" wording.  
+**Note:** Both lines are DRAFT COPY waiting for Sarvesh. Neither page has been looked at in a real browser. The paid Academy itself does not exist yet (Part 10); the copy promises no dates, prices, certificates or features.
 
 ### 11. Search and filters work
 **Status:** BUILT - NEEDS BROWSER TEST  

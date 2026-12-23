@@ -574,4 +574,21 @@ describe("knowledge pages (Part 7 Step 8)", () => {
       assert.ok(review.includes(value), "HI-REVIEW.md lists " + name);
     }
   });
+
+  test("the free Learning Library and the paid Academy are told apart, with no dates, prices or certificates (Part 7 loose ends)", () => {
+    const src = read("scripts/render-site.mjs");
+    assert.match(src, /DRAFT COPY \(Part 7 loose ends[^\n]*\n[^\n]*\nconst LIBRARY_VS_ACADEMY_LINE/, "marked DRAFT COPY");
+    const review = read("app/i18n/HI-REVIEW.md");
+    for (const [name, page] of [["LIBRARY_VS_ACADEMY_LINE", LEARNING], ["ACADEMY_VS_LIBRARY_LINE", "academy/index.html"]]) {
+      const value = src.match(new RegExp("const " + name + ' = "([^"]+)"'))[1];
+      assert.ok(review.includes(value), "HI-REVIEW.md lists " + name);
+      assert.ok(textOf(mainOf(read(page))).includes(value), page + " shows " + name);
+      assert.match(value, /free for members/);
+      assert.match(value, /stays free/);
+      assert.match(value, /separate/);
+      assert.match(value, /paid offering/);
+      assert.doesNotMatch(value, /₹|\$|£|€|\bINR\b|\bprice|\bfee|certif|\b20\d\d\b|\bsoon\b|\bwill\b|launch/i, name + " promises nothing");
+    }
+    assert.match(read("academy/index.html"), /It is not part of the Learning Library, which is free for members and stays free\. <a href="\.\.\/knowledge\/learning\/index\.html">About the Learning Library<\/a>/);
+  });
 });
