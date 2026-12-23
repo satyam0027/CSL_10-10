@@ -1886,6 +1886,12 @@ const KNOWLEDGE_TYPES = [
 // DRAFT COPY (Part 7 Step 8, needs Sarvesh's approval): trust line shown with the labels.
 const PERSPECTIVES_LINE = "Perspectives and traditions are offered for reflection, not as scientific proof.";
 
+// DRAFT COPY (Part 7 Step 9, needs Sarvesh's approval): knowledge-type labels are
+// optional at publish, so the public wording says a module can carry them.
+const LABELS_CARD_LINE = "Modules can carry labels that say what kind of knowledge they share. Each module shows who wrote and reviewed it.";
+const LABELS_INTRO_LINE = "A learning module can carry one or more of these labels. Where a label applies, it says what kind of knowledge you are reading, so research findings can be told apart from traditions, interpretations and personal views.";
+const LEARNING_TRUST_LINE = "Modules can carry knowledge-type labels, such as established science, emerging research, ancient wisdom or a practical exercise. Where a label applies, it says what kind of knowledge the module shares. Every module shows who wrote it, who reviewed it and when it was last reviewed. Subjects that need specialist knowledge also name an expert reviewer.";
+
 // DRAFT COPY (Part 7 Step 8, needs Sarvesh's approval): how a learning module is reviewed.
 // Matches the publish rule: author, reviewer, last-reviewed date, rights, approval,
 // and a named expert reviewer when expert review is required.
@@ -2010,7 +2016,7 @@ function knowledgePage(depth) {
           </article>
           <article>
             <h3>Clear labels and review</h3>
-            <p>Every module carries labels that say what kind of knowledge it shares, and shows who wrote and reviewed it.</p>
+            <p>${LABELS_CARD_LINE}</p>
             <a class="link-arrow" href="#knowledge-types">How content is labelled${arrow}</a>
           </article>
         </div>
@@ -2061,7 +2067,7 @@ function knowledgePage(depth) {
         <div class="section-head reading-block">
           ${eyebrow("Knowledge-type labels")}
           <h2 id="knowledge-types-title">Know what kind of knowledge you are reading.</h2>
-          <p class="support">Each learning module carries one or more labels, so you can tell research findings apart from traditions, interpretations and personal views.</p>
+          <p class="support">${LABELS_INTRO_LINE}</p>
         </div>
         <div class="format-grid">${KNOWLEDGE_TYPES.map(([name, meaning]) => `<article><h3>${name}</h3><p>${meaning}</p></article>`).join("")}</div>
         <p class="section-note"><strong>${PERSPECTIVES_LINE}</strong></p>
@@ -2310,7 +2316,7 @@ function knowledgeLearningPage(depth) {
       <div class="container reading-block">
         ${eyebrow("Labels and review")}
         <h2 id="learning-trust-title">Clear about what each module is.</h2>
-        <p class="support">Every module carries knowledge-type labels, such as established science, emerging research, ancient wisdom or a practical exercise. It also shows who wrote it, who reviewed it and when it was last reviewed. Subjects that need specialist knowledge also name an expert reviewer.</p>
+        <p class="support">${LEARNING_TRUST_LINE}</p>
         <p class="support"><strong>${PERSPECTIVES_LINE}</strong></p>
         <p class="support"><strong>${GENERAL_LEARNING_LINE}</strong></p>
         <div class="link-row">

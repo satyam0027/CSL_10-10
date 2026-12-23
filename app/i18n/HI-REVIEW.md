@@ -491,3 +491,14 @@ Source: `scripts/render-site.mjs` (each item is marked `DRAFT COPY (Part 7 Step 
 | `/knowledge/learning` "What a module offers": Reflection | Questions to think about in your own words. Your reflection answers stay on your screen and are never stored. |
 | … Save and track | Save a module for later and mark it as completed when you have finished. Your progress is kept in your own member account. |
 | `/knowledge` hero access note (replaces "Join Free is Coming Soon.") | The member Learning Library of guided modules needs a free account, and joining is free. |
+
+## Part 7 Step 9 — label wording softened (English, needs Sarvesh's approval)
+
+Knowledge-type labels are optional when a module is published, so the three sentences that said every module carries labels now say a module can carry them. Source: `scripts/render-site.mjs` (`LABELS_CARD_LINE`, `LABELS_INTRO_LINE`, `LEARNING_TRUST_LINE`, marked `DRAFT COPY (Part 7 Step 9`).
+
+| Where | Text (draft) | Replaces |
+| --- | --- | --- |
+| `/knowledge` "Clear labels and review" card | Modules can carry labels that say what kind of knowledge they share. Each module shows who wrote and reviewed it. | Every module carries labels that say what kind of knowledge it shares, and shows who wrote and reviewed it. |
+| `/knowledge` knowledge-type labels intro | A learning module can carry one or more of these labels. Where a label applies, it says what kind of knowledge you are reading, so research findings can be told apart from traditions, interpretations and personal views. | Each learning module carries one or more labels, so you can tell research findings apart from traditions, interpretations and personal views. |
+| `/knowledge/learning` "Labels and review" | Modules can carry knowledge-type labels, such as established science, emerging research, ancient wisdom or a practical exercise. Where a label applies, it says what kind of knowledge the module shares. Every module shows who wrote it, who reviewed it and when it was last reviewed. Subjects that need specialist knowledge also name an expert reviewer. | Every module carries knowledge-type labels, such as … It also shows who wrote it, … |
+| Admin module editor (English-only staff screen) | No knowledge-type label is selected. You can still save and publish; a label helps members see what kind of knowledge this is. | (new reminder; does not block saving or publishing) |

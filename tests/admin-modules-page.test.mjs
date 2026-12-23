@@ -631,6 +631,43 @@ describe("admin modules page: editor status bar", () => {
   });
 });
 
+describe("admin modules page: knowledge-type reminder (Part 7 Step 9)", () => {
+  const REMINDER = "No knowledge-type label is selected. You can still save and publish; a label helps members see what kind of knowledge this is.";
+
+  test("hidden when a label is ticked; shown when none is; follows the checkboxes", async () => {
+    const page = await mountPage();
+    await page.openFirst();
+    const reminder = page.q("[data-knowledge-type-reminder]");
+    assert.equal(reminder.textContent, REMINDER);
+    assert.equal(reminder.hidden, true, "the default module has Practical exercise");
+    const box = page.qa('[data-module-form] input[name="knowledge_types"]').find((el) => el.value === "practical_exercise");
+    box.checked = false;
+    box.dispatchEvent(makeEvent("change"));
+    assert.equal(reminder.hidden, false);
+    box.checked = true;
+    box.dispatchEvent(makeEvent("change"));
+    assert.equal(reminder.hidden, true);
+  });
+
+  test("no label: Save and Publish stay enabled and send an empty list", async () => {
+    const page = await mountPage({ module: moduleRow({ publication_status: "in_review", knowledge_types: [] }) });
+    await page.openFirst();
+    assert.equal(page.q("[data-knowledge-type-reminder]").hidden, false);
+    assert.equal(page.q('[data-module-action="save"]').disabled, false);
+    assert.equal(page.q('[data-module-action="publish"]').disabled, false);
+    assert.equal(page.qa("[data-missing-list] li").length, 0, "not listed as a missing item");
+    page.q('[data-module-action="save"]').click();
+    await tick();
+    const save = page.calls.find((c) => c[0] === "POST" && c[1] === "save");
+    assert.deepEqual(plain(save[2].fields.knowledge_types), []);
+    page.q('[data-module-action="publish"]').click();
+    page.q("[data-confirm-yes]").click();
+    await tick();
+    assert.ok(page.calls.some((c) => c[1] === "publish"), "publish is sent");
+  });
+
+});
+
 describe("admin modules page: saving", () => {
   test("save sends all fields with expected_updated_at, then only changed link sets", async () => {
     const saved = moduleRow({ updated_at: "2026-12-19T10:05:00.000Z" });

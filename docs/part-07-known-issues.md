@@ -287,3 +287,23 @@ These items are accepted as deferred. Do not treat them as closed.
 
 81. **Service worker stamp.**  
     No file in the SHELL list changed. `npm run stamp` was run and `app/sw.js` stayed `csl-app-shell-f5b65867f060845a`.
+
+## Step 9 (first round): migration written, label wording softened
+
+82. **Step 9 migration is written but NOT applied.**  
+    `supabase/migrations/20261222100000_part07_step9_pathway_ip_columns.sql` adds `learning_pathways.language` and `updated_at`; `ip_assets.asset_type`, `status`, `reference_number`, `notes` and `archived_at`, plus checks on all of them; a `CSL-IP-###` format check and a lock on `asset_code`; an `updated_at` trigger for both tables; and the new `ip_asset_practice_links` table. It waits for review and has not been run on csl-test or any other database. Like every Part 7 migration it needs the Step 1 files applied first. `supabase/verify/part07_step9_verify_combined.sql` is the read-only check to run afterwards (61 rows, all should be `passed = true`).
+
+83. **Practice links are a separate table, not a column on `ip_asset_links`.**  
+    `ip_asset_links.learning_item_id` is part of that table's primary key, so it can never be NULL. A practice-only row there would need the primary key dropped, which is not additive. `ip_asset_practice_links (ip_asset_id, practice_id)` has its own primary key, so an asset can be linked to the same practice only once, and modules stay in `ip_asset_links`.
+
+84. **No `updated_at` trigger existed in Part 7.**  
+    Module saves set `updated_at` from the app. Step 9 adds `part07_touch_updated_at()`, the same `NEW.updated_at := now()` step the Part 6 practices trigger uses, for `learning_pathways` and `ip_assets` only. `learning_items` is unchanged.
+
+85. **IP codes stop at CSL-IP-999.**  
+    The format check allows three digits, like module codes. The server will generate the next number (highest + 1); if two staff create an asset at the same moment, the unique rule refuses the second and the server tries the next number.
+
+86. **Checked in PGlite only.**  
+    The migration and the verify file were run against the in-memory PGlite copy used by the RLS tests (all earlier migrations, then Step 9 twice), with 42 behaviour checks: allowed and refused values, the registered-needs-reference rule, length limits, the code lock, `updated_at` moving, duplicate links refused, links deleted with the asset, members refused. PGlite is close to Supabase Postgres but not identical.
+
+87. **Knowledge-type labels are optional; the public wording now says so.**  
+    The three sentences on `/knowledge` and `/knowledge/learning` that said every module carries labels now say a module can carry them (DRAFT COPY, listed in `app/i18n/HI-REVIEW.md`). Only those two pages were regenerated, with `--only`. The admin module editor shows a reminder when no label is ticked; it never disables Save or Publish, and labels are still not part of the publish gate.

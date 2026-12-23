@@ -555,4 +555,23 @@ describe("knowledge pages (Part 7 Step 8)", () => {
       assert.ok(review.includes(line), "HI-REVIEW.md lists: " + line);
     }
   });
+
+  test("labels are described as optional, because a module can be published without one (Part 7 Step 9)", () => {
+    for (const page of PAGES) {
+      const text = textOf(mainOf(read(page)));
+      assert.doesNotMatch(text, /\b(every|each)( learning)? module carries\b/i, page + " says every module carries labels");
+      assert.doesNotMatch(text, /\bevery module (is|has been) labelled\b/i, page);
+    }
+    const knowledge = textOf(mainOf(read(KNOWLEDGE)));
+    assert.ok(knowledge.includes("Modules can carry labels that say what kind of knowledge they share."));
+    assert.ok(knowledge.includes("A learning module can carry one or more of these labels. Where a label applies,"));
+    assert.ok(textOf(mainOf(read(LEARNING))).includes("Modules can carry knowledge-type labels"));
+    const src = read("scripts/render-site.mjs");
+    assert.match(src, /DRAFT COPY \(Part 7 Step 9[^\n]*\n[^\n]*\nconst LABELS_CARD_LINE/, "the new wording is marked DRAFT COPY");
+    const review = read("app/i18n/HI-REVIEW.md");
+    for (const name of ["LABELS_CARD_LINE", "LABELS_INTRO_LINE", "LEARNING_TRUST_LINE"]) {
+      const value = src.match(new RegExp("const " + name + ' = "([^"]+)"'))[1];
+      assert.ok(review.includes(value), "HI-REVIEW.md lists " + name);
+    }
+  });
 });

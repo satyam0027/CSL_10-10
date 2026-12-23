@@ -902,6 +902,11 @@
       show($(root, "[data-youtube-wrap]"), youtube);
     }
 
+    /** Labels are optional at publish: a reminder only, never a reason to disable Save or Publish. */
+    function syncKnowledgeTypeReminder() {
+      show($(root, "[data-knowledge-type-reminder]"), checkedValues(form, "knowledge_types").length === 0);
+    }
+
     function setFormEnabled(on) {
       $$(form, "input, select, textarea").forEach(function (el) {
         el.disabled = !on;
@@ -926,6 +931,7 @@
           .join(" · ")
       );
       fillForm(form, m);
+      syncKnowledgeTypeReminder();
       renderChoices(
         doc,
         $(root, "[data-dimension-options]"),
@@ -1348,6 +1354,7 @@
           setDirty(true);
           var name = ev && ev.target && ev.target.getAttribute ? ev.target.getAttribute("name") : "";
           if (name === "main_media_kind" || name === "youtube_video_id") syncMedia();
+          if (name === "knowledge_types") syncKnowledgeTypeReminder();
         });
       });
       form.addEventListener("submit", function (ev) {

@@ -472,6 +472,22 @@ describe("links", () => {
 });
 
 describe("workflow", () => {
+  test("a module with no knowledge-type label can be submitted and published (labels are optional; Part 7 Step 9)", async () => {
+    const ctx = makeService();
+    const mod = await readyDraft(ctx, "zz No Label");
+    const cleared = await ctx.service.saveModule(STAFF, mod.id, {
+      fields: { knowledge_types: [] },
+      expected_updated_at: mod.updated_at
+    });
+    assert.equal(cleared.status, 200, JSON.stringify(cleared.body));
+    assert.deepEqual(cleared.body.module.knowledge_types, []);
+    assert.deepEqual(cleared.body.module.missing, []);
+    assert.equal((await ctx.service.submitForReview(STAFF, mod.id, {})).status, 200);
+    const published = await ctx.service.publish(STAFF, mod.id, {});
+    assert.equal(published.status, 200, JSON.stringify(published.body));
+    assert.equal(published.body.module.publication_status, "published");
+  });
+
   test("submit_for_review lists every missing field, then moves draft to in_review with a revision", async () => {
     const ctx = makeService();
     const mod = await createDraft(ctx.service, "zz Submit");
