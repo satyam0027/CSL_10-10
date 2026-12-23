@@ -113,6 +113,104 @@ function monthBoundsUtc(pMonth) {
   return { start: start.getTime(), end: end.getTime() };
 }
 
+/** Same counts as learning_analytics_monthly / _totals (UTC months, date column). */
+async function aggregateLearningAnalytics(store, pMonth) {
+  const start = String(pMonth || "").slice(0, 7);
+  const events = (store._learningAnalytics || []).filter(function (e) {
+    return String(e.event_date).slice(0, 7) === start;
+  });
+  const items = store._learningItems || new Map();
+  const domains = await store.listKnowledgeDomains();
+  const domainSlug = {};
+  domains.forEach(function (d) {
+    domainSlug[d.id] = d.slug;
+  });
+  const count = function (list, name) {
+    return list.filter(function (e) {
+      return e.event_name === name;
+    }).length;
+  };
+  const byItem = new Map();
+  events.forEach(function (e) {
+    if (!items.has(e.learning_item_id)) return;
+    if (!byItem.has(e.learning_item_id)) byItem.set(e.learning_item_id, []);
+    byItem.get(e.learning_item_id).push(e);
+  });
+  const modules = [];
+  byItem.forEach(function (list, itemId) {
+    const li = items.get(itemId);
+    const completes = count(list, "module_complete");
+    modules.push({
+      learning_item_id: itemId,
+      module_code: li.module_code || null,
+      module_slug: li.slug,
+      module_title: li.title,
+      language: li.language || null,
+      knowledge_domain_slug: domainSlug[li.knowledge_domain_id] || null,
+      knowledge_types: Array.isArray(li.knowledge_types) ? li.knowledge_types.slice() : null,
+      estimated_minutes: li.estimated_minutes != null ? li.estimated_minutes : null,
+      start_count: count(list, "module_start"),
+      complete_count: completes,
+      saved_count: count(list, "module_saved"),
+      resume_count: count(list, "learning_resume"),
+      practice_open_count: count(list, "related_practice_open"),
+      learner_count: new Set(list.map(function (e) {
+        return e.anon_id;
+      })).size,
+      estimated_learning_minutes: completes * (Number(li.estimated_minutes) || 0)
+    });
+  });
+  modules.sort(function (a, b) {
+    if (a.module_code && b.module_code) return a.module_code.localeCompare(b.module_code);
+    if (a.module_code) return -1;
+    if (b.module_code) return 1;
+    return String(a.module_slug).localeCompare(String(b.module_slug));
+  });
+  const days = new Map();
+  events.forEach(function (e) {
+    if (!days.has(e.anon_id)) days.set(e.anon_id, new Set());
+    days.get(e.anon_id).add(e.event_date);
+  });
+  let returning = 0;
+  days.forEach(function (set) {
+    if (set.size >= 2) returning += 1;
+  });
+  const completes = events.filter(function (e) {
+    return e.event_name === "module_complete" && items.has(e.learning_item_id);
+  });
+  const published = Array.from(items.values()).filter(function (li) {
+    return li.item_kind === "module" && li.publication_status === "published";
+  }).length;
+  return {
+    modules: modules,
+    totals: {
+      published_modules: published,
+      active_learners: days.size,
+      returning_learners: returning,
+      repeat_learners: new Set(
+        events
+          .filter(function (e) {
+            return e.event_name === "learning_resume";
+          })
+          .map(function (e) {
+            return e.anon_id;
+          })
+      ).size,
+      start_count: count(events, "module_start"),
+      complete_count: count(events, "module_complete"),
+      saved_count: count(events, "module_saved"),
+      resume_count: count(events, "learning_resume"),
+      practice_open_count: count(events, "related_practice_open"),
+      estimated_learning_minutes: completes.reduce(function (sum, e) {
+        return sum + (Number(items.get(e.learning_item_id).estimated_minutes) || 0);
+      }, 0),
+      completed_without_minutes: completes.filter(function (e) {
+        return items.get(e.learning_item_id).estimated_minutes == null;
+      }).length
+    }
+  };
+}
+
 function aggregateMonthlyAnalytics(store, pMonth) {
   const bounds = monthBoundsUtc(pMonth);
   const events = (store._practiceAnalytics || []).filter(function (row) {
@@ -2991,6 +3089,42 @@ function createMemoryAuthStore() {
 
     async practiceAnalyticsMonthlyTotals(pMonth) {
       return aggregateMonthlyAnalytics(this, pMonth).totals;
+    },
+
+    // ---- Part 7 Step 10: anonymous learning analytics (mirrors the SQL) -------
+
+    async insertLearningAnalyticsEvent(row) {
+      const list = this._learningAnalytics || (this._learningAnalytics = []);
+      const names = ["module_start", "module_complete", "module_saved", "learning_resume", "related_practice_open"];
+      if (names.indexOf(row.event_name) === -1 || !/^[a-f0-9]{32}$/.test(String(row.anon_id || ""))) {
+        const err = new Error("learning_analytics_events_check");
+        err.code = "23514";
+        throw err;
+      }
+      const saved = {
+        event_name: row.event_name,
+        learning_item_id: row.learning_item_id,
+        anon_id: row.anon_id,
+        event_date: String(row.event_date || new Date().toISOString()).slice(0, 10)
+      };
+      const exists = list.some(function (r) {
+        return (
+          r.event_name === saved.event_name &&
+          r.learning_item_id === saved.learning_item_id &&
+          r.anon_id === saved.anon_id &&
+          r.event_date === saved.event_date
+        );
+      });
+      if (!exists) list.push(saved);
+      return true;
+    },
+
+    async learningAnalyticsMonthly(pMonth) {
+      return (await aggregateLearningAnalytics(this, pMonth)).modules;
+    },
+
+    async learningAnalyticsMonthlyTotals(pMonth) {
+      return (await aggregateLearningAnalytics(this, pMonth)).totals;
     },
 
     /** test helpers */

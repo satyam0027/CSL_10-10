@@ -16,6 +16,12 @@ const { actorFromResolved, requirePermission } = require("../../_lib/authorize")
 const { mfaSessionFailure } = require("../../_lib/auth-service");
 const { createAdminModulesService } = require("../../_lib/admin-modules-service");
 const { createAdminPathwaysService } = require("../../_lib/admin-pathways-service");
+const {
+  createLearningReportService,
+  buildLearningReportCsv
+} = require("../../_lib/learning-analytics-service");
+const { applySecurityHeaders } = require("../../_lib/security-headers");
+const { writeAudit } = require("../../_lib/audit");
 const { safeLog } = require("../../_lib/safe-log");
 
 /**
@@ -25,6 +31,8 @@ const { safeLog } = require("../../_lib/safe-log");
  * GET  ?view=link_options       published practices + modules for the pickers
  * GET  ?view=pathways&status=   learning pathways list
  * GET  ?view=pathway&id=        one pathway with its ordered modules
+ * GET  ?view=report&month=YYYY-MM[&format=csv]  monthly learning report,
+ *                               aggregate counts only (module:review)
  * POST action — create | save | set_links | submit_for_review | publish |
  *               unpublish | archive | back_to_draft | preview (stores nothing) |
  *               import_check (dry run, writes nothing) | import_commit |
@@ -189,6 +197,37 @@ module.exports = async function handler(req, res) {
           ? Object.assign({}, found.body, { permissions: permissionsFor(actor) })
           : found.body;
         return json(res, found.status || 200, pathwayBody);
+      }
+      if (view === "report") {
+        // Same pattern as the Part 6 practice report: the review permission, before any data is read.
+        const canReview = requirePermission(actor, "module:review");
+        if (canReview) return json(res, canReview.status, canReview.body);
+        const report = await createLearningReportService(store).monthlyReport(queryValue(req, "month"));
+        if (!report.ok) return json(res, report.status, report.body);
+        if (queryValue(req, "format") === "csv") {
+          const csv = buildLearningReportCsv(report.body);
+          const tiles = report.body.tiles;
+          await writeAudit(store, {
+            actor_user_id: actor && actor.user && actor.user.id,
+            action: "learning_report_export",
+            resource_type: "learning_report",
+            resource_id: null,
+            details: {
+              month: report.month,
+              module_rows: report.body.modules.length,
+              active_learners: tiles.active_learners,
+              modules_started: tiles.modules_started,
+              modules_completed: tiles.modules_completed
+            }
+          });
+          applySecurityHeaders(res);
+          noStore(res);
+          res.statusCode = 200;
+          res.setHeader("Content-Type", "text/csv; charset=utf-8");
+          res.setHeader("Content-Disposition", 'attachment; filename="learning-report-' + report.month + '.csv"');
+          return res.end(csv);
+        }
+        return json(res, 200, report.body);
       }
       if (view) {
         return json(res, 400, { ok: false, error: "unknown_view", message: "Unknown view." });

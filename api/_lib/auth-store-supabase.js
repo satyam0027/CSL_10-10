@@ -115,6 +115,38 @@ const MODULE_UPDATABLE = [
   "content_version"
 ];
 
+// RETURNS TABLE columns of learning_analytics_monthly / _totals (Part 7 Step 10).
+const LEARNING_MONTHLY_COLUMNS = [
+  "learning_item_id",
+  "module_code",
+  "module_slug",
+  "module_title",
+  "language",
+  "knowledge_domain_slug",
+  "knowledge_types",
+  "estimated_minutes",
+  "start_count",
+  "complete_count",
+  "saved_count",
+  "resume_count",
+  "practice_open_count",
+  "learner_count",
+  "estimated_learning_minutes"
+];
+const LEARNING_TOTALS_COLUMNS = [
+  "published_modules",
+  "active_learners",
+  "returning_learners",
+  "repeat_learners",
+  "start_count",
+  "complete_count",
+  "saved_count",
+  "resume_count",
+  "practice_open_count",
+  "estimated_learning_minutes",
+  "completed_without_minutes"
+];
+
 const MODULE_LINK_TABLES = {
   dimensions: { table: "learning_item_dimensions", column: "dimension_id" },
   practices: { table: "learning_item_practices", column: "practice_id" },
@@ -3103,8 +3135,48 @@ function createSupabaseAuthStore(client) {
         out[key] = Object.prototype.hasOwnProperty.call(row, key) ? row[key] : null;
       });
       return out;
+    },
+
+    // ---- Part 7 Step 10: anonymous learning analytics ------------------------
+
+    /** One row per event, module, learner and day; a repeat is ignored (ON CONFLICT DO NOTHING). */
+    async insertLearningAnalyticsEvent(row) {
+      const { error } = await client.from("learning_analytics_events").upsert(
+        {
+          event_name: row.event_name,
+          learning_item_id: row.learning_item_id,
+          anon_id: row.anon_id,
+          event_date: row.event_date
+        },
+        { onConflict: "event_name,learning_item_id,anon_id,event_date", ignoreDuplicates: true }
+      );
+      if (error) throw error;
+      return true;
+    },
+
+    async learningAnalyticsMonthly(pMonth) {
+      const { data, error } = await client.rpc("learning_analytics_monthly", { p_month: pMonth });
+      if (error) throw new Error("learning_analytics_unavailable");
+      return (data || []).map(function (row) {
+        const out = {};
+        LEARNING_MONTHLY_COLUMNS.forEach(function (key) {
+          out[key] = row && Object.prototype.hasOwnProperty.call(row, key) ? row[key] : null;
+        });
+        return out;
+      });
+    },
+
+    async learningAnalyticsMonthlyTotals(pMonth) {
+      const { data, error } = await client.rpc("learning_analytics_monthly_totals", { p_month: pMonth });
+      if (error) throw new Error("learning_analytics_unavailable");
+      const row = Array.isArray(data) ? data[0] || {} : data || {};
+      const out = {};
+      LEARNING_TOTALS_COLUMNS.forEach(function (key) {
+        out[key] = Object.prototype.hasOwnProperty.call(row, key) ? row[key] : null;
+      });
+      return out;
     }
   };
 }
 
-module.exports = { createSupabaseAuthStore };
+module.exports = { createSupabaseAuthStore, LEARNING_MONTHLY_COLUMNS, LEARNING_TOTALS_COLUMNS };

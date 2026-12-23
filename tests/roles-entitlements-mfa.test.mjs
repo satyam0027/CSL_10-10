@@ -259,6 +259,7 @@ describe("per-product entitlements and legal entities", () => {
       source: "order",
       purchase_reference: "pay_test_1",
       status: "active",
+      starts_at: new Date(ctx.now() - 60000).toISOString(),
       ends_at: new Date(ctx.now() - 1000).toISOString()
     });
     await ctx.store.grantEntitlement({
@@ -267,6 +268,7 @@ describe("per-product entitlements and legal entities", () => {
       source: "order",
       purchase_reference: "pay_test_2",
       status: "active",
+      starts_at: new Date(ctx.now() - 60000).toISOString(),
       ends_at: null
     });
 

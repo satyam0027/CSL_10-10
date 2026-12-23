@@ -41,6 +41,32 @@ export function migrationColumns() {
 
 export const COLUMNS = migrationColumns();
 
+/** SQL functions with RETURNS TABLE: parameter names and result columns, from the migrations. */
+export function migrationFunctions() {
+  const dir = path.join(root, "supabase", "migrations");
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+  const out = {};
+  for (const file of files) {
+    const sql = fs.readFileSync(path.join(dir, file), "utf8").replace(/--[^\n]*/g, "");
+    const re = /CREATE (?:OR REPLACE )?FUNCTION public\.([a-z_][a-z0-9_]*)\(([^)]*)\)\s*RETURNS TABLE \(([\s\S]*?)\n\)/g;
+    let m;
+    while ((m = re.exec(sql))) {
+      const params = m[2]
+        .split(",")
+        .map((p) => p.trim().split(/\s+/)[0])
+        .filter(Boolean);
+      const columns = m[3]
+        .split("\n")
+        .map((line) => (/^\s*([a-z_][a-z0-9_]*)\s+[a-z]/.exec(line) || [])[1])
+        .filter(Boolean);
+      out[m[1]] = { params, columns };
+    }
+  }
+  return out;
+}
+
+export const FUNCTIONS = migrationFunctions();
+
 export function parseInList(raw) {
   const inner = String(raw || "").trim().replace(/^\(/, "").replace(/\)$/, "");
   if (!inner.trim()) return null;
@@ -69,7 +95,8 @@ export const UNIQUE = {
   learning_pathway_items: [["pathway_id", "learning_item_id"]],
   ip_assets: [["asset_code"]],
   ip_asset_links: [["ip_asset_id", "learning_item_id"]],
-  ip_asset_practice_links: [["ip_asset_id", "practice_id"]]
+  ip_asset_practice_links: [["ip_asset_id", "practice_id"]],
+  learning_analytics_events: [["event_name", "learning_item_id", "anon_id", "event_date"]]
 };
 
 export function createPostgrestDouble() {
@@ -311,5 +338,31 @@ export function createPostgrestDouble() {
     return q;
   }
 
-  return { client: { from }, data, ops, rowsOf };
+  /**
+   * rpc(): the function must exist in a migration and the argument names must be
+   * its parameters. Rows come from rpcResults[name], trimmed to the function's
+   * RETURNS TABLE columns (what PostgREST would send back).
+   */
+  const rpcResults = {};
+  async function rpc(name, args) {
+    const keys = Object.keys(args || {});
+    const fn = FUNCTIONS[name];
+    let error = null;
+    if (!fn) error = { code: "PGRST202", message: "function public." + name + " not found" };
+    else if (keys.length !== fn.params.length || keys.some((k) => !fn.params.includes(k))) {
+      error = { code: "PGRST202", message: "function public." + name + "(" + keys.join(", ") + ") not found" };
+    }
+    ops.push({ table: null, op: "rpc", rpc: name, keys, error });
+    if (error) return { data: null, error };
+    const rows = (rpcResults[name] || []).map((row) => {
+      const outRow = {};
+      fn.columns.forEach((c) => {
+        if (Object.prototype.hasOwnProperty.call(row, c)) outRow[c] = row[c];
+      });
+      return outRow;
+    });
+    return { data: rows, error: null };
+  }
+
+  return { client: { from, rpc }, data, ops, rowsOf, rpcResults };
 }

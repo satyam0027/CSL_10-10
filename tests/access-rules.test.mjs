@@ -30,11 +30,11 @@ describe("content catalogue — first 10 public practices", () => {
     ]);
   });
 
-  test("first ten practices are open and currently Coming Soon (not playable)", () => {
+  test("first ten practices are open, not playable from the static catalogue, and live under /guided-practices/", () => {
     catalog.PRACTICES.forEach((practice) => {
       assert.equal(practice.access_level, "open");
       assert.equal(catalog.isPlayable(practice), false);
-      assert.equal(catalog.publicPath(practice), `/practices/${practice.slug}/`);
+      assert.equal(catalog.publicPath(practice), `/guided-practices/${practice.slug}/`);
     });
   });
 });
@@ -103,18 +103,33 @@ describe("access(member, content)", () => {
 });
 
 describe("public practice pages and return paths", () => {
-  test("practice HTML pages exist and are Coming Soon without a player", () => {
+  test("old /practices/<slug>/ pages are redirect stubs to /guided-practices/<slug>/ without a player", () => {
     catalog.PRACTICES.forEach((practice) => {
       const file = path.join(root, "practices", practice.slug, "index.html");
       assert.ok(fs.existsSync(file), file);
       const html = fs.readFileSync(file, "utf8");
-      assert.match(html, /Coming Soon/);
+      const target = `/guided-practices/${practice.slug}/`;
+      assert.ok(html.includes(`content="0;url=${target}"`), file);
+      assert.ok(html.includes(`href="https://curesoullife.org/guided-practices/${practice.slug}"`), file);
+      assert.ok(html.includes(`location.replace("${target}"`), file);
       assert.doesNotMatch(html, /<audio\b/i);
       assert.doesNotMatch(html, /autoplay/i);
-      assert.match(html, /data-practice-action="save"/);
-      assert.match(html, /practice-gate\.js/);
       assert.doesNotMatch(html, /GTM-WL45HBQ3/);
     });
+  });
+
+  test("vercel.json keeps /practices/<slug> as permanent redirects to /guided-practices/<slug>", () => {
+    const config = JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "utf8"));
+    const redirects = config.redirects || [];
+    for (const [source, destination] of [
+      ["/practices/:slug", "/guided-practices/:slug"],
+      ["/practices/:slug/", "/guided-practices/:slug/"]
+    ]) {
+      const rule = redirects.find((r) => r.source === source);
+      assert.ok(rule, source);
+      assert.equal(rule.destination, destination);
+      assert.equal(rule.permanent, true);
+    }
   });
 
   test("practice return paths are allow-listed", () => {

@@ -113,6 +113,14 @@
     return post({ action: "module_uncomplete", item_key: slug });
   }
 
+  /** Module page: a related practice was opened. keepalive so leaving the page does not cancel it. */
+  function relatedPracticeOpen(moduleSlug, practiceSlug) {
+    return post(
+      { action: "module_practice_open", item_key: moduleSlug, practice_key: practiceSlug },
+      { keepalive: true }
+    );
+  }
+
   return {
     sessionId: sessionId,
     dedupe: dedupe,
@@ -125,6 +133,7 @@
     openModule: openModule,
     completeModule: completeModule,
     uncompleteModule: uncompleteModule,
+    relatedPracticeOpen: relatedPracticeOpen,
     get: get
   };
 });

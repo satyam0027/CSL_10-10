@@ -860,6 +860,50 @@
     return { ok: true, status: response.status };
   }
 
+  async function adminLearningReportGet(month) {
+    var url = "/api/admin/modules?view=report";
+    if (month) url += "&month=" + encodeURIComponent(month);
+    var response = await fetch(url, {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
+    });
+    return parseJson(response);
+  }
+
+  async function adminLearningReportCsv(month) {
+    var url = "/api/admin/modules?view=report&format=csv";
+    if (month) url += "&month=" + encodeURIComponent(month);
+    var response = await fetch(url, {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "text/csv" })
+    });
+    if (!response.ok) {
+      var failed = await parseJson(response);
+      return {
+        ok: false,
+        status: response.status,
+        error: (failed.data && failed.data.error) || "csv_failed",
+        message: (failed.data && failed.data.message) || "CSV download failed."
+      };
+    }
+    var blob = await response.blob();
+    var objectUrl = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    var filename = "learning-report-" + (month || "month") + ".csv";
+    var disposition = response.headers && response.headers.get ? response.headers.get("Content-Disposition") : "";
+    var match = /filename="([^"]+)"/.exec(disposition || "");
+    if (match) filename = match[1];
+    link.href = objectUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(objectUrl);
+    return { ok: true, status: response.status };
+  }
+
   return {
     ensureCsrf: ensureCsrf,
     getAuthFlags: getAuthFlags,
@@ -931,6 +975,8 @@
     adminDiscomfortReviewedPost: adminDiscomfortReviewedPost,
     adminPracticeAnalyticsGet: adminPracticeAnalyticsGet,
     adminPracticeAnalyticsCsv: adminPracticeAnalyticsCsv,
+    adminLearningReportGet: adminLearningReportGet,
+    adminLearningReportCsv: adminLearningReportCsv,
     getOrCreateDeviceId: getOrCreateDeviceId,
     clearMemberClientState: clearMemberClientState
   };

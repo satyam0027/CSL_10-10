@@ -18,19 +18,20 @@ const { createPracticeHistoryService } = require("../../_lib/practice-history-se
 
 // Module page actions; published free_member modules only. Rate limited here
 // only, so practice playback ticks never count against the shared API limit.
-const MODULE_ACTIONS = ["module_open", "module_complete", "module_uncomplete"];
+const MODULE_ACTIONS = ["module_open", "module_complete", "module_uncomplete", "module_practice_open"];
 
 /**
  * One member activity endpoint.
  * GET  ?view=progress|history|saved|recent|practice&key=
- * POST { action: event|position|save|unsave|restart|view|module_open|module_complete|module_uncomplete, ... }
+ * POST { action: event|position|save|unsave|restart|view|module_open|module_complete|
+ *        module_uncomplete|module_practice_open, ... }
  * Private — Cache-Control: no-store. Dedupe keys prevent refresh double-counts.
  */
 module.exports = async function handler(req, res) {
   noStore(res);
   const runtime = getRuntime();
   const { env, auth, store } = runtime;
-  const activity = createActivityService({ store: store });
+  const activity = createActivityService({ store: store, env: env });
   const practiceHistory = createPracticeHistoryService(store);
 
   const token = sessionTokenFromReq(req);
@@ -117,10 +118,9 @@ module.exports = async function handler(req, res) {
   } else if (MODULE_ACTIONS.indexOf(action) !== -1) {
     if (!hitApiRateLimit(req, res, runtime)) return;
     try {
-      result =
-        action === "module_open"
-          ? await activity.openModule(userId, body)
-          : await activity.setModuleCompletion(userId, body, action === "module_complete");
+      if (action === "module_open") result = await activity.openModule(userId, body);
+      else if (action === "module_practice_open") result = await activity.relatedPracticeOpen(userId, body);
+      else result = await activity.setModuleCompletion(userId, body, action === "module_complete");
     } catch (err) {
       safeLog("member_activity:fail", {
         reason: action,

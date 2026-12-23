@@ -615,7 +615,7 @@ describe("module page API", () => {
   test("unknown activity actions list the module actions as allowed", async () => {
     const res = await call(activityPost(memberA.token, { action: "module_delete", item_key: "zz-lib-main" }));
     assert.equal(res.statusCode, 422);
-    assert.deepEqual(parseBody(res).allowed.slice(-3), ["module_open", "module_complete", "module_uncomplete"]);
+    assert.deepEqual(parseBody(res).allowed.slice(-4), ["module_open", "module_complete", "module_uncomplete", "module_practice_open"]);
   });
 
   test("routing: view=module stays in the existing member catch-all; function count stays 9", async () => {

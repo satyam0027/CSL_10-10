@@ -412,15 +412,16 @@ describe("admin IP register page", () => {
 });
 
 describe("admin menus and page files", () => {
-  const ADMIN_PAGES = ["members", "dashboard", "practices", "modules", "pathways", "ip"];
+  const ADMIN_PAGES = ["members", "dashboard", "practices", "modules", "pathways", "ip", "learning-report"];
 
-  test("every admin page links to Pathways and IP Register; each new page marks itself current", () => {
+  test("every admin page links to Pathways, IP Register and Learning report; each new page marks itself current", () => {
     for (const name of ADMIN_PAGES) {
       const html = fs.readFileSync(path.join(root, "app/admin", name, "index.html"), "utf8");
       const nav = html.slice(html.indexOf('<nav class="admin-top-nav"'), html.indexOf("</nav>"));
       assert.match(nav, />Pathways</, name);
       assert.match(nav, />IP Register</, name);
       assert.match(nav, />Modules</, name);
+      assert.match(nav, />Learning report</, name);
     }
     assert.match(PATHWAYS_HTML, /<a href="\.\/index\.html" aria-current="page">Pathways<\/a>/);
     assert.match(IP_HTML, /<a href="\.\/index\.html" aria-current="page">IP Register<\/a>/);

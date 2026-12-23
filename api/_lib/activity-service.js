@@ -26,6 +26,7 @@ const {
   isMemberModule,
   createLearningLibraryService
 } = require("./learning-library-service");
+const { createLearningAnalytics } = require("./learning-analytics-service");
 
 const DEFAULT_COMPLETION_PERCENT = 90;
 const POSITION_INTERVAL_EVENT = null; // position ticks update content_progress only
@@ -64,6 +65,8 @@ async function safe(fn, fallback) {
 function createActivityService(deps) {
   const store = deps.store;
   const learning = createLearningLibraryService(store);
+  // Anonymous learning events; records nothing when deps.env has no usable secret.
+  const learningAnalytics = createLearningAnalytics({ store: store, env: deps.env, now: deps.now });
 
   async function getCompletionPercent() {
     if (!store.getModuleStatus) return DEFAULT_COMPLETION_PERCENT;
@@ -421,10 +424,11 @@ function createActivityService(deps) {
         : "practice";
     let itemId = body.item_id || body.subject_id || null;
     let itemKey = String(body.item_key || body.subject_key || "").trim();
+    let learningItem = null;
     if (kind === "learning_item") {
-      const item = await publishedLearningItem(itemId, itemKey);
-      itemId = item ? item.id : null;
-      itemKey = item ? item.slug : "";
+      learningItem = await publishedLearningItem(itemId, itemKey);
+      itemId = learningItem ? learningItem.id : null;
+      itemKey = learningItem ? learningItem.slug : "";
     } else if (!itemId && itemKey && store.getPracticeBySlug) {
       const p = await safe(function () {
         return store.getPracticeBySlug(itemKey);
@@ -444,6 +448,9 @@ function createActivityService(deps) {
       item_id: itemId,
       item_key: itemKey || null
     });
+    if (learningItem && learningItem.item_kind === "module") {
+      await learningAnalytics.record(userId, itemId, "module_saved");
+    }
     return { ok: true, status: 200, body: { ok: true, saved: row } };
   }
 
@@ -905,6 +912,9 @@ function createActivityService(deps) {
   /**
    * "Opened": one lesson_start event per member and module (the dedupe key has
    * no date, so reloads never add events) and a recently_viewed upsert.
+   * Anonymous analytics: module_start only when that lesson_start row is new
+   * (first ever open); a later open of a module not marked completed is a
+   * learning_resume (at most one per module, learner and day).
    */
   async function openModule(userId, body) {
     const item = await memberModule(body);
@@ -918,6 +928,19 @@ function createActivityService(deps) {
       dedupe_key: "lesson_start:module:" + item.slug,
       metadata: {}
     });
+    const firstOpen = !(insert && insert.duplicate);
+    if (firstOpen) {
+      await learningAnalytics.record(userId, item.id, "module_start");
+    } else {
+      const progress = store.getContentProgress
+        ? await safe(function () {
+            return store.getContentProgress(userId, "learning_item", item.slug);
+          }, null)
+        : null;
+      if (!(progress && progress.declared_completed_at)) {
+        await learningAnalytics.record(userId, item.id, "learning_resume");
+      }
+    }
     const viewed = await store.upsertRecentlyViewed({
       user_id: userId,
       item_kind: "learning_item",
@@ -930,7 +953,7 @@ function createActivityService(deps) {
       status: 200,
       body: {
         ok: true,
-        first_open: !(insert && insert.duplicate),
+        first_open: firstOpen,
         last_viewed_at: (viewed && viewed.viewed_at) || null
       }
     };
@@ -968,6 +991,8 @@ function createActivityService(deps) {
         dedupe_key: "lesson_complete:module:" + item.slug,
         metadata: { via: "declared" }
       });
+      // Every move to "completed" counts, at most once per module, learner and day.
+      await learningAnalytics.record(userId, item.id, "module_complete");
     } else if (!completed && already) {
       await store.setLearningDeclaredCompletion(userId, {
         content_key: item.slug,
@@ -990,12 +1015,34 @@ function createActivityService(deps) {
     };
   }
 
+  /**
+   * A member clicked a related practice on a module page. Only a published
+   * practice linked to this published module counts; the practice is checked
+   * but not stored. Nothing is written to the member's own activity.
+   */
+  async function relatedPracticeOpen(userId, body) {
+    const item = await memberModule(body);
+    if (!item) return moduleNotFound();
+    const practiceSlug = cleanModuleSlug(body && body.practice_key);
+    if (!practiceSlug || !store.listModuleLinks || !store.listPublishedPracticesByIds) return moduleNotFound();
+    const links = (await store.listModuleLinks(item.id)) || {};
+    const ids = Array.isArray(links.practice_ids) ? links.practice_ids : [];
+    const practices = ids.length ? (await store.listPublishedPracticesByIds(ids)) || [] : [];
+    const linked = practices.some(function (p) {
+      return p && p.slug === practiceSlug;
+    });
+    if (!linked) return moduleNotFound();
+    await learningAnalytics.record(userId, item.id, "related_practice_open");
+    return { ok: true, status: 200, body: { ok: true } };
+  }
+
   return {
     EVENT_TYPES: EVENT_TYPES,
     DEFAULT_COMPLETION_PERCENT: DEFAULT_COMPLETION_PERCENT,
     getCompletionPercent: getCompletionPercent,
     openModule: openModule,
     setModuleCompletion: setModuleCompletion,
+    relatedPracticeOpen: relatedPracticeOpen,
     recordEvent: recordEvent,
     savePosition: savePosition,
     saveItem: saveItem,

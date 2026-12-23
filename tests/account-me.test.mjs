@@ -100,7 +100,7 @@ describe("/api/member/me profile edit", () => {
       profile
     );
     assert.equal(member.display_id, created.user.display_id);
-    assert.equal(member.member_type_label, "Free Member");
+    assert.equal(member.member_type_label, "Free member");
     assert.equal(member.public_profile, false);
     assert.equal(member.registration_source, "web_register");
     assert.equal(member.age_group, "25-34");

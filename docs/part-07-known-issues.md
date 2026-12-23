@@ -2,7 +2,69 @@
 
 These items are accepted as deferred. Do not treat them as closed.
 
-## KNOWN_ISSUES
+The list is in four groups. Each line points to the numbered note further down (the detailed record kept step by step) where there is one.
+
+## 1. Fix before launch
+
+These must be done before Part 7 goes to production.
+
+- **Archive and remove all Part 7 test data.** None of it may reach production or be mixed with the real 60 topics.
+  - Test modules with `zz-` slugs: CSL-KM-901 (the test number the seeds keep free for a module made by hand in the admin screen), CSL-KM-902 to 906 (`zz-lib-*` library seeds, points 37 and 50), CSL-KM-911 to 935 (`zz-Import Test` CSV fixtures, point 27; 911 to 915 are the ones the test files import first).
+  - Test pathways and IP assets made on csl-test while testing Step 9 (any pathway or asset whose title starts with `zz`), with their link rows.
+  - The older `test-learn-*` learning items (`test-learn-breath-basics`, `-nidra-intro`, `-daily-rhythm`, `-ayurveda-start`, `-attention`, `-rest`).
+  - Learning analytics rows created by test members on csl-test (`learning_analytics_events`; point 109).
+- **Remove the `APP_ENV=test` seed paths from the production plan.** `npm run seed:test` with `--learning-modules` and `--learning-content` refuses to run unless `APP_ENV=test` and the csl-test project ref are given; production must never have `APP_ENV=test` set, and none of these seeds may be run there.
+- **Apply and verify every Part 7 migration on csl-test, then test there.** Steps 1 to 10 (points 1, 30, 39, 82, 88, 104). Nothing in Part 7 has run against Supabase yet.
+- **Hosted media upload is not built.** A module's main media can be a YouTube video id only (point 6). Audio or video files in the private Supabase bucket, and the link to the Part 6 player, are not built.
+- **The approved 60-topic list has not been supplied.** The CSV import exists and creates drafts only (points 20 to 29), but there is nothing real to import yet. The library and Home must not show a fixed 60 (point 58).
+- **Hindi review.** Every member string added in Part 7 has a first-draft Hindi translation waiting for Sarvesh in `app/i18n/HI-REVIEW.md` (points 48, 77, 87, 100). `hi.json` is still missing four older `dashboard.entry*` keys.
+- **DRAFT COPY waiting for approval.** The perspective note, the "not medical, psychological or financial advice" line, the public knowledge-type explanations, review steps, access note and the softened label wording (points 48, 77, 87).
+- **Browser, phone and screen-reader checks.** Every Part 7 screen was tested with a fake DOM only (points 10, 26, 38, 52, 61, 70, 80, 103, 118). Each needs a pass in a real browser, on a phone at 320px and with a screen reader on csl-test.
+- **Time a real CSV import on csl-test** before importing the 60 topics (point 28).
+- **Service worker stamp.** Commit `app/sw.js` with each step before any push (point 120).
+
+## 2. Decide with Sarvesh
+
+- **Small counts in the learning report.** Follows Part 6: no suppression, groups with no events are left out, and the report and CSV say "Small counts come from very few members. Treat them as indicative." Revisit suppression for the breakdown tables when the member base grows (point 108).
+- **Deleted accounts keep their anonymous learning rows**, as in Part 6. The rows hold no member id and cannot be traced back without the secret (point 110).
+- **How long to keep analytics rows.** There is no automatic clean-up. `docs/part-07-cost-note.md` estimates the growth; deleting rows older than 13 months would keep the 12-month report working.
+- **Approval kept when a published module is edited** (point 4).
+- **`/practices` duplicate list page**, and whether `/my-account`, `/login` and `/register` stay in the sitemap (points 73, 74).
+- **`open` access level.** Whether modules with `access_level` `open` should open without sign-in, and the module page and library should change together (point 40).
+- **Expert type list** (point 19).
+- **The shared `/app/` meta description still says Coming Soon** (point 51).
+
+## 3. Later parts
+
+- **Payments, Daily Member content and the paid Academy** are Part 10. The Academy pages say courses are Coming Soon and no payment is collected.
+- **Certificates** are Part 10.
+- **Hosted audio and video in modules, and the Part 6 player link** (point 6).
+- **Re-ordering, access level and translation groups in the admin screen** (point 5).
+- **A Hindi version of the public pages** (point 75).
+- **Bringing all public pages back in line with `scripts/render-site.mjs`** (point 72).
+- **Transactions for multi-step writes** (points 2, 12, 20, 90).
+
+## 4. Known limits
+
+These are accepted behaviour, written down so nobody mistakes them for bugs.
+
+- **Learning analytics.**
+  - Estimated minutes count a re-completion on a later day twice (point 107).
+  - The anonymous id is pseudonymous: the same learner always gets the same code, so a learner's events can be linked to each other but not to the person. The code is never shown, never put in the report, CSV or audit log, and never listed (point 105).
+  - Changing `SESSION_SECRET` gives every learner a new code (point 105).
+  - Nothing before Step 10 is counted; there is no backfill (point 109).
+  - Members who opened a module before the Step 10 migration count as resuming, not starting, when they open it again (point 115).
+  - Practice referrals count clicks, not plays (point 116).
+- **Search and filters run in the browser** on at most 500 published modules (point 34).
+- **Reflection answers are lost when the page closes**; they are never stored (point 47).
+- **A module change, a pathway list save and an import are not single transactions** (points 2, 20, 90).
+- **Menus are not permission-aware**; the page itself refuses (points 99, 117).
+- **Picker lists are capped** (points 17, 98).
+- **IP secret check is a heuristic** (point 96).
+
+---
+
+## Detailed notes by step
 
 1. **Part 7 migrations are not applied to csl-test yet.**  
    Step 2A (module admin, server side) is tested with the memory store and a PostgREST double whose columns are read from `supabase/migrations`. It has not run against csl-test. Until the nine `20261219100000…100800_part07_*.sql` files are applied, `/api/admin/modules` returns a store error on csl-test.
@@ -357,3 +419,58 @@ These items are accepted as deferred. Do not treat them as closed.
 
 103. **Not checked on a real deployment.**  
     Nothing in this step was run against Supabase or Vercel. The pages were tested with a fake DOM (rendering, clicks, text-only output), not in a real browser, on a phone at 320px or with a screen reader. The admin page tests send each call through the real `/api/admin` router (session, MFA, CSRF, permissions) over the memory store.
+
+## Step 10: learning analytics, monthly learning report and clean-up
+
+104. **Step 10 migration approved, not applied by me.**  
+    `supabase/migrations/20261223100000_part07_step10_learning_analytics.sql` adds the `learning_analytics_events` table and the two report functions `learning_analytics_monthly` and `learning_analytics_monthly_totals`. It was approved as written and will be applied to csl-test by the project owner. `supabase/verify/part07_step10_verify_combined.sql` is the read-only check to run afterwards (28 rows, all should be `passed = true`); all 28 passed in PGlite. Until it is applied, recording fails quietly (member actions still work and nothing is recorded) and the learning report returns a server error.
+
+105. **The anonymous id.**  
+    Each row holds a 32-character code instead of the member: `HMAC-SHA256(key, member id)`, where the key is `HMAC-SHA256(SESSION_SECRET, "learning-analytics-v1")`. No new environment variable. `SESSION_SECRET` is already required in Preview and Production (production refuses to start with the `dev-` default). The code is pseudonymous: the same learner always gets the same code, which is what lets the report count learners and returning learners, but nobody can turn it back into a member without the secret. It is never shown on the report screen, never put in the CSV or the audit log, and never listed. The report functions return counts per module only. Changing `SESSION_SECRET` gives every learner a new code, so for that month a learner can be counted twice and a resume can look like a new learner.
+
+106. **No usable secret means nothing is recorded.**  
+    If `SESSION_SECRET` is missing, empty or the `dev-` default, the code is not made, nothing is written and the member's action (open, complete, save, practice click) still succeeds. The raw member id is never used as a fallback. A failing database write is caught and ignored the same way; it is never logged.
+
+107. **Estimated minutes count a re-completion on a later day twice.**  
+    Estimated learning minutes = each completion × the module's estimated minutes. A member who marks a module completed, then not completed, then completed again on a later day creates two `module_complete` rows, so the module's minutes are counted twice. Same-day repeats count once. Completions of modules with no estimated minutes add nothing; the report says how many there were.
+
+108. **No small-count suppression (as Part 6).**  
+    The report is staff-only and the member base is small at launch, so counts are shown as they are. Groups and modules with no events are left out. There is never a row per person. The page and the CSV both say "Small counts come from very few members. Treat them as indicative." Revisit suppression for the breakdown tables (domain, language, knowledge type, pathway) when the member base grows.
+
+109. **No backfill.**  
+    The table starts empty when the migration is applied. Earlier opens, saves and completions (in `member_activity_events`, which holds the member id) are not copied in. Test members' rows on csl-test must be deleted before launch with the other test data.
+
+110. **Deleted accounts keep their anonymous rows.**  
+    As in Part 6, deleting an account does not delete its learning analytics rows, because nothing in them points to the account. Decide with Sarvesh whether that is acceptable for the privacy policy.
+
+111. **Two older activity gaps found while testing (not changed).**  
+    The generic `action: "event"` on `/api/member/activity` stores the `metadata` object the browser sends in `member_activity_events` (the member's own activity, with their id, not analytics). It is not used by Part 7 pages, but any client could put free text there. A save request with an empty key returns 200 and writes a `content_saved` event with no subject, without saving anything. Both are Part 4 behaviour and are left for a later clean-up.
+
+112. **What the report counts.**  
+    Months are UTC. "Published modules (now)" is today's count, not the count at the end of the chosen month. "Active learners" = different codes with any event in the month. "Returning learners" = codes with events on 2 or more different days in the month. "Repeat learning" = `learning_resume` events and the number of codes with one. Completion rate = completions ÷ starts in the month, so it can be over 100% when members finish modules they started in an earlier month. A module with two knowledge-type labels, or in two pathways, counts under each; the breakdown totals can therefore be larger than the tiles.
+
+113. **The report lives in `/api/admin/modules`.**  
+    `GET /api/admin/modules?view=report&month=YYYY-MM` (and `&format=csv`) needs module:review, checked before anything is read. The month must be one of the last 12 (UTC); anything else is 422. The CSV export writes one audit row (`learning_report_export`) holding the month and four counts only. Viewing the report writes no audit row. No new function, route file or rewrite (one segment after `/api/admin`); the function count stays 9.
+
+114. **Event dedupe is per module, code and UTC day.**  
+    The table's primary key is (event name, module, code, date), and writes use "insert, ignore duplicates". So each kind of event counts at most once per member, module and day, whatever the page does.
+
+115. **`module_start` is once ever; earlier opens count as resumes.**  
+    `module_start` is written only when the member's `lesson_start` activity event for that module is new, and that event's dedupe key (`lesson_start:module:<slug>`) has no date, so it happens once per member per module, ever. Members who opened a module before the Step 10 migration already have that event, so their next open is a `learning_resume` (if the module is not marked completed), not a start.
+
+116. **Practice referrals count clicks.**  
+    `related_practice_open` is sent when a member clicks a related practice on a module page (`keepalive` request, navigation is never held up). It is recorded only if the practice is published and linked to that published module. A middle-click or "open in new tab" from the context menu sends no click event and is not counted. Whether the practice was then played is not tracked here.
+
+117. **"Learning report" is on every admin menu.**  
+    Added to all seven admin pages. Like point 99, staff without module:review still see the link; the page then shows "No access to the learning report" and loads nothing.
+
+118. **Report page not tried in a real browser.**  
+    Tested with the fake DOM through the real admin router (tiles, note, 12 months, month change, CSV, 403, gate, MFA box, hostile titles shown as text). Not opened in a real browser, on a phone at 320px or with a screen reader. The tiles use a wrapping grid and the tables reuse the module table's phone layout.
+
+119. **The four old test failures were stale tests.**  
+    - `tests/access-rules.test.mjs` (2): still expected public practices at `/practices/<slug>/` with a Coming Soon page. Part 6 moved them to `/guided-practices/<slug>/` and the old pages became redirect stubs, with permanent redirects in `vercel.json`. The tests now check the new address, the redirect stubs and the redirects.
+    - `tests/account-me.test.mjs`: expected the label "Free Member". Part 4 changed it to "Free member" (commit `0b39054`), which the server, roles and `en.json` use. The fallback in `js/account.js` still says "Free Member" and is only used if the server sends no label; left unchanged.
+    - `tests/roles-entitlements-mfa.test.mjs`: the test's fixed clock is earlier than today, and the memory store sets an entitlement's start time from the real clock, so the new entitlement looked as if it had not started yet. The test now gives `starts_at` from its own clock. The real store uses the database default, so this was not a code bug.
+
+120. **Service worker stamp.**  
+    `js/auth-api.js` and `js/member-activity.js` are in the SHELL list and changed. `npm run stamp` was run: `app/sw.js` is now `csl-app-shell-bc20f296dd41b3f4`. Commit it with this step before any push. `js/learn-module.js`, the report page, its script and `css/admin-modules.css` are not in the SHELL list.

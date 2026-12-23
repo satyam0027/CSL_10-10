@@ -2,8 +2,46 @@
 
 [data-admin-modules] [hidden],
 [data-admin-pathways] [hidden],
-[data-admin-ip] [hidden] {
+[data-admin-ip] [hidden],
+[data-admin-learning-report] [hidden] {
   display: none !important;
+}
+
+/* Monthly learning report: tiles reuse .admin-analytics-chip from admin-practices.css. */
+.admin-report-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-report-tile {
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--color-white);
+  color: var(--color-charcoal);
+}
+
+.admin-report-tile-label {
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+.admin-report-tile-value {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.admin-report-section {
+  margin-top: 24px;
+}
+
+.admin-report-month select {
+  min-height: 44px;
 }
 
 /* Pathway module order: one row per module with Up / Down / Remove. */

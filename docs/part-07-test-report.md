@@ -1,0 +1,38 @@
+# Part 07 functional test report
+
+Staging link: **test.curesoullife.org** (csl-test database).
+
+Status on 23 December 2026: the automated suite is **935 tests, 0 failures** (`npm test`). Every automated test runs against the in-memory store, the PostgREST double (columns and functions read from `supabase/migrations`) or PGlite. **Nothing in Part 7 has been run against Supabase or clicked through in a real browser yet**, so every browser column says "not yet tested".
+
+Before the browser tests: apply the Part 7 migrations to csl-test and run each verify file (`supabase/verify/part07_*`), then run `npm run seed:test -- --learning-modules` and `--learning-content` with the csl-test ref (known issues, points 37, 50, 60).
+
+| Area | What to check | How | Automated test | Browser test status |
+| --- | --- | --- | --- | --- |
+| Database: structure | Domains (5) and HOS dimensions (9) are separate tables; module codes and sequence numbers are locked; publish gate refuses incomplete modules | Run the Step 1 to Step 10 verify files on csl-test; all rows `passed = true` | Verify files run in PGlite (Step 9: 61 rows, Step 10: 28 rows) | not yet tested |
+| Database: row security | Members read only published modules and their own progress and saves; analytics table is service-role only | Verify files; sign in as two test members and compare | Verify files in PGlite; member isolation in the store tests | not yet tested |
+| Admin: create a module | Create, edit, save; code CSL-KM-### given by the server; slug fixed after create | `/app/admin/modules/` as staff with MFA | `tests/api/admin-modules.test.mjs`, `tests/admin-modules-page.test.mjs`, `tests/api/admin-modules-supabase-store.test.mjs` | not yet tested |
+| Admin: review and publish | Submit, publish (needs every gate field and a reviewer), unpublish, archive, back to draft; `[REVIEW NEEDED]` refused | Same screen; try publishing with a field missing | `tests/api/admin-modules.test.mjs`, `tests/admin-modules-page.test.mjs` | not yet tested |
+| Admin: version history | A published change writes a revision; history shows versions | Edit a published module, open its history | `tests/api/admin-modules.test.mjs` | not yet tested |
+| Admin: CSV import | Dry run first; UTF-8 only; 500 rows and size limits; drafts only; re-run skips existing rows | Upload `tests/fixtures/module-import-test-good.csv` and the bad file | `tests/api/module-import-csv.test.mjs` | not yet tested |
+| Admin: check-in areas | Tick areas on a module; the check-in result suggests it | Points 66 to 68 in known issues | `tests/api/checkin-module-suggestions.test.mjs` | not yet tested |
+| Admin: pathways | Create, order modules, submit, publish (2 published modules needed), unpublish | `/app/admin/pathways/` | `tests/api/admin-pathways.test.mjs`, `tests/admin-pathways-ip-pages.test.mjs`, `tests/api/pathways-ip-supabase-store.test.mjs` | not yet tested |
+| Admin: IP register | Create asset (CSL-IP-###), link modules and practices, registered needs a reference, CSV export | `/app/admin/ip/` with ip:manage | `tests/api/admin-ip.test.mjs`, `tests/admin-pathways-ip-pages.test.mjs` | not yet tested |
+| Admin: learning report | Tiles, note, 12 months, breakdowns, top modules, CSV with note, audit row on export; staff without module:review refused | `/app/admin/learning-report/` | `tests/api/learning-report.test.mjs`, `tests/admin-learning-report-page.test.mjs` | not yet tested |
+| Member: library | Lists published modules; domain chips, tabs, search, language and time filters; search text never sent | `/app/learn/` as a test member | `tests/api/learning-library.test.mjs`, `tests/learn-library-page.test.mjs`, `tests/api/learning-library-supabase-store.test.mjs` | not yet tested |
+| Member: module page | All sections; YouTube from `youtube-nocookie.com`; written content escaped; references; reflection never stored; Mark as completed | Open each `zz-lib-*` module | `tests/api/learning-module.test.mjs`, `tests/learn-module-page.test.mjs`, `tests/api/learning-markdown.test.mjs`, `tests/api/learning-module-supabase-store.test.mjs` | not yet tested |
+| Member: YouTube playback | Video plays, no cookies before play, captions available from YouTube | Add a real YouTube id to a test module in the admin screen, then play it | None (needs a browser) | not yet tested |
+| Member: related practices | Linked published practice opens the practice player | Click the practice on `zz-lib-understanding` | `tests/learn-module-page.test.mjs`, `tests/api/learning-analytics-events.test.mjs` | not yet tested |
+| Member: saved, progress, history | Save and remove; Learning history; X of N completed; "No longer available" for unpublished | `/app/progress/` (known issues, point 60) | `tests/api/learning-member-pages.test.mjs`, `tests/progress-page.test.mjs`, `tests/api/learning-member-pages-supabase-store.test.mjs` | not yet tested |
+| Member: Home | Continue learning, Start learning, all done, hidden when nothing published | Home after opening and completing modules | `tests/api/dashboard-home.test.mjs`, `tests/api/recommendations.test.mjs` | not yet tested |
+| Member: pathways | Pathway list and page; X of N; unpublished modules skipped | `/app/learn/pathway/?p=` | `tests/api/learning-pathways-member.test.mjs`, `tests/learn-pathway-page.test.mjs` | not yet tested |
+| Member: check-in suggestions | Up to 3 modules for the chosen area; none for guests | Take the check-in (known issues, point 68) | `tests/api/checkin-module-suggestions.test.mjs` | not yet tested |
+| Analytics events | Five events recorded once per member, module and day; `module_start` once ever; nothing for signed-out visitors or unpublished modules | After the browser tests, run a count query on `learning_analytics_events` as service role | `tests/api/learning-analytics-events.test.mjs`, `tests/api/learning-analytics-supabase-store.test.mjs` | not yet tested |
+| Analytics privacy | Rows hold only event, module, anonymous code and date; nothing sent to GTM, dataLayer or ad platforms | Browser network panel while using a module page; inspect rows | `tests/api/learning-analytics-events.test.mjs` | not yet tested |
+| Public pages and SEO | `/knowledge` and `/knowledge/learning` render; canonical, meta, JSON-LD; sitemap lists only published public pages; member pages noindex | Open the pages; fetch `/sitemap.xml`; Rich Results test | `tests/public-knowledge-seo.test.mjs`, `tests/access-rules.test.mjs` | not yet tested |
+| Old URLs | `/practices/<slug>` redirects permanently to `/guided-practices/<slug>/` | Open an old address on the staging link | `tests/access-rules.test.mjs` | not yet tested |
+| Routing on Vercel | Every new address reaches its route on the deployed site | Open each admin and member page on the staging link | Vercel-style routing tests in each API test file | not yet tested |
+| Phone layout | No horizontal scroll at 320px; 44px touch targets; bottom tabs | Chrome device mode and a real phone (Android and iPhone) | None (needs a browser) | not yet tested |
+| Desktop layout | Library, module page, admin screens at 1280px and wider | Chrome, Safari, Edge | None (needs a browser) | not yet tested |
+| Keyboard and screen reader | Tab order, focus ring, labels, status messages read aloud | Keyboard only; NVDA or VoiceOver | None (needs a browser) | not yet tested |
+| Hindi | Hindi strings and Hindi module text show in Noto Sans Devanagari | Switch the app to Hindi | String tests in the page tests | not yet tested |
+| Offline app shell | Service worker installs and updates after the stamp | Load `/app/`, go offline, reload | Service worker stamp test | not yet tested |

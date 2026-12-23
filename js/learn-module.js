@@ -436,7 +436,11 @@
     (practices || []).forEach(function (p) {
       if (!p || !p.slug || !list) return;
       var li = make("li");
-      li.appendChild(make("a", p.title || p.slug, { href: practiceHref(p), class: "learn-module-link" }));
+      var link = make("a", p.title || p.slug, { href: practiceHref(p), class: "learn-module-link" });
+      link.addEventListener("click", function () {
+        recordPracticeOpen(p.slug);
+      });
+      li.appendChild(link);
       if (p.minutes) li.appendChild(make("span", fill(label("learn.minutes", "{n} min"), { n: p.minutes }), { class: "learn-card-meta" }));
       list.appendChild(li);
     });
@@ -561,6 +565,23 @@
     if (result && result.ok && state.progress === "not_started") {
       state.progress = "in_progress";
       renderMember();
+    }
+  }
+
+  /**
+   * Related practice clicked: one anonymous count through /api/member/activity.
+   * Never blocks the link, never touches the dataLayer or any tag manager.
+   */
+  function recordPracticeOpen(practiceSlug) {
+    var activity = activityApi();
+    var slug = String(practiceSlug || "");
+    if (!activity || !activity.relatedPracticeOpen || !state.slug) return;
+    if (!slug || slug.length > MAX_SLUG || !SLUG_RE.test(slug)) return;
+    try {
+      var pending = activity.relatedPracticeOpen(state.slug, slug);
+      if (pending && typeof pending.catch === "function") pending.catch(function () {});
+    } catch (_err) {
+      /* the link still opens */
     }
   }
 

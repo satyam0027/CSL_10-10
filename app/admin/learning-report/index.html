@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Admin · Learning report · CureSoulLife</title>
+  <meta name="description" content="Protected admin monthly learning report. Staff only.">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#041719">
+  <link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../../assets/css/tokens.css">
+  <link rel="stylesheet" href="../../css/app.css">
+  <link rel="stylesheet" href="../../../css/admin-members.css">
+  <link rel="stylesheet" href="../../../css/admin-practices.css">
+  <link rel="stylesheet" href="../../../css/admin-modules.css">
+</head>
+<body class="app-body admin-body" data-admin-learning-report>
+  <a class="app-skip" href="#admin-main">Skip to content</a>
+  <header class="admin-top">
+    <div class="admin-top-inner">
+      <a class="app-brand" href="../../index.html" aria-label="CureSoulLife dashboard">
+        <img src="../../../assets/app/icon-192.png" width="28" height="28" alt="">
+        <span class="app-brand-text">CureSoulLife Admin</span>
+      </a>
+      <nav class="admin-top-nav" aria-label="Admin">
+        <a href="../members/index.html">Members</a>
+        <a href="../dashboard/index.html">Dashboard settings</a>
+        <a href="../practices/index.html">Practices</a>
+        <a href="../modules/index.html">Modules</a>
+        <a href="../pathways/index.html">Pathways</a>
+        <a href="../ip/index.html">IP Register</a>
+        <a href="./index.html" aria-current="page">Learning report</a>
+      </nav>
+      <p class="admin-top-note">Protected · MFA required for staff</p>
+    </div>
+  </header>
+
+  <main id="admin-main" class="admin-main" tabindex="-1">
+    <p class="app-eyebrow">Admin console</p>
+    <h1>Monthly learning report</h1>
+    <p class="app-lede">Anonymous totals for the Learning Library: how many members started, completed, saved and returned to modules in a month. Counts only. No names, no email addresses, no search text and no list of people.</p>
+
+    <div class="admin-gate" data-admin-gate>
+      <p class="app-note" data-admin-gate-msg>Sign in with a staff account that has the module review permission.</p>
+      <div class="app-access-actions">
+        <a class="app-btn" href="../../login/index.html?return=%2Fapp%2Fadmin%2Flearning-report%2F">Sign in</a>
+      </div>
+    </div>
+
+    <div class="admin-mfa" data-admin-mfa hidden>
+      <p class="app-note">TOTP multi-factor authentication is required before using this console.</p>
+      <div class="admin-mfa-actions">
+        <button type="button" class="app-btn" data-admin-mfa-enroll>Enroll authenticator</button>
+        <form class="admin-mfa-form" data-admin-mfa-verify-form>
+          <label for="admin-totp">Authenticator code</label>
+          <input id="admin-totp" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+          <button type="submit" class="app-btn">Verify</button>
+        </form>
+        <p class="app-note" data-admin-mfa-status role="status"></p>
+        <pre class="admin-otpauth" data-admin-otpauth hidden></pre>
+      </div>
+    </div>
+
+    <div class="admin-missing" data-forbidden hidden>
+      <h2>No access to the learning report</h2>
+      <p>Your account does not have the module review permission (module:review). Ask an admin if you need it. Nothing from the report was loaded.</p>
+    </div>
+
+    <div data-admin-console hidden>
+      <div class="admin-practice-list-head">
+        <label class="admin-month-picker admin-report-month">Month
+          <select data-report-month></select>
+        </label>
+        <div class="admin-search-actions">
+          <button type="button" class="app-btn" data-report-csv>Download CSV</button>
+        </div>
+      </div>
+      <p class="app-note" data-report-note>Small counts come from very few members. Treat them as indicative.</p>
+      <p class="app-note">Estimated learning minutes = completions x each module's estimated minutes. We do not measure watch or reading time. Months are in UTC. Each kind of event counts once per member, module and day.</p>
+      <p class="app-note" data-admin-status role="status" aria-live="polite"></p>
+
+      <section aria-labelledby="admin-report-tiles-title">
+        <h2 id="admin-report-tiles-title">This month</h2>
+        <ul class="admin-report-tiles" data-report-tiles></ul>
+        <p class="app-note" data-report-rates></p>
+        <p class="app-note" data-report-empty hidden>No learning activity in this month.</p>
+      </section>
+
+      <section class="admin-report-section" data-report-section="by_domain" aria-labelledby="admin-report-domain-title">
+        <h2 id="admin-report-domain-title">By knowledge domain</h2>
+        <div class="admin-table-wrap">
+          <table class="admin-table admin-module-table">
+            <thead>
+              <tr>
+                <th scope="col">Knowledge domain</th>
+                <th scope="col">Started</th>
+                <th scope="col">Completed</th>
+                <th scope="col">Saved</th>
+                <th scope="col">Resumed</th>
+                <th scope="col">Practice referrals</th>
+                <th scope="col">Estimated minutes</th>
+              </tr>
+            </thead>
+            <tbody data-breakdown="by_domain"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="admin-report-section" data-report-section="by_language" aria-labelledby="admin-report-language-title">
+        <h2 id="admin-report-language-title">By language</h2>
+        <div class="admin-table-wrap">
+          <table class="admin-table admin-module-table">
+            <thead>
+              <tr>
+                <th scope="col">Language</th>
+                <th scope="col">Started</th>
+                <th scope="col">Completed</th>
+                <th scope="col">Saved</th>
+                <th scope="col">Resumed</th>
+                <th scope="col">Practice referrals</th>
+                <th scope="col">Estimated minutes</th>
+              </tr>
+            </thead>
+            <tbody data-breakdown="by_language"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="admin-report-section" data-report-section="by_knowledge_type" aria-labelledby="admin-report-type-title">
+        <h2 id="admin-report-type-title">By knowledge type</h2>
+        <p class="app-note">A module with several knowledge-type labels counts under each of them.</p>
+        <div class="admin-table-wrap">
+          <table class="admin-table admin-module-table">
+            <thead>
+              <tr>
+                <th scope="col">Knowledge type</th>
+                <th scope="col">Started</th>
+                <th scope="col">Completed</th>
+                <th scope="col">Saved</th>
+                <th scope="col">Resumed</th>
+                <th scope="col">Practice referrals</th>
+                <th scope="col">Estimated minutes</th>
+              </tr>
+            </thead>
+            <tbody data-breakdown="by_knowledge_type"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="admin-report-section" data-report-section="by_pathway" aria-labelledby="admin-report-pathway-title">
+        <h2 id="admin-report-pathway-title">By pathway</h2>
+        <p class="app-note">A module in several pathways counts under each of them.</p>
+        <div class="admin-table-wrap">
+          <table class="admin-table admin-module-table">
+            <thead>
+              <tr>
+                <th scope="col">Pathway</th>
+                <th scope="col">Started</th>
+                <th scope="col">Completed</th>
+                <th scope="col">Saved</th>
+                <th scope="col">Resumed</th>
+                <th scope="col">Practice referrals</th>
+                <th scope="col">Estimated minutes</th>
+              </tr>
+            </thead>
+            <tbody data-breakdown="by_pathway"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="admin-report-section" data-report-section="top_by_starts" aria-labelledby="admin-report-top-starts-title">
+        <h2 id="admin-report-top-starts-title">Top modules by starts</h2>
+        <div class="admin-table-wrap">
+          <table class="admin-table admin-module-table">
+            <thead>
+              <tr>
+                <th scope="col">Code</th>
+                <th scope="col">Title</th>
+                <th scope="col">Started</th>
+                <th scope="col">Completed</th>
+              </tr>
+            </thead>
+            <tbody data-top="top_by_starts"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="admin-report-section" data-report-section="top_by_completions" aria-labelledby="admin-report-top-completions-title">
+        <h2 id="admin-report-top-completions-title">Top modules by completions</h2>
+        <div class="admin-table-wrap">
+          <table class="admin-table admin-module-table">
+            <thead>
+              <tr>
+                <th scope="col">Code</th>
+                <th scope="col">Title</th>
+                <th scope="col">Started</th>
+                <th scope="col">Completed</th>
+              </tr>
+            </thead>
+            <tbody data-top="top_by_completions"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="../../../js/auth-api.js"></script>
+  <script src="../../../js/admin-learning-report.js"></script>
+</body>
+</html>
