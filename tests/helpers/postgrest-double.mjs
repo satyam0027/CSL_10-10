@@ -63,7 +63,13 @@ export const UNIQUE = {
   recently_viewed: [["user_id", "item_kind", "item_id"]],
   content_progress: [["user_id", "content_kind", "content_key"]],
   member_activity_events: [["user_id", "dedupe_key"]],
-  recommendation_map: [["map_key", "source_kind", "source_value", "target_kind", "target_ref"]]
+  recommendation_map: [["map_key", "source_kind", "source_value", "target_kind", "target_ref"]],
+  learning_pathways: [["slug"]],
+  // (pathway_id, position) is also unique but DEFERRABLE INITIALLY DEFERRED (checked at commit), so it is not checked per row here.
+  learning_pathway_items: [["pathway_id", "learning_item_id"]],
+  ip_assets: [["asset_code"]],
+  ip_asset_links: [["ip_asset_id", "learning_item_id"]],
+  ip_asset_practice_links: [["ip_asset_id", "practice_id"]]
 };
 
 export function createPostgrestDouble() {
@@ -170,6 +176,12 @@ export function createPostgrestDouble() {
         }
         return q;
       },
+      is(c, v) {
+        col(c);
+        if (v === null) st.filters.push((r) => r[c] == null);
+        else fail({ code: "PGRST100", message: "unsupported is." + v });
+        return q;
+      },
       in(c, values) {
         col(c);
         if (!Array.isArray(values) || !values.length) fail({ code: "PGRST100", message: "empty in() filter" });
@@ -267,6 +279,11 @@ export function createPostgrestDouble() {
 
       if (st.op === "update") {
         for (const r of matches) {
+          if (table === "ip_assets" && "asset_code" in st.payload && String(st.payload.asset_code) !== String(r.asset_code)) {
+            const err = { code: "23514", message: "ip_assets_asset_code_locked: asset_code cannot change once set." };
+            ops[ops.length - 1].error = err;
+            return { data: null, error: err };
+          }
           if (table === "learning_items") {
             for (const locked of ["module_code", "sequence_number"]) {
               if (locked in st.payload && r[locked] != null && String(st.payload[locked]) !== String(r[locked])) {

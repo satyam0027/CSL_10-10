@@ -107,6 +107,12 @@ async function mountLibrary(opts) {
       return o.library ? o.library() : payload();
     }
   };
+  if (o.pathways) {
+    api.getMemberLearningPathways = async () => {
+      requests.push("pathways");
+      return o.pathways();
+    };
+  }
   const activity = {
     saveItem: async (p) => {
       activityCalls.push(["save", p]);
@@ -443,5 +449,53 @@ describe("module page /app/learn/module/ (static file and routing; client tests 
     assert.equal(STATIC_SITEMAP_PATHS.some((p) => p.startsWith("/app")), false);
     const robots = fs.readFileSync(path.join(root, "robots.txt"), "utf8");
     assert.match(robots, /Disallow: \/app\//);
+  });
+});
+
+describe("library page: Pathways section (Part 7 Step 9)", () => {
+  const PATHWAYS = [
+    { slug: "zz-calm-mind-pathway", title: "zz Calm Mind Pathway (TEST)", summary: "zz three short modules", language: "en", completed: 1, total: 3, href: "javascript:alert(1)" },
+    { slug: "zz-hindi-path", title: HOSTILE, summary: "", language: "hi", completed: 0, total: 2 },
+    { slug: "zz-empty", title: "zz empty", language: "en", completed: 0, total: 0 }
+  ];
+
+  test("cards show title, summary and X of N completed, link to the pathway page, and sit above the library", async () => {
+    const p = await mountLibrary({ pathways: () => ok({ view: "pathways", pathways: PATHWAYS }) });
+    assert.equal(p.visible("[data-learn-pathways]"), true);
+    const cards = p.qa("[data-learn-pathway-card]");
+    assert.deepEqual(cards.map((c) => c.getAttribute("data-learn-pathway-card")), ["zz-calm-mind-pathway", "zz-hindi-path"]);
+    const first = cards[0];
+    assert.equal(first.querySelector("a").getAttribute("href"), "/app/learn/pathway/?p=zz-calm-mind-pathway");
+    assert.equal(first.querySelector("h3").textContent, "zz Calm Mind Pathway (TEST)");
+    assert.equal(first.querySelector(".learn-card-summary").textContent, "zz three short modules");
+    assert.equal(first.querySelector(".learn-pathway-count").textContent, "1 of 3 completed");
+    assert.equal(cards[1].querySelector("h3").textContent, HOSTILE);
+    assert.equal(cards[1].querySelector("h3").getAttribute("lang"), "hi");
+    assert.equal(cards[1].querySelector(".learn-card-summary"), null);
+    assert.deepEqual(p.doc.innerHTMLWrites, []);
+    const order = p.qa("[data-learn-pathways], [data-learn-library]").map((el) => (el.hasAttribute("data-learn-pathways") ? "pathways" : "library"));
+    assert.deepEqual(order, ["pathways", "library"]);
+    assert.ok(p.requests.includes("pathways") && p.requests.includes("library"));
+    assert.equal(p.cards().length, 3, "the library still renders");
+  });
+
+  test("no pathways, an error, or an older API keeps the section hidden and the library working", async () => {
+    const none = await mountLibrary({ pathways: () => ok({ view: "pathways", pathways: [] }) });
+    assert.equal(none.visible("[data-learn-pathways]"), false);
+    const failed = await mountLibrary({ pathways: () => ({ ok: false, status: 500, data: { ok: false, error: "server_error" } }) });
+    assert.equal(failed.visible("[data-learn-pathways]"), false);
+    assert.equal(failed.cards().length, 3);
+    const older = await mountLibrary();
+    assert.equal(older.visible("[data-learn-pathways]"), false);
+    assert.equal(older.cards().length, 3);
+  });
+
+  test("setPathways keeps only the API keys and drops empty pathways", () => {
+    const rows = plain(library.setPathways({ pathways: PATHWAYS }));
+    assert.deepEqual(rows.map((r) => Object.keys(r).sort()), [
+      ["completed", "language", "slug", "summary", "title", "total"],
+      ["completed", "language", "slug", "summary", "title", "total"]
+    ]);
+    assert.equal(library.pathwayHref("a b"), "/app/learn/pathway/?p=a%20b");
   });
 });

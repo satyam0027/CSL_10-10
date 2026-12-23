@@ -51,6 +51,10 @@
     return "/app/learn/module/?m=" + encodeURIComponent(String(slug || ""));
   }
 
+  function pathwayHref(slug) {
+    return "/app/learn/pathway/?p=" + encodeURIComponent(String(slug || ""));
+  }
+
   function practiceHref(practice) {
     if (practice && typeof practice.href === "string" && PLAYER_HREF_RE.test(practice.href)) return practice.href;
     return "/app/practices/player/?slug=" + encodeURIComponent(String((practice && practice.slug) || ""));
@@ -456,6 +460,22 @@
     show(q("[data-module-related]"), !!(modules && modules.length));
   }
 
+  function renderPartOf(pathways) {
+    var holder = q("[data-module-partof-links]");
+    clearNode(holder);
+    var rows = (pathways || []).filter(function (p) {
+      return p && typeof p.slug === "string" && SLUG_RE.test(p.slug);
+    });
+    rows.forEach(function (p, index) {
+      if (!holder) return;
+      if (index) holder.appendChild(document.createTextNode(", "));
+      var link = make("a", p.title || p.slug, { href: pathwayHref(p.slug), class: "learn-module-link" });
+      contentLang(link, p.language);
+      holder.appendChild(link);
+    });
+    show(q("[data-module-partof]"), !!rows.length);
+  }
+
   function renderNav(previous, next) {
     var prev = q("[data-module-prev]");
     var nxt = q("[data-module-next]");
@@ -508,6 +528,7 @@
     var m = data.module;
     var lang = uiLang();
     renderHeader(m, lang);
+    renderPartOf(data.pathways);
     renderMedia(m);
     var written = q("[data-module-written]");
     renderWritten(document, written, m.written_html);
@@ -726,6 +747,7 @@
     TYPE_LABELS: TYPE_LABELS,
     slugFromSearch: slugFromSearch,
     moduleHref: moduleHref,
+    pathwayHref: pathwayHref,
     practiceHref: practiceHref,
     embedUrl: embedUrl,
     watchUrl: watchUrl,

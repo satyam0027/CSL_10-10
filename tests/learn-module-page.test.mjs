@@ -547,3 +547,35 @@ describe("module page file and routing", () => {
     assert.equal("buildCommand" in JSON.parse(raw), false);
   });
 });
+
+describe("module page: Part of pathway links (Part 7 Step 9)", () => {
+  test("lists each pathway as a text link to /app/learn/pathway/?p=; bad slugs are skipped", async () => {
+    const p = await mount({
+      module: () =>
+        payload(null, {
+          pathways: [
+            { slug: "zz-calm-mind-pathway", title: "<b>zz Calm Mind</b>", language: "en", href: "javascript:alert(1)" },
+            { slug: "zz-hindi-path", title: "zz हिंदी पथ", language: "hi" },
+            { slug: "Bad Slug!", title: "zz bad" }
+          ]
+        })
+    });
+    assert.equal(p.visible("[data-module-partof]"), true);
+    const links = p.qa("[data-module-partof-links] a");
+    assert.deepEqual(
+      links.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("lang")]),
+      [
+        ["<b>zz Calm Mind</b>", "/app/learn/pathway/?p=zz-calm-mind-pathway", "en"],
+        ["zz हिंदी पथ", "/app/learn/pathway/?p=zz-hindi-path", "hi"]
+      ]
+    );
+    assert.deepEqual(p.doc.innerHTMLWrites, []);
+  });
+
+  test("no pathways keeps the line hidden", async () => {
+    const p = await mount({ module: () => payload(null, { pathways: [] }) });
+    assert.equal(p.visible("[data-module-partof]"), false);
+    const q = await mount();
+    assert.equal(q.visible("[data-module-partof]"), false);
+  });
+});

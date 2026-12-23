@@ -88,6 +88,16 @@ function uniqueViolation(constraint) {
   return err;
 }
 
+const MEMORY_PATHWAY_UPDATABLE = ["slug", "title", "description", "language", "publication_status"];
+const MEMORY_IP_ASSET_UPDATABLE = ["title", "asset_type", "status", "legal_entity", "reference_number", "notes", "archived_at"];
+
+let lastStamp = 0;
+/** Strictly increasing ISO time, so two saves in the same millisecond still differ (stale checks). */
+function nextStamp() {
+  lastStamp = Math.max(Date.now(), lastStamp + 1);
+  return new Date(lastStamp).toISOString();
+}
+
 function cloneModuleRow(row) {
   const out = { ...row };
   ["key_insights", "reflection_questions", "references_list", "knowledge_types"].forEach(function (key) {
@@ -1503,6 +1513,283 @@ function createMemoryAuthStore() {
             publication_status: row.publication_status || null
           };
         });
+    },
+
+    // ---- Part 7 Step 9: learning pathways ------------------------------------
+
+    _pathwayMap() {
+      return this._pathways || (this._pathways = new Map());
+    },
+
+    _pathwayItemRows() {
+      return this._pathwayItems || (this._pathwayItems = []);
+    },
+
+    async listPathwaysAdmin(opts) {
+      return Array.from(this._pathwayMap().values())
+        .filter(function (row) {
+          return !(opts && opts.status) || row.publication_status === opts.status;
+        })
+        .sort(function (a, b) {
+          return (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0);
+        })
+        .slice(0, (opts && opts.limit) || 500)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async getPathwayById(pathwayId) {
+      const row = this._pathwayMap().get(pathwayId);
+      return row ? { ...row } : null;
+    },
+
+    async findPathwayBySlug(slug) {
+      for (const row of this._pathwayMap().values()) {
+        if (row.slug === slug) return { id: row.id, slug: row.slug };
+      }
+      return null;
+    },
+
+    async createPathway(row) {
+      const map = this._pathwayMap();
+      for (const existing of map.values()) {
+        if (existing.slug === row.slug) throw uniqueViolation("learning_pathways_slug_unique");
+      }
+      const item = {
+        id: id(),
+        slug: row.slug,
+        title: row.title,
+        description: row.description != null ? row.description : null,
+        publication_status: "draft",
+        sort_order: 0,
+        language: row.language,
+        updated_at: nextStamp()
+      };
+      map.set(item.id, item);
+      return { ...item };
+    },
+
+    async updatePathway(pathwayId, patch, opts) {
+      const map = this._pathwayMap();
+      const existing = map.get(pathwayId);
+      if (!existing) return null;
+      if (opts && opts.expected_status && existing.publication_status !== opts.expected_status) return null;
+      if (opts && opts.expected_updated_at && String(existing.updated_at) !== String(opts.expected_updated_at)) return null;
+      if (patch && patch.slug && patch.slug !== existing.slug) {
+        for (const other of map.values()) {
+          if (other.id !== pathwayId && other.slug === patch.slug) throw uniqueViolation("learning_pathways_slug_unique");
+        }
+      }
+      const next = { ...existing };
+      MEMORY_PATHWAY_UPDATABLE.forEach(function (key) {
+        if (patch && Object.prototype.hasOwnProperty.call(patch, key)) next[key] = patch[key];
+      });
+      next.updated_at = nextStamp();
+      map.set(pathwayId, next);
+      return { ...next };
+    },
+
+    async listPathwayItems(pathwayIds) {
+      const wanted = new Set((Array.isArray(pathwayIds) ? pathwayIds : []).map(String));
+      return this._pathwayItemRows()
+        .filter(function (row) {
+          return wanted.has(String(row.pathway_id));
+        })
+        .sort(function (a, b) {
+          return a.position - b.position;
+        })
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async listPathwayIdsForItem(itemId) {
+      return this._pathwayItemRows()
+        .filter(function (row) {
+          return String(row.learning_item_id) === String(itemId);
+        })
+        .map(function (row) {
+          return row.pathway_id;
+        });
+    },
+
+    async replacePathwayItems(pathwayId, ids) {
+      const list = Array.isArray(ids) ? ids : [];
+      if (new Set(list.map(String)).size !== list.length) throw uniqueViolation("learning_pathway_items_pkey");
+      const kept = this._pathwayItemRows().filter(function (row) {
+        return String(row.pathway_id) !== String(pathwayId);
+      });
+      list.forEach(function (itemId, index) {
+        kept.push({ pathway_id: pathwayId, learning_item_id: itemId, position: index + 1 });
+      });
+      this._pathwayItems = kept;
+    },
+
+    async listModuleStatusByIds(ids) {
+      const map = this._learningItems || (this._learningItems = new Map());
+      return (Array.isArray(ids) ? ids : [])
+        .map(function (itemId) {
+          return map.get(itemId);
+        })
+        .filter(Boolean)
+        .map(function (row) {
+          return {
+            id: row.id,
+            slug: row.slug,
+            title: row.title,
+            module_code: row.module_code || null,
+            item_kind: row.item_kind,
+            publication_status: row.publication_status || null,
+            is_published: row.is_published === true,
+            access_level: row.access_level || null
+          };
+        });
+    },
+
+    async listPublishedPathways(limit) {
+      return (await this.listPathwaysAdmin({ status: "published", limit: limit || 100 }));
+    },
+
+    async getPublishedPathwayBySlug(slug) {
+      for (const row of this._pathwayMap().values()) {
+        if (row.slug === slug && row.publication_status === "published") return { ...row };
+      }
+      return null;
+    },
+
+    // ---- Part 7 Step 9: IP register ----------------------------------------
+
+    _ipAssetMap() {
+      return this._ipAssets || (this._ipAssets = new Map());
+    },
+
+    _ipLinks() {
+      return this._ipAssetLinks || (this._ipAssetLinks = { modules: new Map(), practices: new Map() });
+    },
+
+    async listIpAssets(opts) {
+      const archived = (opts && opts.archived) || "exclude";
+      return Array.from(this._ipAssetMap().values())
+        .filter(function (row) {
+          if (archived === "only") return !!row.archived_at;
+          if (archived === "include") return true;
+          return !row.archived_at;
+        })
+        .sort(function (a, b) {
+          return String(a.asset_code).localeCompare(String(b.asset_code));
+        })
+        .slice(0, (opts && opts.limit) || 1000)
+        .map(function (row) {
+          return { ...row };
+        });
+    },
+
+    async getIpAssetById(assetId) {
+      const row = this._ipAssetMap().get(assetId);
+      return row ? { ...row } : null;
+    },
+
+    async getMaxIpAssetNumber() {
+      let max = 0;
+      for (const row of this._ipAssetMap().values()) {
+        const match = /^CSL-IP-(\d{3})$/.exec(String(row.asset_code || ""));
+        if (match && Number(match[1]) > max) max = Number(match[1]);
+      }
+      return max;
+    },
+
+    async createIpAsset(row) {
+      const map = this._ipAssetMap();
+      for (const existing of map.values()) {
+        if (existing.asset_code === row.asset_code) throw uniqueViolation("ip_assets_asset_code_unique");
+      }
+      const at = nextStamp();
+      const item = {
+        id: id(),
+        asset_code: row.asset_code,
+        title: row.title,
+        asset_type: row.asset_type,
+        status: row.status,
+        legal_entity: row.legal_entity != null ? row.legal_entity : null,
+        reference_number: row.reference_number != null ? row.reference_number : null,
+        notes: row.notes != null ? row.notes : null,
+        archived_at: null,
+        created_by: row.created_by || null,
+        created_at: at,
+        updated_at: at
+      };
+      map.set(item.id, item);
+      return { ...item };
+    },
+
+    async updateIpAsset(assetId, patch, opts) {
+      const map = this._ipAssetMap();
+      const existing = map.get(assetId);
+      if (!existing) return null;
+      if (opts && opts.expected_updated_at && String(existing.updated_at) !== String(opts.expected_updated_at)) return null;
+      if (patch && Object.prototype.hasOwnProperty.call(patch, "asset_code") && patch.asset_code !== existing.asset_code) {
+        const err = new Error("ip_assets_asset_code_locked: asset_code cannot change once set.");
+        err.code = "23514";
+        throw err;
+      }
+      const next = { ...existing };
+      MEMORY_IP_ASSET_UPDATABLE.forEach(function (key) {
+        if (patch && Object.prototype.hasOwnProperty.call(patch, key)) next[key] = patch[key];
+      });
+      next.updated_at = nextStamp();
+      map.set(assetId, next);
+      return { ...next };
+    },
+
+    async listIpAssetLinks(assetIds) {
+      const links = this._ipLinks();
+      const wanted = Array.isArray(assetIds) ? new Set(assetIds.map(String)) : null;
+      const out = { modules: [], practices: [] };
+      ["modules", "practices"].forEach(function (kind) {
+        links[kind].forEach(function (targets, assetId) {
+          if (wanted && !wanted.has(String(assetId))) return;
+          targets.forEach(function (targetId) {
+            out[kind].push({ ip_asset_id: assetId, target_id: targetId });
+          });
+        });
+      });
+      return out;
+    },
+
+    async replaceIpAssetLinkSet(assetId, kind, ids) {
+      const links = this._ipLinks();
+      if (!links[kind]) throw new Error("unknown_link_kind");
+      links[kind].set(assetId, new Set(Array.isArray(ids) ? ids : []));
+    },
+
+    async listIpLinkOptions() {
+      const modules = Array.from((this._learningItems || new Map()).values())
+        .filter(function (row) {
+          return row.item_kind === "module";
+        })
+        .sort(function (a, b) {
+          return (a.sequence_number || 0) - (b.sequence_number || 0);
+        })
+        .slice(0, 1000)
+        .map(function (row) {
+          return {
+            id: row.id,
+            slug: row.slug,
+            title: row.title,
+            module_code: row.module_code || null,
+            publication_status: row.publication_status || null
+          };
+        });
+      const practices = Array.from((this._practices || new Map()).values())
+        .sort(function (a, b) {
+          return String(a.title || "").localeCompare(String(b.title || ""));
+        })
+        .slice(0, 1000)
+        .map(function (row) {
+          return { id: row.id, slug: row.slug, title: row.title, publication_status: row.publication_status || null };
+        });
+      return { modules: modules, practices: practices };
     },
 
     async listKnowledgeRevisions(moduleId, opts) {

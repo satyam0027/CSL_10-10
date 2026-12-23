@@ -15,6 +15,7 @@ const { noStore, methodNotAllowed, bodyTooLarge } = require("../../_lib/http");
 const { actorFromResolved, requirePermission } = require("../../_lib/authorize");
 const { mfaSessionFailure } = require("../../_lib/auth-service");
 const { createAdminModulesService } = require("../../_lib/admin-modules-service");
+const { createAdminPathwaysService } = require("../../_lib/admin-pathways-service");
 const { safeLog } = require("../../_lib/safe-log");
 
 /**
@@ -22,10 +23,15 @@ const { safeLog } = require("../../_lib/safe-log");
  * GET  ?id=                     one module with links and revision list
  * GET  ?status=&domain=         list
  * GET  ?view=link_options       published practices + modules for the pickers
+ * GET  ?view=pathways&status=   learning pathways list
+ * GET  ?view=pathway&id=        one pathway with its ordered modules
  * POST action — create | save | set_links | submit_for_review | publish |
  *               unpublish | archive | back_to_draft | preview (stores nothing) |
  *               import_check (dry run, writes nothing) | import_commit |
- *               get_checkin_areas | set_checkin_areas (check-in "Learn more" map)
+ *               get_checkin_areas | set_checkin_areas (check-in "Learn more" map) |
+ *               pathway_create | pathway_save | pathway_set_modules |
+ *               pathway_submit_for_review | pathway_publish | pathway_unpublish |
+ *               pathway_archive | pathway_back_to_draft
  */
 
 // Written content may be 20,000 characters; Hindi is 3 bytes a character in UTF-8.
@@ -49,7 +55,15 @@ const ACTION_PERMISSIONS = {
   back_to_draft: "module:review",
   publish: "module:publish",
   unpublish: "module:publish",
-  archive: "module:publish"
+  archive: "module:publish",
+  pathway_create: "module:edit",
+  pathway_save: "module:edit",
+  pathway_set_modules: "module:edit",
+  pathway_submit_for_review: "module:edit",
+  pathway_back_to_draft: "module:review",
+  pathway_publish: "module:publish",
+  pathway_unpublish: "module:publish",
+  pathway_archive: "module:publish"
 };
 
 function permissionForAction(action) {
@@ -94,6 +108,19 @@ function queryValue(req, key) {
 function errorCode(err) {
   const code = err && err.code ? String(err.code) : "";
   return /^[A-Za-z0-9_]{1,16}$/.test(code) ? code : "unknown";
+}
+
+async function runPathwayAction(pathways, actor, action, body) {
+  const pathwayId = body.id || body.pathway_id;
+  if (action === "pathway_create") return pathways.createPathway(actor, body);
+  if (action === "pathway_save") return pathways.savePathway(actor, pathwayId, body);
+  if (action === "pathway_set_modules") return pathways.setModules(actor, pathwayId, body);
+  if (action === "pathway_submit_for_review") return pathways.submitForReview(actor, pathwayId, body);
+  if (action === "pathway_publish") return pathways.publish(actor, pathwayId, body);
+  if (action === "pathway_unpublish") return pathways.unpublish(actor, pathwayId, body);
+  if (action === "pathway_archive") return pathways.archive(actor, pathwayId, body);
+  if (action === "pathway_back_to_draft") return pathways.backToDraft(actor, pathwayId, body);
+  throw new Error("unmapped_action");
 }
 
 async function runAction(service, actor, action, body) {
@@ -144,6 +171,7 @@ module.exports = async function handler(req, res) {
   }
 
   const service = createAdminModulesService({ store: store });
+  const pathways = createAdminPathwaysService({ store: store });
 
   try {
     if (req.method === "GET") {
@@ -151,6 +179,16 @@ module.exports = async function handler(req, res) {
       if (view === "link_options") {
         const options = await service.linkOptions({ exclude: queryValue(req, "exclude") });
         return json(res, options.status || 200, options.body);
+      }
+      if (view === "pathways" || view === "pathway") {
+        const found =
+          view === "pathway"
+            ? await pathways.getPathway(queryValue(req, "id"))
+            : await pathways.listPathways({ status: queryValue(req, "status") });
+        const pathwayBody = found.ok
+          ? Object.assign({}, found.body, { permissions: permissionsFor(actor) })
+          : found.body;
+        return json(res, found.status || 200, pathwayBody);
       }
       if (view) {
         return json(res, 400, { ok: false, error: "unknown_view", message: "Unknown view." });
@@ -193,7 +231,10 @@ module.exports = async function handler(req, res) {
     const forbidden = requirePermission(actor, needed);
     if (forbidden) return json(res, forbidden.status, forbidden.body);
 
-    const result = await runAction(service, actor, action, body);
+    const result =
+      action.indexOf("pathway_") === 0
+        ? await runPathwayAction(pathways, actor, action, body)
+        : await runAction(service, actor, action, body);
     return json(res, result.status || (result.ok ? 200 : 400), result.body);
   } catch (err) {
     safeLog("admin_modules:error", { error_code: errorCode(err) });

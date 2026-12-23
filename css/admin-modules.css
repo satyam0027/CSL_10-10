@@ -1,7 +1,48 @@
 /* Learning modules admin — extends admin-members and admin-practices. Tokens only. */
 
-[data-admin-modules] [hidden] {
+[data-admin-modules] [hidden],
+[data-admin-pathways] [hidden],
+[data-admin-ip] [hidden] {
   display: none !important;
+}
+
+/* Pathway module order: one row per module with Up / Down / Remove. */
+.admin-order-list {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 12px;
+  padding-left: 24px;
+}
+
+.admin-order-item {
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--color-sage) 30%, transparent);
+  border-radius: 12px;
+  background: var(--color-white);
+}
+
+.admin-order-label {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.admin-order-note {
+  display: block;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.admin-order-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.admin-order-buttons .app-btn {
+  min-height: 44px;
+  min-width: 44px;
 }
 
 .admin-module-filters {

@@ -341,6 +341,29 @@
     return parseJson(response);
   }
 
+  /** Published pathways with this member's "X of N completed". */
+  async function getMemberLearningPathways() {
+    var response = await fetch("/api/member/learning?view=pathways", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
+    });
+    return parseJson(response);
+  }
+
+  /** One published pathway for the pathway page; 404 for anything else. */
+  async function getMemberLearningPathway(slug) {
+    var qs = new URLSearchParams();
+    qs.set("view", "pathway");
+    qs.set("p", slug || "");
+    var response = await fetch("/api/member/learning?" + qs.toString(), {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
+    });
+    return parseJson(response);
+  }
+
   async function memberPracticePlayGet(slug) {
     var qs = new URLSearchParams();
     qs.set("slug", slug || "");
@@ -728,6 +751,58 @@
     return post("/api/admin/modules", body);
   }
 
+  async function adminIpGet(params) {
+    var query = [];
+    ["id", "view", "archived"].forEach(function (key) {
+      if (params && params[key]) query.push(key + "=" + encodeURIComponent(params[key]));
+    });
+    var url = "/api/admin/ip" + (query.length ? "?" + query.join("&") : "");
+    var response = await fetch(url, {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
+    });
+    return parseJson(response);
+  }
+
+  function adminIpPost(action, payload) {
+    var body = Object.assign({}, payload || {}, { action: action });
+    return post("/api/admin/ip", body);
+  }
+
+  async function adminIpCsv(archived) {
+    var url = "/api/admin/ip?view=export";
+    if (archived) url += "&archived=" + encodeURIComponent(archived);
+    var response = await fetch(url, {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "text/csv" })
+    });
+    if (!response.ok) {
+      var failed = await parseJson(response);
+      return {
+        ok: false,
+        status: response.status,
+        error: (failed.data && failed.data.error) || "csv_failed",
+        message: (failed.data && failed.data.message) || "CSV download failed."
+      };
+    }
+    var blob = await response.blob();
+    var objectUrl = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    var filename = "ip-register.csv";
+    var disposition = response.headers && response.headers.get ? response.headers.get("Content-Disposition") : "";
+    var match = /filename="([^"]+)"/.exec(disposition || "");
+    if (match) filename = match[1];
+    link.href = objectUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(objectUrl);
+    return { ok: true, status: response.status };
+  }
+
   async function adminDiscomfortReportsGet() {
     var response = await fetch("/api/admin/practices?view=discomfort", {
       method: "GET",
@@ -802,6 +877,8 @@
     getMemberPractices: getMemberPractices,
     getMemberLearningLibrary: getMemberLearningLibrary,
     getMemberLearningModule: getMemberLearningModule,
+    getMemberLearningPathways: getMemberLearningPathways,
+    getMemberLearningPathway: getMemberLearningPathway,
     memberPracticePlayGet: memberPracticePlayGet,
     memberPracticeCaptionsGet: memberPracticeCaptionsGet,
     memberPracticePlayPost: memberPracticePlayPost,
@@ -847,6 +924,9 @@
     adminPracticesAction: adminPracticesAction,
     adminModulesGet: adminModulesGet,
     adminModulesPost: adminModulesPost,
+    adminIpGet: adminIpGet,
+    adminIpPost: adminIpPost,
+    adminIpCsv: adminIpCsv,
     adminDiscomfortReportsGet: adminDiscomfortReportsGet,
     adminDiscomfortReviewedPost: adminDiscomfortReviewedPost,
     adminPracticeAnalyticsGet: adminPracticeAnalyticsGet,

@@ -364,6 +364,44 @@ const RECENT_MODULE_KEYS = ["slug", "title", "language", "href"];
 const SUGGESTED_MODULE_KEYS = ["slug", "title", "language", "estimated_minutes", "knowledge_domain", "href"];
 const MAX_SUGGESTED_MODULES = 3;
 
+// Part 7 Step 9 pathways. A pathway is shown only while published; inside it
+// only published free_member modules are shown and counted.
+const PATHWAY_LIST_KEYS = ["slug", "title", "summary", "language", "completed", "total", "href"];
+const PATHWAY_KEYS = ["slug", "title", "summary", "language"];
+const PATHWAY_NEXT_KEYS = ["slug", "title", "language", "href"];
+const PATHWAY_PART_OF_KEYS = ["slug", "title", "language", "href"];
+const PATHWAY_LIMIT = 100;
+const MAX_PART_OF = 5;
+
+function pathwayHref(slug) {
+  return "/app/learn/pathway/?p=" + encodeURIComponent(String(slug || ""));
+}
+
+function isPublishedPathway(row) {
+  return !!row && row.publication_status === "published";
+}
+
+function byPathwayOrder(a, b) {
+  const sa = Number(a.sort_order) || 0;
+  const sb = Number(b.sort_order) || 0;
+  if (sa !== sb) return sa - sb;
+  return String(a.title || "").localeCompare(String(b.title || ""));
+}
+
+function itemIdsInOrder(items, pathwayId) {
+  return asArray(items)
+    .filter(function (row) {
+      return String(row.pathway_id) === String(pathwayId);
+    })
+    .slice()
+    .sort(function (a, b) {
+      return (Number(a.position) || 0) - (Number(b.position) || 0);
+    })
+    .map(function (row) {
+      return String(row.learning_item_id);
+    });
+}
+
 /**
  * options.listPublishedModuleIndex lets one request (Home) share a single
  * module index read between this service and the recommendations.
@@ -569,7 +607,165 @@ function createLearningLibraryService(store, options) {
         related_practices: relatedPractices,
         related_modules: relatedModules,
         previous: at > 0 ? neighbourLink(ordered[at - 1]) : null,
-        next: at !== -1 && at < ordered.length - 1 ? neighbourLink(ordered[at + 1]) : null
+        next: at !== -1 && at < ordered.length - 1 ? neighbourLink(ordered[at + 1]) : null,
+        pathways: await partOfPathways(row.id)
+      }
+    };
+  }
+
+  /** "Part of": published pathways that list this (published) module. */
+  async function partOfPathways(moduleId) {
+    const ids = new Set(asArray(await store.listPathwayIdsForItem(moduleId)).map(String));
+    if (!ids.size) return [];
+    return asArray(await store.listPublishedPathways(PATHWAY_LIMIT))
+      .filter(function (p) {
+        return isPublishedPathway(p) && ids.has(String(p.id));
+      })
+      .sort(byPathwayOrder)
+      .slice(0, MAX_PART_OF)
+      .map(function (p) {
+        return card(
+          { slug: p.slug, title: p.title || "", language: p.language === "hi" ? "hi" : "en", href: pathwayHref(p.slug) },
+          PATHWAY_PART_OF_KEYS
+        );
+      });
+  }
+
+  /**
+   * Pathway cards for /app/learn/: "X of N completed", where N is the number of
+   * published free_member modules in the pathway now and X is this member's
+   * declared completions among them. A pathway with no such module is not listed.
+   */
+  async function pathwaysForMember(user) {
+    if (!user || !user.id) {
+      return { ok: false, status: 401, body: { ok: false, error: "unauthorized" } };
+    }
+    const rows = asArray(await store.listPublishedPathways(PATHWAY_LIMIT)).filter(isPublishedPathway).sort(byPathwayOrder);
+    if (!rows.length) return { ok: true, status: 200, body: { ok: true, view: "pathways", pathways: [] } };
+    const items = asArray(
+      await store.listPathwayItems(
+        rows.map(function (p) {
+          return p.id;
+        })
+      )
+    );
+    const data = await loadMemberModules(user.id, { viewed: false });
+    const pathways = [];
+    rows.forEach(function (p) {
+      const visible = itemIdsInOrder(items, p.id).filter(function (moduleId) {
+        return data.byId.has(moduleId);
+      });
+      if (!visible.length) return;
+      const completed = visible.filter(function (moduleId) {
+        return data.state.declared.has(moduleId);
+      }).length;
+      pathways.push(
+        card(
+          {
+            slug: p.slug,
+            title: p.title || "",
+            summary: p.description || "",
+            language: p.language === "hi" ? "hi" : "en",
+            completed: completed,
+            total: visible.length,
+            href: pathwayHref(p.slug)
+          },
+          PATHWAY_LIST_KEYS
+        )
+      );
+    });
+    return { ok: true, status: 200, body: { ok: true, view: "pathways", pathways: pathways } };
+  }
+
+  /**
+   * One pathway page: ordered module cards (library card keys, no lesson text),
+   * progress and the first module not completed. Unknown, draft, in review,
+   * unpublished, archived or empty pathways all get the same 404 as modules.
+   */
+  async function pathwayForMember(user, rawSlug) {
+    if (!user || !user.id) {
+      return { ok: false, status: 401, body: { ok: false, error: "unauthorized" } };
+    }
+    const userId = user.id;
+    const slug = cleanModuleSlug(rawSlug);
+    if (!slug) return notFound();
+    const row = await store.getPublishedPathwayBySlug(slug);
+    if (!isPublishedPathway(row) || row.slug !== slug) return notFound();
+
+    const ids = itemIdsInOrder(await store.listPathwayItems([row.id]), row.id);
+    const moduleRows = ids.length ? asArray(await store.listPublishedModulesByIds(ids)).filter(isMemberModule) : [];
+    if (!moduleRows.length) return notFound();
+    const byId = new Map(
+      moduleRows.map(function (m) {
+        return [String(m.id), m];
+      })
+    );
+    const ordered = ids
+      .filter(function (moduleId) {
+        return byId.has(moduleId);
+      })
+      .map(function (moduleId) {
+        return byId.get(moduleId);
+      });
+
+    const domains = asArray(await store.listKnowledgeDomains());
+    const dimensions = asArray(await store.listHosDimensions()).slice().sort(bySortOrder);
+    const links = asArray(
+      await store.listLearningItemDimensionLinks(
+        ordered.map(function (m) {
+          return m.id;
+        })
+      )
+    );
+    const progressRows = ownRows(await store.listLearningProgressForUser(userId, MEMBER_ROWS_LIMIT), userId);
+    const savedRows = ownRows(await store.listSavedLearningItemsForUser(userId, MEMBER_ROWS_LIMIT), userId);
+    const viewedRows = ownRows(await store.listRecentlyViewedLearningForUser(userId, MEMBER_ROWS_LIMIT), userId);
+
+    const domainById = new Map(
+      domains.map(function (d) {
+        return [String(d.id), d];
+      })
+    );
+    const dimensionById = dimensionIndex(dimensions);
+    const dimsByItem = dimensionIdsByItem(links);
+
+    const modules = ordered.map(function (m) {
+      const lastViewedAt = lastViewedFor(viewedRows, m);
+      return card(
+        Object.assign(baseCardFields(m, domainById, dimensionById, dimsByItem), {
+          saved: savedFor(savedRows, m),
+          progress: progressState(progressFor(progressRows, m), lastViewedAt),
+          last_viewed_at: lastViewedAt
+        })
+      );
+    });
+    const nextCard = modules.find(function (m) {
+      return m.progress !== "completed";
+    });
+
+    return {
+      ok: true,
+      status: 200,
+      body: {
+        ok: true,
+        view: "pathway",
+        pathway: card(
+          { slug: row.slug, title: row.title || "", summary: row.description || "", language: row.language === "hi" ? "hi" : "en" },
+          PATHWAY_KEYS
+        ),
+        modules: modules,
+        progress: {
+          completed: modules.filter(function (m) {
+            return m.progress === "completed";
+          }).length,
+          total: modules.length
+        },
+        next: nextCard
+          ? card(
+              { slug: nextCard.slug, title: nextCard.title, language: nextCard.language, href: moduleHref(nextCard.slug) },
+              PATHWAY_NEXT_KEYS
+            )
+          : null
       }
     };
   }
@@ -784,6 +980,8 @@ function createLearningLibraryService(store, options) {
   return {
     libraryForMember: libraryForMember,
     moduleForMember: moduleForMember,
+    pathwaysForMember: pathwaysForMember,
+    pathwayForMember: pathwayForMember,
     savedModulesForMember: savedModulesForMember,
     learningHistoryForMember: learningHistoryForMember,
     continueLearningForMember: continueLearningForMember,
@@ -813,8 +1011,13 @@ module.exports = {
   RECENT_MODULE_KEYS,
   SUGGESTED_MODULE_KEYS,
   MAX_SUGGESTED_MODULES,
+  PATHWAY_LIST_KEYS,
+  PATHWAY_KEYS,
+  PATHWAY_NEXT_KEYS,
+  PATHWAY_PART_OF_KEYS,
   memberModuleState,
   moduleHref,
+  pathwayHref,
   PROGRESS_STATES,
   LIBRARY_LIMIT,
   MEMBER_ROWS_LIMIT,

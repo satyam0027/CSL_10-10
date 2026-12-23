@@ -24,9 +24,22 @@ const { createLearningLibraryService } = require("../../_lib/learning-library-se
  * One published module for the module page. Every "not available" case gets
  * the same 404. Member actions (open, save, complete) go through
  * /api/member/activity.
+ *
+ * GET /api/member/learning?view=pathways
+ * Published pathways with "X of N completed" for this member.
+ *
+ * GET /api/member/learning?view=pathway&p=<slug>
+ * One published pathway: ordered module cards, progress and the next module.
+ * Every "not available" case gets the same 404 as modules.
  */
 
-const VIEWS = ["library", "module"];
+const VIEWS = ["library", "module", "pathways", "pathway"];
+const FAIL_REASONS = {
+  library: "library_failed",
+  module: "module_failed",
+  pathways: "pathways_failed",
+  pathway: "pathway_failed"
+};
 
 function queryValue(req, name) {
   const raw = req.query && req.query[name] != null ? req.query[name] : null;
@@ -65,14 +78,15 @@ module.exports = async function handler(req, res) {
 
   const library = createLearningLibraryService(store);
   try {
-    const result =
-      view === "module"
-        ? await library.moduleForMember(resolved.user, queryValue(req, "m"))
-        : await library.libraryForMember(resolved.user);
+    let result;
+    if (view === "module") result = await library.moduleForMember(resolved.user, queryValue(req, "m"));
+    else if (view === "pathways") result = await library.pathwaysForMember(resolved.user);
+    else if (view === "pathway") result = await library.pathwayForMember(resolved.user, queryValue(req, "p"));
+    else result = await library.libraryForMember(resolved.user);
     return json(res, result.status, result.body);
   } catch (err) {
     safeLog("member_learning:fail", {
-      reason: view === "module" ? "module_failed" : "library_failed",
+      reason: FAIL_REASONS[view],
       db_code: err && typeof err.code === "string" ? err.code.slice(0, 12) : null
     });
     return json(res, 500, { ok: false, error: "unavailable" });

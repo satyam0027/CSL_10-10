@@ -123,6 +123,26 @@ const MODULE_LINK_TABLES = {
 
 const REVISION_LIST_COLUMNS = "id,learning_item_id,version,change_summary,edited_by,approved_by,created_at";
 
+const PATHWAY_COLUMNS = "id,slug,title,description,publication_status,sort_order,language,updated_at";
+const PATHWAY_UPDATABLE = ["slug", "title", "description", "language", "publication_status"];
+const PATHWAY_ITEM_COLUMNS = "pathway_id,learning_item_id,position";
+const PATHWAY_MODULE_COLUMNS = "id,slug,title,module_code,item_kind,publication_status,is_published,access_level";
+const IN_CHUNK = 100;
+
+const IP_ASSET_COLUMNS =
+  "id,asset_code,title,asset_type,status,legal_entity,reference_number,notes,archived_at,created_at,updated_at";
+const IP_ASSET_UPDATABLE = ["title", "asset_type", "status", "legal_entity", "reference_number", "notes", "archived_at"];
+const IP_LINK_TABLES = {
+  modules: { table: "ip_asset_links", column: "learning_item_id" },
+  practices: { table: "ip_asset_practice_links", column: "practice_id" }
+};
+
+function chunked(list, size) {
+  const out = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}
+
 function createSupabaseAuthStore(client) {
   return {
     async findVerifiedContactByEmail(email) {
@@ -1436,6 +1456,295 @@ function createSupabaseAuthStore(client) {
         .in("id", list);
       if (error) throw error;
       return data || [];
+    },
+
+    // ---- Part 7 Step 9: learning pathways ------------------------------------
+
+    async listPathwaysAdmin(opts) {
+      let query = client.from("learning_pathways").select(PATHWAY_COLUMNS);
+      if (opts && opts.status) query = query.eq("publication_status", opts.status);
+      const { data, error } = await query.order("sort_order", { ascending: true }).limit((opts && opts.limit) || 500);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async getPathwayById(pathwayId) {
+      const { data, error } = await client
+        .from("learning_pathways")
+        .select(PATHWAY_COLUMNS)
+        .eq("id", pathwayId)
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async findPathwayBySlug(slug) {
+      const { data, error } = await client.from("learning_pathways").select("id,slug").eq("slug", slug).maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    async createPathway(row) {
+      const { data, error } = await client
+        .from("learning_pathways")
+        .insert({
+          slug: row.slug,
+          title: row.title,
+          description: row.description != null ? row.description : null,
+          language: row.language,
+          publication_status: "draft"
+        })
+        .select(PATHWAY_COLUMNS)
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    /**
+     * Returns null when no row matched: wrong id, or expected_status /
+     * expected_updated_at no longer match because someone else saved first.
+     * The database trigger sets updated_at on every update.
+     */
+    async updatePathway(pathwayId, patch, opts) {
+      const payload = { updated_at: new Date().toISOString() };
+      PATHWAY_UPDATABLE.forEach(function (key) {
+        if (patch && Object.prototype.hasOwnProperty.call(patch, key)) payload[key] = patch[key];
+      });
+      let query = client.from("learning_pathways").update(payload).eq("id", pathwayId);
+      if (opts && opts.expected_status) query = query.eq("publication_status", opts.expected_status);
+      if (opts && opts.expected_updated_at) query = query.eq("updated_at", opts.expected_updated_at);
+      const { data, error } = await query.select(PATHWAY_COLUMNS).maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    /** Items of the given pathways, by position. */
+    async listPathwayItems(pathwayIds) {
+      const list = Array.isArray(pathwayIds) ? pathwayIds : [];
+      const out = [];
+      for (const part of chunked(list, IN_CHUNK)) {
+        const { data, error } = await client
+          .from("learning_pathway_items")
+          .select(PATHWAY_ITEM_COLUMNS)
+          .in("pathway_id", part)
+          .order("position", { ascending: true })
+          .limit(5000);
+        if (error) throw error;
+        (data || []).forEach(function (row) {
+          out.push(row);
+        });
+      }
+      return out;
+    },
+
+    /** Pathway ids that contain one learning item (module page "Part of"). */
+    async listPathwayIdsForItem(itemId) {
+      const { data, error } = await client
+        .from("learning_pathway_items")
+        .select("pathway_id")
+        .eq("learning_item_id", itemId)
+        .limit(100);
+      if (error) throw error;
+      return (data || []).map(function (row) {
+        return row.pathway_id;
+      });
+    },
+
+    /**
+     * Replace the ordered module list. Rows leaving the list go first, then one
+     * upsert writes every position. Position uniqueness is DEFERRABLE INITIALLY
+     * DEFERRED, so reordering inside that single statement is allowed. A failure
+     * between the two calls leaves only rows that were meant to stay.
+     */
+    async replacePathwayItems(pathwayId, ids) {
+      const list = Array.isArray(ids) ? ids : [];
+      if (!list.length) {
+        const { error } = await client.from("learning_pathway_items").delete().eq("pathway_id", pathwayId);
+        if (error) throw error;
+        return;
+      }
+      const { error: deleteError } = await client
+        .from("learning_pathway_items")
+        .delete()
+        .eq("pathway_id", pathwayId)
+        .not("learning_item_id", "in", "(" + list.map(quotePostgrestFilterValue).join(",") + ")");
+      if (deleteError) throw deleteError;
+      const rows = list.map(function (itemId, index) {
+        return { pathway_id: pathwayId, learning_item_id: itemId, position: index + 1 };
+      });
+      const { error: upsertError } = await client
+        .from("learning_pathway_items")
+        .upsert(rows, { onConflict: "pathway_id,learning_item_id" });
+      if (upsertError) throw upsertError;
+    },
+
+    /** Kind and publication of learning items, for the pathway editor and publish check. */
+    async listModuleStatusByIds(ids) {
+      const list = Array.isArray(ids) ? ids : [];
+      const out = [];
+      for (const part of chunked(list, IN_CHUNK)) {
+        const { data, error } = await client.from("learning_items").select(PATHWAY_MODULE_COLUMNS).in("id", part);
+        if (error) throw error;
+        (data || []).forEach(function (row) {
+          out.push(row);
+        });
+      }
+      return out;
+    },
+
+    async listPublishedPathways(limit) {
+      const { data, error } = await client
+        .from("learning_pathways")
+        .select(PATHWAY_COLUMNS)
+        .eq("publication_status", "published")
+        .order("sort_order", { ascending: true })
+        .limit(limit || 100);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async getPublishedPathwayBySlug(slug) {
+      const { data, error } = await client
+        .from("learning_pathways")
+        .select(PATHWAY_COLUMNS)
+        .eq("slug", slug)
+        .eq("publication_status", "published")
+        .maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    // ---- Part 7 Step 9: IP register (service role only) ----------------------
+
+    /** archived: "exclude" (default), "include" or "only". */
+    async listIpAssets(opts) {
+      const archived = (opts && opts.archived) || "exclude";
+      let query = client.from("ip_assets").select(IP_ASSET_COLUMNS);
+      if (archived === "only") query = query.not("archived_at", "is", null);
+      else if (archived !== "include") query = query.is("archived_at", null);
+      const { data, error } = await query.order("asset_code", { ascending: true }).limit((opts && opts.limit) || 1000);
+      if (error) throw error;
+      return data || [];
+    },
+
+    async getIpAssetById(assetId) {
+      const { data, error } = await client.from("ip_assets").select(IP_ASSET_COLUMNS).eq("id", assetId).maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    /** Highest CSL-IP-### number in use (archived included), or 0. Codes are fixed width, so text order works. */
+    async getMaxIpAssetNumber() {
+      const { data, error } = await client
+        .from("ip_assets")
+        .select("asset_code")
+        .order("asset_code", { ascending: false })
+        .limit(1);
+      if (error) throw error;
+      const row = (data || [])[0];
+      const match = row && /^CSL-IP-(\d{3})$/.exec(String(row.asset_code || ""));
+      return match ? Number(match[1]) : 0;
+    },
+
+    async createIpAsset(row) {
+      const { data, error } = await client
+        .from("ip_assets")
+        .insert({
+          asset_code: row.asset_code,
+          title: row.title,
+          asset_type: row.asset_type,
+          status: row.status,
+          legal_entity: row.legal_entity != null ? row.legal_entity : null,
+          reference_number: row.reference_number != null ? row.reference_number : null,
+          notes: row.notes != null ? row.notes : null,
+          created_by: row.created_by || null
+        })
+        .select(IP_ASSET_COLUMNS)
+        .single();
+      if (error) throw error;
+      return data;
+    },
+
+    /** Returns null when no row matched (wrong id, or updated_at changed since it was read). */
+    async updateIpAsset(assetId, patch, opts) {
+      const payload = { updated_at: new Date().toISOString() };
+      IP_ASSET_UPDATABLE.forEach(function (key) {
+        if (patch && Object.prototype.hasOwnProperty.call(patch, key)) payload[key] = patch[key];
+      });
+      let query = client.from("ip_assets").update(payload).eq("id", assetId);
+      if (opts && opts.expected_updated_at) query = query.eq("updated_at", opts.expected_updated_at);
+      const { data, error } = await query.select(IP_ASSET_COLUMNS).maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+
+    /** Link rows for the given assets, or every link row when assetIds is not given (export). */
+    async listIpAssetLinks(assetIds) {
+      const out = { modules: [], practices: [] };
+      const plan = [
+        ["modules", IP_LINK_TABLES.modules],
+        ["practices", IP_LINK_TABLES.practices]
+      ];
+      for (let i = 0; i < plan.length; i += 1) {
+        const cfg = plan[i][1];
+        const parts = Array.isArray(assetIds) ? chunked(assetIds, IN_CHUNK) : [null];
+        for (const part of parts) {
+          if (part && !part.length) continue;
+          let query = client.from(cfg.table).select("ip_asset_id," + cfg.column);
+          if (part) query = query.in("ip_asset_id", part);
+          const { data, error } = await query.limit(10000);
+          if (error) throw error;
+          (data || []).forEach(function (row) {
+            out[plan[i][0]].push({ ip_asset_id: row.ip_asset_id, target_id: row[cfg.column] });
+          });
+        }
+      }
+      return out;
+    },
+
+    /** Same order as replaceModuleLinkSet: add first, then remove, so a failure leaves a superset. */
+    async replaceIpAssetLinkSet(assetId, kind, ids) {
+      const cfg = IP_LINK_TABLES[kind];
+      if (!cfg) throw new Error("unknown_link_kind");
+      const list = Array.isArray(ids) ? ids : [];
+      if (list.length) {
+        const rows = list.map(function (value) {
+          const row = { ip_asset_id: assetId };
+          row[cfg.column] = value;
+          return row;
+        });
+        const { error: insertError } = await client
+          .from(cfg.table)
+          .upsert(rows, { onConflict: "ip_asset_id," + cfg.column, ignoreDuplicates: true });
+        if (insertError) throw insertError;
+        const { error: deleteError } = await client
+          .from(cfg.table)
+          .delete()
+          .eq("ip_asset_id", assetId)
+          .not(cfg.column, "in", "(" + list.map(quotePostgrestFilterValue).join(",") + ")");
+        if (deleteError) throw deleteError;
+        return;
+      }
+      const { error } = await client.from(cfg.table).delete().eq("ip_asset_id", assetId);
+      if (error) throw error;
+    },
+
+    /** IP link pickers: every module and every practice, whatever their status. */
+    async listIpLinkOptions() {
+      const modules = await client
+        .from("learning_items")
+        .select("id,slug,title,module_code,publication_status")
+        .eq("item_kind", "module")
+        .order("sequence_number", { ascending: true })
+        .limit(1000);
+      if (modules.error) throw modules.error;
+      const practices = await client
+        .from("practices")
+        .select("id,slug,title,publication_status")
+        .order("title", { ascending: true })
+        .limit(1000);
+      if (practices.error) throw practices.error;
+      return { modules: modules.data || [], practices: practices.data || [] };
     },
 
     async listKnowledgeRevisions(moduleId, opts) {

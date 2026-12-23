@@ -17,6 +17,7 @@
   };
 
   var loaded = [];
+  var pathways = [];
   var domains = [];
   var counts = { available: 0, completed: 0 };
   var filters = emptyFilters();
@@ -82,6 +83,30 @@
 
   function moduleHref(slug) {
     return "/app/learn/module/?m=" + encodeURIComponent(String(slug || ""));
+  }
+
+  function pathwayHref(slug) {
+    return "/app/learn/pathway/?p=" + encodeURIComponent(String(slug || ""));
+  }
+
+  /** Pathway cards: only the keys the member API sends; empty pathways are dropped. */
+  function setPathways(payload) {
+    var body = payload || {};
+    pathways = (Array.isArray(body.pathways) ? body.pathways : [])
+      .map(function (row) {
+        return {
+          slug: String(row.slug || ""),
+          title: row.title || "",
+          summary: row.summary || "",
+          language: row.language === "hi" ? "hi" : "en",
+          completed: Math.max(0, Number(row.completed) || 0),
+          total: Math.max(0, Number(row.total) || 0)
+        };
+      })
+      .filter(function (row) {
+        return row.slug && row.total > 0;
+      });
+    return pathways.slice();
   }
 
   function countLine(template, completed, available) {
@@ -347,6 +372,45 @@
     });
   }
 
+  function renderPathways() {
+    var section = q("[data-learn-pathways]");
+    var grid = q("[data-learn-pathway-grid]");
+    if (!section || !grid) return;
+    clearNode(grid);
+    section.hidden = !pathways.length;
+    pathways.forEach(function (pathway) {
+      var card = el("article", "app-access-card learn-card learn-pathway-card");
+      card.setAttribute("data-learn-pathway-card", pathway.slug);
+      var link = el("a", "learn-card-link");
+      link.href = pathwayHref(pathway.slug);
+      var title = el("h3", null, pathway.title || pathway.slug);
+      title.setAttribute("lang", pathway.language);
+      link.appendChild(title);
+      if (pathway.summary) {
+        var summary = el("p", "learn-card-summary", pathway.summary);
+        summary.setAttribute("lang", pathway.language);
+        link.appendChild(summary);
+      }
+      link.appendChild(
+        el(
+          "p",
+          "learn-card-meta learn-pathway-count",
+          countLine(labelFromPage("learn.pathwayCount", "{x} of {n} completed"), pathway.completed, pathway.total)
+        )
+      );
+      card.appendChild(link);
+      grid.appendChild(card);
+    });
+  }
+
+  async function loadPathways() {
+    var api = typeof window !== "undefined" ? window.CSLAuthApi : null;
+    if (!api || !api.getMemberLearningPathways) return;
+    var result = await api.getMemberLearningPathways();
+    setPathways(result && result.ok && result.data && result.data.ok ? result.data : null);
+    renderPathways();
+  }
+
   function tabEmptyCopy(tab) {
     if (tab === "saved") return labelFromPage("learn.emptySaved", "No saved modules yet. Use Save on a module to keep it here.");
     if (tab === "completed") return labelFromPage("learn.emptyCompleted", "No completed modules yet.");
@@ -503,12 +567,14 @@
     }
     if (typeof MutationObserver === "function") {
       var observer = new MutationObserver(function () {
+        if (pathways.length) renderPathways();
         if (!loaded.length) return;
         renderDomains();
         render();
       });
       observer.observe(document.documentElement, { attributes: true, attributeFilter: ["lang", "data-ui-lang"] });
     }
+    loadPathways();
     loadLibrary();
   }
 
@@ -527,6 +593,8 @@
     timeMatches: timeMatches,
     viewState: viewState,
     moduleHref: moduleHref,
+    pathwayHref: pathwayHref,
+    setPathways: setPathways,
     countLine: countLine,
     domainTitle: domainTitle,
     setLibrary: setLibrary,

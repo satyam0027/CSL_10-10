@@ -12,6 +12,7 @@ const routes = [
   { file: "practices/history/index.html", page: "practiceHistory", title: "Practice history", nav: "practice", heading: "Practice history", blurb: "Your private list of practices you started or saved. Only you can see this.", practiceHistory: true },
   { file: "learn/index.html", page: "learn", title: "Learning", nav: "learn", heading: "Life Learning", blurb: "Published learning stays free to read. No payment screen appears for free content.", learnLibrary: true },
   { file: "learn/module/index.html", page: "learnModule", title: "Learning module", nav: "learn", heading: "Learning module", blurb: "", learnModule: true },
+  { file: "learn/pathway/index.html", page: "learnPathway", title: "Learning pathway", nav: "learn", heading: "Learning pathway", blurb: "", learnPathway: true },
   { file: "assessment/index.html", page: "checkin", title: "Life Check-in", nav: "home", heading: "Life Reset Check-in", blurb: "A free self-reflection tool. Coming Soon. Not a medical diagnostic assessment." },
   { file: "assessment/result/index.html", page: "checkinResult", title: "Check-in Result", nav: "home", heading: "Your Life Reset Check-in", blurb: "Free basic result. Not a medical or diagnostic assessment." },
   { file: "experts/index.html", page: "experts", title: "Experts", nav: "experts", heading: "Yoga & Ayurveda", blurb: "Free initial guidance pathways when experts are verified. Booking is never compulsory." },
@@ -634,6 +635,11 @@ function pageBody(route, base) {
     </div>`;
     case "learn/index.html":
       return `
+    <section class="app-list learn-pathways" data-learn-pathways hidden aria-labelledby="learn-pathways-title">
+      <h2 id="learn-pathways-title" data-i18n="learn.pathways">Pathways</h2>
+      <p class="app-note" data-i18n="learn.pathwaysNote">Short series of modules to follow in order.</p>
+      <div class="app-access-grid learn-grid" data-learn-pathway-grid></div>
+    </section>
     ${accessRulesNote()}
     <section class="app-list learn-library" data-learn-library aria-labelledby="learn-library-title">
       <h2 id="learn-library-title" data-i18n="learn.library">Learning library</h2>
@@ -710,6 +716,7 @@ function pageBody(route, base) {
         <span data-i18n="learn.noFilterResults">No modules match these filters.</span>
         <span data-i18n="learn.resultsAnnounced">{n} modules shown.</span>
         <span data-i18n="learn.loadError">The learning library could not load.</span>
+        <span data-i18n="learn.pathwayCount">{x} of {n} completed</span>
         <span data-i18n="contentLang.en">English</span>
         <span data-i18n="contentLang.hi">Hindi</span>
       </div>
@@ -737,6 +744,7 @@ function pageBody(route, base) {
           <p class="app-eyebrow" data-module-domain></p>
           <h1 data-module-title></h1>
           <p class="app-lede" data-module-summary></p>
+          <p class="learn-module-partof" data-module-partof hidden><span data-i18n="learnModule.partOf">Part of:</span> <span data-module-partof-links></span></p>
           <ul class="learn-module-facts" data-module-facts></ul>
           <ul class="learn-module-types" data-module-types data-i18n-aria="learnModule.typesLabel" aria-label="Kind of knowledge"></ul>
           <p class="learn-module-note" data-module-perspective hidden data-i18n="learnModule.perspectiveNote">Parts of this module share a perspective (traditional wisdom, philosophy or the founder's view). It is offered for reflection and is not scientific proof.</p>
@@ -845,6 +853,55 @@ function pageBody(route, base) {
         <span data-i18n="learnModule.next">Next: {title}</span>
       </div>
       <div class="learn-print-sheet" data-module-print-sheet hidden></div>
+    </article>`;
+    case "learn/pathway/index.html":
+      return `
+    <article class="learn-module learn-pathway" data-learn-pathway aria-busy="true">
+      <p class="learn-module-back"><a class="learn-module-link" href="/app/learn/" data-i18n="learnPathway.back">Back to the learning library</a></p>
+      <div data-pathway-loading>
+        <h1 data-i18n="learnPathway.heading">Learning pathway</h1>
+        <p class="app-note" role="status" data-i18n="learnPathway.loading">Loading the pathway…</p>
+      </div>
+      <div class="app-panel" data-pathway-not-found hidden>
+        <h1 data-i18n="learnPathway.notFoundTitle">This pathway is not available</h1>
+        <p data-i18n="learnPathway.notFound">It may not be published yet, or the address may be wrong.</p>
+        <p><a class="app-btn" href="/app/learn/" data-i18n="learnPathway.back">Back to the learning library</a></p>
+      </div>
+      <div class="app-panel" data-pathway-error hidden>
+        <h1 data-i18n="learnPathway.errorTitle">The pathway could not load</h1>
+        <p data-i18n="learnPathway.loadError">Please check your connection and try again.</p>
+        <button type="button" class="app-btn" data-pathway-retry data-i18n="learnPathway.retry">Try again</button>
+      </div>
+      <div class="learn-module-body" data-pathway-content hidden>
+        <header class="learn-module-header">
+          <p class="app-eyebrow" data-i18n="learnPathway.eyebrow">Pathway</p>
+          <h1 data-pathway-title></h1>
+          <p class="app-lede" data-pathway-summary></p>
+          <div class="learn-pathway-progress">
+            <p id="pathway-progress-line" data-pathway-progress-line></p>
+            <progress class="learn-pathway-bar" data-pathway-progress max="1" value="0" aria-labelledby="pathway-progress-line"></progress>
+          </div>
+          <p class="learn-pathway-continue" data-pathway-continue-wrap hidden><a class="app-btn" data-pathway-continue href="/app/learn/"></a></p>
+          <p class="app-note" data-pathway-done hidden data-i18n="learnPathway.allDone">You have completed every module in this pathway.</p>
+          <p class="learn-module-note" data-i18n="learnModule.generalNote">This is general learning, not medical, psychological or financial advice.</p>
+        </header>
+        <section class="learn-module-section" aria-labelledby="pathway-modules-title">
+          <h2 id="pathway-modules-title" data-i18n="learnPathway.modulesTitle">Modules in this pathway</h2>
+          <ol class="learn-pathway-list" data-pathway-list></ol>
+        </section>
+      </div>
+      <div class="visually-hidden" data-learn-i18n aria-hidden="true">
+        <span data-i18n="learn.minutes">{n} min</span>
+        <span data-i18n="learn.minutesUnknown">Time not set</span>
+        <span data-i18n="learn.progressNotStarted">Not started</span>
+        <span data-i18n="learn.progressInProgress">In progress</span>
+        <span data-i18n="learn.progressCompleted">Completed</span>
+        <span data-i18n="contentLang.en">English</span>
+        <span data-i18n="contentLang.hi">Hindi</span>
+        <span data-i18n="learnPathway.progressLine">{x} of {n} completed</span>
+        <span data-i18n="learnPathway.continue">Continue: {title}</span>
+        <span data-i18n="learnPathway.step">Step {n}</span>
+      </div>
     </article>`;
     case "assessment/index.html":
       return `
@@ -1536,6 +1593,7 @@ function shellPage(route) {
   const isProgress = !!route.progress || route.file === "progress/index.html";
   const isLearnLibrary = !!route.learnLibrary;
   const isLearnModule = !!route.learnModule;
+  const isLearnPathway = !!route.learnPathway;
   const isMembership = route.file === "membership/index.html";
   const isAssessment =
     route.file === "assessment/index.html" ||
@@ -1545,7 +1603,7 @@ function shellPage(route) {
   const isCheckinResult = route.file === "assessment/result/index.html";
   const isHome = !!route.home;
   const needsSessionGuard =
-    isAccount || isOnboarding || isPayments || isProgress || isMembership || isPracticeHistory || isLearnLibrary || isLearnModule;
+    isAccount || isOnboarding || isPayments || isProgress || isMembership || isPracticeHistory || isLearnLibrary || isLearnModule || isLearnPathway;
   const blockThirdPartyAnalytics = isAssessment;
   const hideChrome = isOffline || isAuth || isOnboarding;
   const bodyMods = [
@@ -1605,7 +1663,7 @@ function shellPage(route) {
   <link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/tokens.css">
   <link rel="stylesheet" href="${base}css/app.css">
-${isAuth ? `  <link rel="stylesheet" href="/css/auth-forms.css">\n` : ""}${isOnboarding ? `  <link rel="stylesheet" href="/css/onboarding.css">\n` : ""}${isAccount ? `  <link rel="stylesheet" href="/css/account.css">\n` : ""}${isLearnLibrary || isLearnModule ? `  <link rel="stylesheet" href="/css/learn-library.css">\n` : ""}</head>
+${isAuth ? `  <link rel="stylesheet" href="/css/auth-forms.css">\n` : ""}${isOnboarding ? `  <link rel="stylesheet" href="/css/onboarding.css">\n` : ""}${isAccount ? `  <link rel="stylesheet" href="/css/account.css">\n` : ""}${isLearnLibrary || isLearnModule || isLearnPathway ? `  <link rel="stylesheet" href="/css/learn-library.css">\n` : ""}</head>
 <body class="app-body${bodyMods ? ` ${bodyMods}` : ""}" data-app-shell data-i18n-base="${base}i18n/"${isAuth || isOnboarding ? " data-auth-page" : ""}${blockThirdPartyAnalytics ? ' data-csl-no-third-party-analytics="1"' : ""}>
   ${splashMarkup(base)}
   <a class="app-skip" href="#app-main" data-i18n="shell.skip">Skip to content</a>
@@ -1613,7 +1671,7 @@ ${isAuth ? `  <link rel="stylesheet" href="/css/auth-forms.css">\n` : ""}${isOnb
   <div class="app-frame">
     ${hideChrome ? authTop : topBar(depth)}
     <main id="app-main" class="app-main" tabindex="-1">
-      ${isAuth || isOnboarding || isHome || isLearnModule
+      ${isAuth || isOnboarding || isHome || isLearnModule || isLearnPathway
         ? pageBody(route, base)
         : `<p class="app-eyebrow" data-i18n="${isCheckinResult ? "checkinResult.eyebrow" : "shell.eyebrow"}">${isCheckinResult ? "Your result" : "Member shell · Coming Soon"}</p>
       <h1 data-i18n="${route.page}.heading">${route.heading}</h1>
@@ -1628,7 +1686,7 @@ ${isAuth ? `  <link rel="stylesheet" href="/css/auth-forms.css">\n` : ""}${isOnb
   <script src="/js/auth-return.js" defer></script>
   <script src="/js/auth-api.js" defer></script>
   <script src="/js/member-activity.js" defer></script>
-${needsSessionGuard ? `  <script src="/js/session-guard.js" defer></script>\n` : ""}${isAuth ? `  <script src="/js/auth-forms.js" defer></script>\n` : ""}${isOnboarding ? `  <script src="/js/onboarding-suggestions.js" defer></script>\n  <script src="/js/onboarding.js" defer></script>\n` : ""}${isAccount ? `  <script src="/js/account.js" defer></script>\n` : ""}${isPractices ? `  <script src="/js/practice-library.js" defer></script>\n` : ""}${isLearnLibrary ? `  <script src="/js/learn-library.js" defer></script>\n` : ""}${isLearnModule ? `  <script src="/js/learn-module.js" defer></script>\n` : ""}${isProgress ? `  <script src="/js/progress-page.js" defer></script>\n` : ""}${isPracticeHistory ? `  <script src="/js/practice-history.js" defer></script>\n` : ""}${route.file === "assessment/index.html" ? `  <script src="/js/checkin-flow.js" defer></script>\n` : ""}${isCheckinResult ? `  <script src="/js/checkin-result.js" defer></script>\n` : ""}  <script src="${base}js/app.js" defer></script>
+${needsSessionGuard ? `  <script src="/js/session-guard.js" defer></script>\n` : ""}${isAuth ? `  <script src="/js/auth-forms.js" defer></script>\n` : ""}${isOnboarding ? `  <script src="/js/onboarding-suggestions.js" defer></script>\n  <script src="/js/onboarding.js" defer></script>\n` : ""}${isAccount ? `  <script src="/js/account.js" defer></script>\n` : ""}${isPractices ? `  <script src="/js/practice-library.js" defer></script>\n` : ""}${isLearnLibrary ? `  <script src="/js/learn-library.js" defer></script>\n` : ""}${isLearnModule ? `  <script src="/js/learn-module.js" defer></script>\n` : ""}${isLearnPathway ? `  <script src="/js/learn-pathway.js" defer></script>\n` : ""}${isProgress ? `  <script src="/js/progress-page.js" defer></script>\n` : ""}${isPracticeHistory ? `  <script src="/js/practice-history.js" defer></script>\n` : ""}${route.file === "assessment/index.html" ? `  <script src="/js/checkin-flow.js" defer></script>\n` : ""}${isCheckinResult ? `  <script src="/js/checkin-result.js" defer></script>\n` : ""}  <script src="${base}js/app.js" defer></script>
 </body>
 </html>
 `;

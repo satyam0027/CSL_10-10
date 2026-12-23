@@ -117,6 +117,18 @@ export class FakeElement {
   get id() {
     return this.getAttribute("id") || "";
   }
+  get name() {
+    return this.getAttribute("name") || "";
+  }
+  set name(v) {
+    this.setAttribute("name", v);
+  }
+  get checked() {
+    return this._checked === undefined ? this.attrs.has("checked") : this._checked;
+  }
+  set checked(on) {
+    this._checked = !!on;
+  }
   get value() {
     if (this._value !== undefined) return this._value;
     if (this.tagName === "SELECT") {

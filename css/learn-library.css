@@ -103,7 +103,9 @@
   flex: none;
 }
 
-.learn-library [lang="hi"] {
+.learn-library [lang="hi"],
+.learn-pathways [lang="hi"],
+.learn-pathway [lang="hi"] {
   font-family: var(--font-devanagari);
   line-height: 1.6;
 }
@@ -408,6 +410,89 @@
     width: 100%;
     color: var(--app-ink);
   }
+}
+
+/* Pathways: the library section, the pathway page and the module "Part of" line. */
+.learn-pathways {
+  margin-bottom: 24px;
+}
+
+.learn-pathway-count {
+  font-weight: 600;
+  color: var(--app-forest);
+}
+
+.learn-module-partof {
+  margin: 0;
+  color: var(--app-muted);
+  font-size: 14px;
+}
+
+.learn-pathway-progress {
+  display: grid;
+  gap: 8px;
+}
+
+.learn-pathway-progress p {
+  margin: 0;
+  font-weight: 600;
+  color: var(--app-ink);
+}
+
+.learn-pathway-bar {
+  width: 100%;
+  height: 12px;
+  border: 1px solid var(--app-line);
+  border-radius: 999px;
+  background: var(--color-sand);
+  overflow: hidden;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.learn-pathway-bar::-webkit-progress-bar {
+  background: var(--color-sand);
+}
+
+.learn-pathway-bar::-webkit-progress-value {
+  background: var(--app-forest);
+}
+
+.learn-pathway-bar::-moz-progress-bar {
+  background: var(--app-forest);
+}
+
+.learn-pathway-continue {
+  margin: 8px 0 0;
+}
+
+.learn-pathway-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.learn-pathway-item {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid var(--app-line);
+  border-radius: 12px;
+  background: var(--app-surface);
+}
+
+.learn-pathway-item .learn-badge {
+  justify-self: start;
+}
+
+.learn-pathway-step {
+  color: var(--app-muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 @media (min-width: 640px) {

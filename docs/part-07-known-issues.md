@@ -307,3 +307,53 @@ These items are accepted as deferred. Do not treat them as closed.
 
 87. **Knowledge-type labels are optional; the public wording now says so.**  
     The three sentences on `/knowledge` and `/knowledge/learning` that said every module carries labels now say a module can carry them (DRAFT COPY, listed in `app/i18n/HI-REVIEW.md`). Only those two pages were regenerated, with `--only`. The admin module editor shows a reminder when no label is ticked; it never disables Save or Publish, and labels are still not part of the publish gate.
+
+## Step 9 (second round): learning pathways and the IP register
+
+88. **Built against the Step 9 migration, which I have not applied.**  
+    Every new select and write uses only columns from `20261222100000_part07_step9_pathway_ip_columns.sql` and the earlier migrations. `tests/api/pathways-ip-supabase-store.test.mjs` runs the pathway admin, member pathway and IP services over the real Supabase store against the PostgREST double, whose columns are read from `supabase/migrations`, and fails on any unknown column. Until the migration is on csl-test, the new admin actions and member views will return server errors there (the old columns `language`, `asset_type`, `status`, `archived_at` and the `ip_asset_practice_links` table do not exist yet).
+
+89. **Pathway admin is a sibling page, `/app/admin/pathways/`, not a section of the modules page.**  
+    Each admin area in this project is one static page with its own script (members, dashboard, practices, modules). The modules page and `js/admin-modules.js` (about 1,460 lines) are already the largest; a separate page keeps them unchanged and lets the pathways screen load only what it needs. The actions still go to `/api/admin/modules` (`pathway_*`), so no route or function was added.
+
+90. **Saving the module list is two writes, not one transaction.**  
+    `pathway_set_modules` first claims the pathway (a guarded update on `updated_at` and status, so a stale page gets 409), then deletes the rows that left the list and upserts the rest with their new positions. If the second write fails, the pathway's `updated_at` has moved but the list is unchanged; the admin sees an error and can save again. The `(pathway_id, position)` uniqueness is deferred to the end of each statement, which is what lets one upsert swap positions. This behaviour was checked in PGlite for the migration, but the PostgREST upsert path was only exercised in the double.
+
+91. **Status changes only through the workflow buttons.**  
+    Save never changes a pathway's status. Draft → Submit for review (needs a title, a slug and at least 2 modules of any status) → Publish (also needs at least 2 modules that are published free_member modules right now, and no `[REVIEW NEEDED]` in the title or summary) → Unpublish. Archive from any state; Back to draft (module:review) from in review, unpublished or archived. The slug is locked while published, archived pathways cannot be edited, and a published pathway cannot be cut below 2 published modules (unpublish first).
+
+92. **What members see in a pathway.**  
+    A pathway appears only while it is published. Inside it, a module appears only while it is a published free_member module; the rest are skipped and not counted, so "X of N completed" can change when a module is unpublished. A published pathway whose modules are all unpublished disappears from the list and its page returns the same 404 as a missing one. "Completed" means the member pressed Mark as completed on the module page (the Part 7 Step 6 rule); nothing else counts.
+
+93. **No database rule ties a pathway's publish state to its modules.**  
+    The "at least 2 published modules" rule is checked by the server when publishing; if modules are unpublished later, the pathway stays published and members simply see fewer modules (point 92). The admin list shows "N (P published)" so staff can spot this.
+
+94. **IP register: what is and is not exposed.**  
+    The register screen and API use `title`, `asset_type`, `status`, owner (stored in `legal_entity`), `reference_number`, `notes`, `archived_at` and the two link tables. The older Part 7 Step 1 columns (`original_script_reference`, `author`, `contributors`, `created_on`, `first_published_on`, `copyright_owner`, `source_references`, `media_master_location`, `license`, `derivative_notes`) are left untouched and are not shown or exported. The owner field is free text with no default; nothing pre-fills an entity name.
+
+95. **IP codes and status.**  
+    The server gives each new asset `CSL-IP-` + (highest existing number + 1), three digits, retrying up to 5 times if two staff create at the same moment; past 999 it refuses with `code_full`. The code is never accepted from the browser (the update allow-list does not contain it, and the database lock refuses a change). New assets start as `claimed`; `registered` is only set when staff choose it, and needs a reference number (checked in the page, the server and the database).
+
+96. **The secret check on IP text is a heuristic.**  
+    Text that looks like a private key, a Stripe-style key, a JWT, an AWS access key, the words `service_role` or `password:` is refused. It catches obvious mistakes only; the notes hint tells staff never to put secrets in the register. "Human Operating System" followed by ® or (R) is refused; ™ is accepted.
+
+97. **IP CSV export.**  
+    Export downloads the assets shown by the current filter (current, current and archived, or archived only) as `ip-register-YYYY-MM-DD.csv`, `no-store`, with every cell passed through the Part 6 `csvCell` helper (cells starting with `=`, `+`, `-`, `@`, tab or carriage return get a leading apostrophe). Linked modules appear by module code and practices by slug. The export writes an audit row with the row count only.
+
+98. **The IP link pickers list every module and practice, any status.**  
+    An asset can be linked to a draft module or an unpublished practice. Archived modules are also listed. At most 100 module links and 100 practice links per asset.
+
+99. **Menus are not permission-aware.**  
+    "Pathways" and "IP Register" were added to the menu on all six admin pages. Staff without ip:manage still see the link; the IP page then shows "No access to the IP Register" and loads nothing. A member or signed-out visitor gets the same staff gate as the other admin pages.
+
+100. **Member strings and Hindi.**  
+    New member strings (`learn.pathways*`, `learnModule.partOf`, `learnPathway.*`) are in `en.json` and `hi.json` and listed in `app/i18n/HI-REVIEW.md` with a first-draft Hindi ("पथ" for pathway). Pathway titles and summaries are shown as staff typed them, with `lang` set from the pathway's language. The admin screens are English only. `hi.json` was already missing four `dashboard.entry*` keys before this step; that is unchanged.
+
+101. **Generated pages.**  
+    `/app/learn/`, `/app/learn/module/` and the new `/app/learn/pathway/` come from `scripts/render-app.mjs`. The generator was run and the two pages it rewrites differently from the committed versions (`app/practices/index.html`, `app/assessment/index.html`, which were edited by hand after earlier generations) were restored with `git checkout`, so only the three learn pages changed.
+
+102. **Service worker stamp.**  
+    `js/auth-api.js`, `app/i18n/en.json` and `app/i18n/hi.json` are in the SHELL list and changed. `npm run stamp` was run: `app/sw.js` is now `csl-app-shell-2637ff7adf758aec`. The new pages and scripts are not in the SHELL list.
+
+103. **Not checked on a real deployment.**  
+    Nothing in this step was run against Supabase or Vercel. The pages were tested with a fake DOM (rendering, clicks, text-only output), not in a real browser, on a phone at 320px or with a screen reader. The admin page tests send each call through the real `/api/admin` router (session, MFA, CSRF, permissions) over the memory store.

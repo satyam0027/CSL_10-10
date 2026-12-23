@@ -33,7 +33,7 @@ const memberRouter = require("../../api/member/[...path].js");
 const UA = "Mozilla/5.0 LearningModuleTest";
 const DEVICE = "d_learningmodule001";
 const APPROVER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const BODY_KEYS = ["ok", "view", "module", "member", "related_practices", "related_modules", "previous", "next"].sort();
+const BODY_KEYS = ["ok", "view", "module", "member", "related_practices", "related_modules", "previous", "next", "pathways"].sort();
 
 const env = {
   otpPepper: "learning-module-pepper",
