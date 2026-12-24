@@ -47,9 +47,11 @@ const PERMISSIONS = {
   "member:read_own": ["free_member", "daily_member", "expert", "staff", "admin"],
   "member:write_own": ["free_member", "daily_member", "expert", "staff", "admin"],
 
-  "expert:calendar": ["expert", "admin"],
-  "expert:appointments_assigned": ["expert", "admin"],
-  "expert:member_shared_fields": ["expert", "admin"],
+  // Part 8: expert-only. Admins see booking details through admin:* permissions,
+  // never an expert's assigned records or what members chose to share.
+  "expert:calendar": ["expert"],
+  "expert:appointments_assigned": ["expert"],
+  "expert:member_shared_fields": ["expert"],
 
   "staff:courses_assigned": ["staff", "admin"],
   "staff:enrolment_progress": ["staff", "admin"],

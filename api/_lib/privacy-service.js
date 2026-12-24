@@ -38,9 +38,20 @@ function createPrivacyService({ store, env, nowFn, digitsFn }) {
     };
   }
 
+  /** Part 8: counts only. Notes, intake answers and check-in shares are never listed here. */
+  async function appointmentDataSummary(userId) {
+    if (!store.countAppointmentDataForMember) return null;
+    try {
+      return await store.countAppointmentDataForMember(userId);
+    } catch (_err) {
+      return null;
+    }
+  }
+
   async function viewMyData(user, profile) {
     const preferences = await consents.getPreferences(user.id);
     const { events } = await consents.latestConsentState(user.id);
+    const appointments = await appointmentDataSummary(user.id);
     return {
       display_id: user.display_id,
       display_name: (profile && profile.display_name) || null,
@@ -56,6 +67,7 @@ function createPrivacyService({ store, env, nowFn, digitsFn }) {
       gender: (profile && profile.gender) || null,
       preferences: preferences,
       consent_event_count: events.length,
+      appointments: appointments,
       note: "This summary is your account view. It is not a full legal archive export."
     };
   }
@@ -269,6 +281,16 @@ function createPrivacyService({ store, env, nowFn, digitsFn }) {
     const revoked = await store.revokeAllSessionsForUser(userId);
     await store.updateUser(userId, { status: "closed", closed_at: ts });
 
+    // After the account is closed, so the cancellations create no notification.
+    let cancelledAppointments = 0;
+    if (store.closeAppointmentsForAccount) {
+      try {
+        cancelledAppointments = Number(await store.closeAppointmentsForAccount(userId)) || 0;
+      } catch (_err) {
+        safeLog("account_deletion_appointments_failed", {});
+      }
+    }
+
     open = await store.updateDeletionRequest(open.id, {
       status: "completed",
       sessions_revoked_at: ts,
@@ -279,7 +301,10 @@ function createPrivacyService({ store, env, nowFn, digitsFn }) {
 
     await store.createPrivacyRequest(userId, "erase");
 
-    safeLog("account_deletion_completed", { revoked_sessions: revoked });
+    safeLog("account_deletion_completed", {
+      revoked_sessions: revoked,
+      cancelled_appointments: cancelledAppointments
+    });
 
     return {
       ok: true,

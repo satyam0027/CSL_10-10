@@ -61,11 +61,44 @@ export function migrationFunctions() {
         .filter(Boolean);
       out[m[1]] = { params, columns };
     }
+    // Functions returning one value (integer, uuid, boolean, ...): rpc() sends that value back.
+    const scalarRe = /CREATE (?:OR REPLACE )?FUNCTION public\.([a-z_][a-z0-9_]*)\(([^)]*)\)\s*RETURNS (?!TABLE\b)(?!trigger\b)([a-z][a-z0-9_]*)/g;
+    while ((m = scalarRe.exec(sql))) {
+      if (out[m[1]]) continue;
+      const params = m[2]
+        .split(",")
+        .map((p) => p.trim().split(/\s+/)[0])
+        .filter(Boolean);
+      out[m[1]] = { params, columns: null, returns: m[3] };
+    }
   }
   return out;
 }
 
 export const FUNCTIONS = migrationFunctions();
+
+/**
+ * Tables where service_role may SELECT only some columns (GRANT SELECT (cols) ... TO
+ * service_role in a migration). Selecting any other column, or "*", is refused with
+ * 42501 as PostgREST would.
+ */
+export function migrationColumnGrants() {
+  const dir = path.join(root, "supabase", "migrations");
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+  const out = {};
+  for (const file of files) {
+    const sql = fs.readFileSync(path.join(dir, file), "utf8").replace(/--[^\n]*/g, "");
+    const re = /GRANT SELECT \(([^)]*)\)\s+ON TABLE public\.([a-z_][a-z0-9_]*) TO ([^;]*);/g;
+    let m;
+    while ((m = re.exec(sql))) {
+      if (!/\bservice_role\b/.test(m[3])) continue;
+      out[m[2]] = new Set(m[1].split(",").map((c) => c.trim()).filter(Boolean));
+    }
+  }
+  return out;
+}
+
+export const COLUMN_GRANTS = migrationColumnGrants();
 
 export function parseInList(raw) {
   const inner = String(raw || "").trim().replace(/^\(/, "").replace(/\)$/, "");
@@ -140,6 +173,10 @@ export function createPostgrestDouble() {
     const col = (c) => {
       const e = badColumns(table, [c]);
       if (e) fail(e);
+      // A filter or sort on a column needs SELECT on that column too.
+      if (COLUMN_GRANTS[table] && !COLUMN_GRANTS[table].has(c)) {
+        fail({ code: "42501", message: "permission denied for table " + table });
+      }
     };
     const keysOf = (payload) => {
       const list = Array.isArray(payload) ? payload : [payload];
@@ -155,6 +192,12 @@ export function createPostgrestDouble() {
         if (cols && cols !== "*") {
           const e = badColumns(table, cols.split(",").map((s) => s.trim()));
           if (e) fail(e);
+        }
+        const granted = COLUMN_GRANTS[table];
+        if (granted) {
+          const wanted = st.select === "*" ? ["*"] : st.select.split(",").map((s) => s.trim());
+          const denied = wanted.find((c) => c === "*" || !granted.has(c));
+          if (denied) fail({ code: "42501", message: "permission denied for table " + table });
         }
         return q;
       },
@@ -354,6 +397,9 @@ export function createPostgrestDouble() {
     }
     ops.push({ table: null, op: "rpc", rpc: name, keys, error });
     if (error) return { data: null, error };
+    if (fn.columns === null) {
+      return { data: Object.prototype.hasOwnProperty.call(rpcResults, name) ? rpcResults[name] : null, error: null };
+    }
     const rows = (rpcResults[name] || []).map((row) => {
       const outRow = {};
       fn.columns.forEach((c) => {

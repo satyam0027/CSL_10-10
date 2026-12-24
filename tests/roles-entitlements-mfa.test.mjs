@@ -121,6 +121,16 @@ describe("roles access tables", () => {
     assert.equal(requiresMfa([{ role: "member" }]), false);
   });
 
+  test("Part 8: the three expert:* permissions are expert-only (admin removed)", () => {
+    for (const perm of ["expert:calendar", "expert:appointments_assigned", "expert:member_shared_fields"]) {
+      assert.equal(hasPermission([{ role: "expert" }], perm), true, perm);
+      assert.equal(hasPermission([{ role: "admin", admin_sub_role: "owner" }], perm), false, perm);
+      assert.equal(hasPermission([{ role: "admin", admin_sub_role: "expert_ops" }], perm), false, perm);
+      assert.equal(hasPermission([{ role: "staff" }], perm), false, perm);
+      assert.equal(hasPermission([{ role: "member" }], perm), false, perm);
+    }
+  });
+
   test("requirePermission blocks staff without MFA", () => {
     const actor = {
       roles: ["admin"],

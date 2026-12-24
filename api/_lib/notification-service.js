@@ -76,7 +76,20 @@ function createNotificationService(deps) {
     return !!(prefs.wellness_emails || prefs.course_program_offers);
   }
 
+  /** A closed account receives nothing (in-app, email or later WhatsApp). */
+  async function accountMayReceive(userId) {
+    if (!userId) return false;
+    if (!store.findUserById) return true;
+    const user = await safe(function () {
+      return store.findUserById(userId);
+    }, null);
+    return !(user && user.status === "closed");
+  }
+
   async function createInApp(userId, input) {
+    if (!(await accountMayReceive(userId))) {
+      return { ok: false, error: "account_closed", skipped: true };
+    }
     const title = sanitizePublicCopy(
       input.title,
       "CureSoulLife update"
@@ -101,6 +114,9 @@ function createNotificationService(deps) {
         purpose: input.purpose || "in_app"
       })
     });
+    if (!row) {
+      return { ok: false, error: "account_closed", skipped: true };
+    }
     return { ok: true, notification: row };
   }
 
@@ -278,7 +294,7 @@ function createNotificationService(deps) {
     });
 
     let emailResult = { ok: false, skipped: true };
-    if (email && typeof sendEmail === "function") {
+    if (email && typeof sendEmail === "function" && (await accountMayReceive(userId))) {
       const subject =
         locale === "hi" ? "CureSoulLife में आपका स्वागत है" : "Welcome to CureSoulLife";
       const first = displayName ? displayName.split(/\s+/)[0] : "";
@@ -329,6 +345,9 @@ function createNotificationService(deps) {
    * Never WhatsApp. Safe copy only.
    */
   async function sendMarketing(userId, input) {
+    if (!(await accountMayReceive(userId))) {
+      return { ok: false, error: "account_closed", sent: false };
+    }
     const allowed = await hasMarketingConsent(userId);
     if (!allowed) {
       return { ok: false, error: "marketing_consent_required", sent: false };
@@ -368,6 +387,7 @@ function createNotificationService(deps) {
   return {
     sanitizePublicCopy: sanitizePublicCopy,
     hasMarketingConsent: hasMarketingConsent,
+    accountMayReceive: accountMayReceive,
     createInApp: createInApp,
     listNotifications: listNotifications,
     markRead: markRead,

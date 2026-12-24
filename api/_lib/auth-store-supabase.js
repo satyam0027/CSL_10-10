@@ -1,5 +1,7 @@
 "use strict";
 
+const { createAppointmentsStore } = require("./appointments-store-supabase");
+
 function quotePostgrestFilterValue(value) {
   return '"' + String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
 }
@@ -760,9 +762,9 @@ function createSupabaseAuthStore(client) {
           metadata: row.metadata || {}
         })
         .select("*")
-        .single();
+        .maybeSingle();
       if (error) throw error;
-      return data;
+      return data || null;
     },
 
     async markNotificationRead(userId, notificationId) {
@@ -2387,12 +2389,20 @@ function createSupabaseAuthStore(client) {
         .from("expert_appointments")
         .select("id,status,scheduled_start,scheduled_end,timezone,member_user_id,expert_user_id")
         .eq("member_user_id", userId)
-        .in("status", ["scheduled", "requested"])
+        .in("status", ["scheduled", "requested", "confirmed"])
         .gte("scheduled_start", nowIso)
         .order("scheduled_start", { ascending: true })
         .limit(limit);
       if (error) throw error;
       return data || [];
+    },
+
+    countAppointmentDataForMember(userId) {
+      return createAppointmentsStore(client).countAppointmentDataForMember(userId);
+    },
+
+    closeAppointmentsForAccount(userId) {
+      return createAppointmentsStore(client).closeAppointmentsForAccount(userId);
     },
 
     async listCourseEnrollmentsForUser(userId, opts) {

@@ -2489,7 +2489,7 @@ function createMemoryAuthStore() {
         .filter(function (row) {
           return (
             row.member_user_id === userId &&
-            (row.status === "scheduled" || row.status === "requested") &&
+            (row.status === "scheduled" || row.status === "requested" || row.status === "confirmed") &&
             String(row.scheduled_start || "") >= String(nowIso)
           );
         })
@@ -2500,6 +2500,40 @@ function createMemoryAuthStore() {
         .map(function (row) {
           return { ...row };
         });
+    },
+
+    async countAppointmentDataForMember(userId) {
+      const map = this._appointments || (this._appointments = new Map());
+      const appointments = Array.from(map.values()).filter(function (row) {
+        return row.member_user_id === userId;
+      }).length;
+      return {
+        appointments: appointments,
+        consents: 0,
+        pre_session_forms: 0,
+        checkin_shares: 0,
+        shared_resources: 0,
+        feedback: 0,
+        refunds: 0,
+        extra_free_sessions: 0
+      };
+    },
+
+    async closeAppointmentsForAccount(userId) {
+      const map = this._appointments || (this._appointments = new Map());
+      const nowIso = new Date().toISOString();
+      let count = 0;
+      map.forEach(function (row) {
+        if (row.member_user_id !== userId) return;
+        const future = row.status === "confirmed" && String(row.scheduled_start || "") > nowIso;
+        if (row.status !== "held" && !future) return;
+        row.status = "cancelled";
+        row.cancelled_at = nowIso;
+        row.cancelled_by_kind = "system";
+        row.cancel_reason_code = "account_closed";
+        count += 1;
+      });
+      return count;
     },
 
     async listCourseEnrollmentsForUser(userId, opts) {

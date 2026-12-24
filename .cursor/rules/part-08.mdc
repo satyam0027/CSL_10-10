@@ -1,0 +1,42 @@
+---
+description: CureSoulLife Part 8 Expert Guidance rules — appointments, experts, private records, Supabase + Vercel only
+alwaysApply: true
+---
+
+- Never push or merge to main. Work on feature/part-8-experts.
+- No AWS. Supabase (csl-test) and Vercel only. The PDF's AWS sections are replaced by this stack.
+- No fake experts, names, photos, qualifications or registration numbers anywhere. Test experts are named "zz ... (TEST)" and exist only when APP_ENV=test; they are removed before production.
+- Medical (Ayurveda doctor) consultation is built behind a switch that is OFF by default. It can be turned on only for a service whose expert is a verified registered practitioner, and only after legal sign-off is recorded. Never offered to members outside India.
+- Private session notes, intake answers and medical records live in separate tables with their own permissions. They are never visible to marketing, support or the founder/management dashboard, which show aggregate counts only.
+- An expert sees only their own appointments and the records attached to them. Experts never browse other experts' members or the member database.
+- Every read of a restricted note or intake record writes an audit row (who, which record, when; never the content).
+- Check-in sharing is optional, chosen per appointment, and shares only what the member picks. Nothing from the check-in is visible to an expert by default.
+- Notifications (email, in-app, WhatsApp) never contain health details, check-in scores, intake answers or notes.
+- The DATABASE must refuse two active bookings (including holds) for the same expert and overlapping time. Application checks alone are not enough.
+- Booking and payment are confirmed server-side only. Repeated clicks, retries or repeated payment messages create exactly one booking and one order.
+- Fees, quotas, durations, buffers, booking windows and hold times live in the database (admin-editable), not in code.
+- Every booking page and every confirmation shows the emergency notice: not an emergency service; in India call 112.
+- All consent, refund, cancellation, safety and service wording is DRAFT COPY needing Sarvesh's and legal approval, and is listed for review.
+- Row security enabled and forced on every new table. Members read only their own appointments; experts only theirs.
+- Routes go into the existing catch-all files where possible. Function count stays at 12 or fewer. Every address with two or more segments needs a vercel.json rewrite and a Vercel-style routing test.
+- No new role without asking. Use permissions on existing roles and a link from the user to an experts record.
+- Show every migration for review before applying; apply to csl-test only. Store-double tests check every select/insert column against the migrations.
+- Before any push that changes a file in the service worker SHELL list, run npm run stamp and commit app/sw.js. Never add buildCommand to vercel.json.
+- Never print, log or ask for secrets or .env.local contents.
+
+## Decisions (Step 0 answers, 23 Dec 2026)
+
+- Paid sessions are built in Part 8 with Razorpay test keys only; free booking is built first. Part 12 only adds the membership and plan layer.
+- Free quota: one free session per member per category (Yoga, Ayurveda), lifetime, with one rebooking after a first no-show. An admin can grant another (recorded, audited).
+- Public pages: /expert-guidance/ and /expert-guidance/<slug>/. Every existing /guidance/* page stays and links to them.
+- Expert desk lives at /app/expert/.
+- Restricted session notes: readable only by the assigned expert in V1. No admin, privacy, support, marketing or founder read path. The member sees only a separate summary the expert writes on purpose.
+- Refunds are processed by hand in the Razorpay dashboard and recorded in the app. No Razorpay refund API.
+- Vercel Pro: a frequent cron (every 10 minutes) sends the 1-day and 30-minute reminders, each at most once per appointment.
+- Appointment emails go through Resend with the existing sender and contain no health details. Without a Resend key nothing is sent (in-app notifications still work); tests never send mail.
+- Group sessions and the 4-session package are deferred. Meeting links allow only Google Meet and Zoom (https).
+- Feedback is a 1 to 5 rating plus reasons from a fixed list. No free text in V1.
+- Medical restriction uses self-declared country plus a booking declaration. Medical stays OFF.
+- Retention: a retention setting per record type is stored, but nothing is ever deleted automatically yet.
+- The three expert:* permissions are expert-only (admin removed).
+- Test experts (APP_ENV=test only): zz Yoga Expert (TEST), zz Ayurveda Educator (TEST), and zz Ayurveda Doctor (TEST) with the registered-practitioner flag, used to prove the OFF medical switch blocks booking.

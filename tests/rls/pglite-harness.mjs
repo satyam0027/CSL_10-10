@@ -5,12 +5,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
+import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const migrationsDir = path.join(root, "supabase/migrations");
 
 const BOOTSTRAP_SQL = `
 CREATE SCHEMA IF NOT EXISTS auth;
+
+-- Supabase provides this schema; Part 8 installs btree_gist into it.
+CREATE SCHEMA IF NOT EXISTS extensions;
 
 CREATE OR REPLACE FUNCTION auth.uid()
 RETURNS uuid
@@ -75,7 +79,7 @@ export function listMigrationFiles() {
 }
 
 export async function createMigratedDb() {
-  const db = new PGlite();
+  const db = new PGlite({ extensions: { btree_gist } });
   await db.exec(BOOTSTRAP_SQL);
 
   for (const file of listMigrationFiles()) {

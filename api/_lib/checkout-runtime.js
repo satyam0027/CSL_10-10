@@ -61,6 +61,7 @@ function buildCheckoutStack(overrides) {
     if (!runtime.store || !runtime.store.getUserById) return null;
     try {
       const user = await runtime.store.getUserById(userId);
+      if (user && user.status === "closed") return null;
       return user && user.email ? String(user.email) : null;
     } catch (_err) {
       return null;

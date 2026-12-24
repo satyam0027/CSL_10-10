@@ -826,6 +826,15 @@ function createCheckoutService(deps) {
 
     return {
       reportReady: async function (input) {
+        if (store && store.findUserById) {
+          let user = null;
+          try {
+            user = await store.findUserById(input.userId);
+          } catch (_err) {
+            user = null;
+          }
+          if (user && user.status === "closed") return;
+        }
         if (store && store.createNotification) {
           await store.createNotification({
             user_id: input.userId,
