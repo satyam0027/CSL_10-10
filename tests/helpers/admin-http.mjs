@@ -32,6 +32,8 @@ export async function httpHarness(opts) {
     supportUrl: "/contact"
   };
   if (o.appEnv) env.appEnv = o.appEnv;
+  if (o.isProduction != null) env.isProduction = o.isProduction;
+  if (o.vercelEnv != null) env.vercelEnv = o.vercelEnv;
   const runtime = resetRuntimeForTests({
     store,
     env,

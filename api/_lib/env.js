@@ -64,7 +64,8 @@ function getAuthEnv() {
     otpFromName: read("OTP_FROM_NAME", "CureSoulLife"),
     supportEmail: read("SUPPORT_EMAIL", "curesoullife@gmail.com"),
     supportUrl: read("SUPPORT_URL", "/contact"),
-    isProduction: isProduction
+    isProduction: isProduction,
+    vercelEnv: read("VERCEL_ENV", "").toLowerCase()
   };
 }
 
@@ -105,10 +106,26 @@ function isTestAppEnv(env) {
   return e.appEnv === "test" && !e.isProduction;
 }
 
+/**
+ * Test experts may be shown only when APP_ENV=test, and never on Vercel
+ * Production. Vercel Preview sets NODE_ENV=production, so NODE_ENV and the
+ * broader isProduction flag must not hide them.
+ */
+function mayShowTestExperts(env) {
+  const e = env || getAuthEnv();
+  const fromEnv = e.vercelEnv != null ? String(e.vercelEnv).trim().toLowerCase() : "";
+  const fromProcess = read("VERCEL_ENV", "").toLowerCase();
+  // Either signal is enough to refuse. A preview-labelled env object must not
+  // override a live Vercel Production process.
+  if (fromEnv === "production" || fromProcess === "production") return false;
+  return String(e.appEnv || "").toLowerCase() === "test";
+}
+
 module.exports = {
   read,
   required,
   getAuthEnv,
   assertProductionSecrets,
-  isTestAppEnv
+  isTestAppEnv,
+  mayShowTestExperts
 };

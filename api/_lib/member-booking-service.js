@@ -7,7 +7,7 @@
  * hidden while the medical switch is off.
  */
 
-const { isTestAppEnv } = require("./env");
+const { mayShowTestExperts } = require("./env");
 const { httpStatusForOutcome, isValidRequestKey } = require("./appointment-rules");
 const { findSlots } = require("./slot-finder");
 const zoned = require("./zoned-time");
@@ -72,7 +72,7 @@ function createMemberBookingService(deps) {
   const store = deps.store;
   const env = deps.env || {};
   const nowFn = deps.now || function () { return Date.now(); };
-  const testEnv = isTestAppEnv(env);
+  const testEnv = mayShowTestExperts(env);
 
   function db() {
     return store.memberBooking();

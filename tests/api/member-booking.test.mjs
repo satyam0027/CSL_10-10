@@ -421,6 +421,73 @@ describe("Part 8 Step 3 member booking API", () => {
     assert.deepEqual(stolen.body, missing.body);
   });
 
+  test("preview with NODE_ENV=production still lists test experts; Vercel Production never does", async () => {
+    const saved = {
+      APP_ENV: process.env.APP_ENV,
+      NODE_ENV: process.env.NODE_ENV,
+      VERCEL_ENV: process.env.VERCEL_ENV
+    };
+    const require = (await import("node:module")).createRequire(import.meta.url);
+    const { getAuthEnv, mayShowTestExperts } = require("../../api/_lib/env.js");
+    try {
+      process.env.APP_ENV = "test";
+      process.env.NODE_ENV = "production";
+      process.env.VERCEL_ENV = "preview";
+      const previewEnv = getAuthEnv();
+      assert.equal(previewEnv.appEnv, "test");
+      assert.equal(previewEnv.isProduction, true);
+      assert.equal(mayShowTestExperts(previewEnv), true);
+
+      const preview = await httpHarness({
+        appEnv: previewEnv.appEnv,
+        isProduction: previewEnv.isProduction,
+        vercelEnv: previewEnv.vercelEnv
+      });
+      const world = await seedWorld(preview, { expertEmail: "zz-expert.preview@curesoullife.test" });
+      const member = await preview.user("zz-member.preview@curesoullife.test");
+      const listed = await expertsGet(preview, member.token, {});
+      assert.equal(listed.status, 200, JSON.stringify(listed.body));
+      assert.equal(listed.body.coming_soon, false);
+      assert.equal(listed.body.experts.length, 1);
+      const service = await expertsGet(preview, member.token, { view: "service", service: world.service.id });
+      assert.equal(service.status, 200, JSON.stringify(service.body));
+      const slots = await expertsGet(preview, member.token, {
+        view: "slots",
+        service: world.service.id,
+        tz: "Asia/Kolkata"
+      });
+      assert.equal(slots.status, 200, JSON.stringify(slots.body));
+      assert.ok(slots.body.slots.length > 0);
+      const booked = await appointmentsBook(
+        preview,
+        member.token,
+        bookBody(world.service.id, slots.body.slots[0].starts_at, key("preview"))
+      );
+      assert.equal(booked.status, 201, JSON.stringify(booked.body));
+
+      process.env.VERCEL_ENV = "production";
+      const productionEnv = getAuthEnv();
+      assert.equal(productionEnv.appEnv, "test");
+      assert.equal(mayShowTestExperts(productionEnv), false);
+      const production = await httpHarness({
+        appEnv: productionEnv.appEnv,
+        isProduction: productionEnv.isProduction,
+        vercelEnv: productionEnv.vercelEnv
+      });
+      await seedWorld(production, { expertEmail: "zz-expert.prod@curesoullife.test" });
+      const prodMember = await production.user("zz-member.prod@curesoullife.test");
+      const hidden = await expertsGet(production, prodMember.token, {});
+      assert.equal(hidden.status, 200);
+      assert.equal(hidden.body.coming_soon, true);
+      assert.deepEqual(hidden.body.experts, []);
+    } finally {
+      for (const [name, value] of Object.entries(saved)) {
+        if (value == null) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
+  });
+
   test("function count stays 9; experts and appointments need no rewrite", async () => {
     const apiDir = path.join(root, "api");
     const found = [];

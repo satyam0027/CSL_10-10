@@ -17,8 +17,9 @@ const { createMemberBookingService } = require("../../_lib/member-booking-servic
 /**
  * GET /api/member/experts
  * Active experts with a verified credential, and their active services.
- * Test experts appear only when APP_ENV=test. Medical services are hidden while
- * the medical switch is off. A price is returned only when the fee is approved.
+ * Test experts appear only when APP_ENV=test, and never when VERCEL_ENV=production.
+ * Medical services are hidden while the medical switch is off. A price is
+ * returned only when the fee is approved.
  *
  * GET /api/member/experts?view=service&service=<id>
  * One bookable service. Anything the member may not see is the same 404.
