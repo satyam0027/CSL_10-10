@@ -129,7 +129,10 @@ export const UNIQUE = {
   ip_assets: [["asset_code"]],
   ip_asset_links: [["ip_asset_id", "learning_item_id"]],
   ip_asset_practice_links: [["ip_asset_id", "practice_id"]],
-  learning_analytics_events: [["event_name", "learning_item_id", "anon_id", "event_date"]]
+  learning_analytics_events: [["event_name", "learning_item_id", "anon_id", "event_date"]],
+  experts: [["user_id"], ["slug"]],
+  expert_services: [["service_code"]],
+  legal_entities: [["code"]]
 };
 
 export function createPostgrestDouble() {
@@ -250,6 +253,26 @@ export function createPostgrestDouble() {
         col(c);
         if (v === null) st.filters.push((r) => r[c] == null);
         else fail({ code: "PGRST100", message: "unsupported is." + v });
+        return q;
+      },
+      gt(c, v) {
+        col(c);
+        st.filters.push((r) => r[c] != null && String(r[c]) > String(v));
+        return q;
+      },
+      gte(c, v) {
+        col(c);
+        st.filters.push((r) => r[c] != null && String(r[c]) >= String(v));
+        return q;
+      },
+      lt(c, v) {
+        col(c);
+        st.filters.push((r) => r[c] != null && String(r[c]) < String(v));
+        return q;
+      },
+      lte(c, v) {
+        col(c);
+        st.filters.push((r) => r[c] != null && String(r[c]) <= String(v));
         return q;
       },
       in(c, values) {

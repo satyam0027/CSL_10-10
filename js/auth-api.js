@@ -770,6 +770,25 @@
     return post("/api/admin/ip", body);
   }
 
+  async function adminExpertsGet(params) {
+    var query = [];
+    ["id", "view"].forEach(function (key) {
+      if (params && params[key]) query.push(key + "=" + encodeURIComponent(params[key]));
+    });
+    var url = "/api/admin/experts" + (query.length ? "?" + query.join("&") : "");
+    var response = await fetch(url, {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
+    });
+    return parseJson(response);
+  }
+
+  function adminExpertsPost(action, payload) {
+    var body = Object.assign({}, payload || {}, { action: action });
+    return post("/api/admin/experts", body);
+  }
+
   async function adminIpCsv(archived) {
     var url = "/api/admin/ip?view=export";
     if (archived) url += "&archived=" + encodeURIComponent(archived);
@@ -971,6 +990,8 @@
     adminIpGet: adminIpGet,
     adminIpPost: adminIpPost,
     adminIpCsv: adminIpCsv,
+    adminExpertsGet: adminExpertsGet,
+    adminExpertsPost: adminExpertsPost,
     adminDiscomfortReportsGet: adminDiscomfortReportsGet,
     adminDiscomfortReviewedPost: adminDiscomfortReviewedPost,
     adminPracticeAnalyticsGet: adminPracticeAnalyticsGet,

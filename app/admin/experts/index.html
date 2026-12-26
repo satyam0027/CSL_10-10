@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Admin · Experts · CureSoulLife</title>
+  <meta name="description" content="Protected admin screen for experts, credentials, services, availability, calendar blocks and booking settings. Staff only.">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#041719">
+  <link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../../assets/css/tokens.css">
+  <link rel="stylesheet" href="../../css/app.css">
+  <link rel="stylesheet" href="../../../css/admin-members.css">
+  <link rel="stylesheet" href="../../../css/admin-practices.css">
+  <link rel="stylesheet" href="../../../css/admin-modules.css">
+  <link rel="stylesheet" href="../../../css/admin-experts.css">
+</head>
+<body class="app-body admin-body" data-admin-experts>
+  <a class="app-skip" href="#admin-main">Skip to content</a>
+  <header class="admin-top">
+    <div class="admin-top-inner">
+      <a class="app-brand" href="../../index.html" aria-label="CureSoulLife dashboard">
+        <img src="../../../assets/app/icon-192.png" width="28" height="28" alt="">
+        <span class="app-brand-text">CureSoulLife Admin</span>
+      </a>
+      <nav class="admin-top-nav" aria-label="Admin">
+        <a href="../members/index.html">Members</a>
+        <a href="../dashboard/index.html">Dashboard settings</a>
+        <a href="../practices/index.html">Practices</a>
+        <a href="../modules/index.html">Modules</a>
+        <a href="../pathways/index.html">Pathways</a>
+        <a href="../ip/index.html">IP Register</a>
+        <a href="../learning-report/index.html">Learning report</a>
+        <a href="./index.html" aria-current="page">Experts</a>
+      </nav>
+      <p class="admin-top-note">Protected · MFA required for staff</p>
+    </div>
+  </header>
+
+  <main id="admin-main" class="admin-main" tabindex="-1">
+    <p class="app-eyebrow">Admin console</p>
+    <h1>Experts</h1>
+    <p class="app-lede">Expert profiles, credentials, services, weekly availability, calendar blocks and booking settings. An expert is an existing member account linked here; this screen never creates accounts or grants roles.</p>
+    <p class="admin-draft-note">DRAFT COPY: all wording on this screen waits for Sarvesh's and legal approval.</p>
+
+    <div class="admin-gate" data-admin-gate>
+      <p class="app-note" data-admin-gate-msg>Sign in with a staff account that has an experts permission.</p>
+      <div class="app-access-actions">
+        <a class="app-btn" href="../../login/index.html?return=%2Fapp%2Fadmin%2Fexperts%2F">Sign in</a>
+      </div>
+    </div>
+
+    <div class="admin-mfa" data-admin-mfa hidden>
+      <p class="app-note">TOTP multi-factor authentication is required before using this console.</p>
+      <div class="admin-mfa-actions">
+        <button type="button" class="app-btn" data-admin-mfa-enroll>Enroll authenticator</button>
+        <form class="admin-mfa-form" data-admin-mfa-verify-form>
+          <label for="admin-totp">Authenticator code</label>
+          <input id="admin-totp" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+          <button type="submit" class="app-btn">Verify</button>
+        </form>
+        <p class="app-note" data-admin-mfa-status role="status"></p>
+        <pre class="admin-otpauth" data-admin-otpauth hidden></pre>
+      </div>
+    </div>
+
+    <div class="admin-missing" data-forbidden hidden>
+      <h2>No access to Experts</h2>
+      <p>Your account does not have an experts permission (expert operations, scheduling or owner). Accounts with the expert role never use admin screens. Nothing about experts was loaded.</p>
+    </div>
+
+    <div data-admin-console hidden>
+      <p class="app-note" data-admin-status role="status" aria-live="polite"></p>
+      <p class="admin-error" data-admin-error role="alert"></p>
+
+      <nav class="admin-tabs" aria-label="Experts sections" data-tabs>
+        <button type="button" class="admin-tab" data-tab="experts" aria-pressed="true">Experts</button>
+        <button type="button" class="admin-tab" data-tab="credentials" aria-pressed="false" hidden>Credentials</button>
+        <button type="button" class="admin-tab" data-tab="services" aria-pressed="false" hidden>Services</button>
+        <button type="button" class="admin-tab" data-tab="availability" aria-pressed="false" hidden>Availability</button>
+        <button type="button" class="admin-tab" data-tab="blocks" aria-pressed="false" hidden>Calendar blocks</button>
+        <button type="button" class="admin-tab" data-tab="settings" aria-pressed="false" hidden>Settings</button>
+      </nav>
+
+      <div class="admin-fields admin-expert-picker" data-picker hidden>
+        <label>Expert
+          <select data-expert-picker aria-describedby="admin-experts-picker-hint"></select>
+          <span class="admin-hint" id="admin-experts-picker-hint">The sections below show this expert only.</span>
+        </label>
+        <p class="app-note" data-picker-summary></p>
+      </div>
+
+      <!-- Experts -->
+      <section class="admin-part" data-section="experts" aria-labelledby="admin-experts-list-title">
+        <div class="admin-practice-list-head">
+          <h2 id="admin-experts-list-title">Experts</h2>
+          <div class="admin-search-actions">
+            <button type="button" class="app-btn" data-new-expert hidden>New expert</button>
+          </div>
+        </div>
+        <p class="app-note" data-experts-empty hidden>No experts yet.</p>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Status</th>
+                <th scope="col">Categories</th>
+                <th scope="col">Time zone</th>
+                <th scope="col">Registered practitioner</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody data-expert-rows></tbody>
+          </table>
+        </div>
+
+        <section class="admin-part" data-expert-editor hidden aria-labelledby="admin-expert-edit-title">
+          <h3 id="admin-expert-edit-title" data-expert-edit-title>New expert</h3>
+          <p class="app-note" data-expert-meta></p>
+
+          <fieldset class="admin-part" data-member-part>
+            <legend>Member account</legend>
+            <p class="app-note">Link the expert to an existing member account by the member's registered email. The member must register first.</p>
+            <div class="admin-fields">
+              <label class="admin-field-wide">Registered email
+                <input name="member_email" type="email" autocomplete="off" maxlength="254" data-member-email>
+              </label>
+            </div>
+            <div class="admin-search-actions">
+              <button type="button" class="app-btn app-btn-quiet" data-member-check>Check member</button>
+              <button type="button" class="app-btn app-btn-quiet" data-member-link hidden>Link to this member</button>
+            </div>
+            <div class="admin-member-status" data-member-status hidden>
+              <p data-member-line></p>
+              <p data-member-role></p>
+              <p data-member-mfa></p>
+              <p class="app-note" data-member-note></p>
+            </div>
+          </fieldset>
+
+          <form class="admin-module-form" data-expert-form novalidate>
+            <fieldset class="admin-part">
+              <legend>Profile</legend>
+              <div class="admin-fields">
+                <label>Display name
+                  <input name="display_name" type="text" maxlength="120" required>
+                </label>
+                <label>Address name (slug)
+                  <input name="slug" type="text" maxlength="80" autocomplete="off" aria-describedby="admin-expert-slug-hint" required>
+                  <span class="admin-hint" id="admin-expert-slug-hint">Lowercase letters, numbers and hyphens. Used in /expert-guidance/&lt;slug&gt;/. Locked once the expert is active.</span>
+                </label>
+                <label>Professional title
+                  <input name="professional_title" type="text" maxlength="120">
+                </label>
+                <label>Time zone
+                  <input name="timezone" type="text" maxlength="64" value="Asia/Kolkata" aria-describedby="admin-expert-zone-hint">
+                  <span class="admin-hint" id="admin-expert-zone-hint">IANA name, for example Asia/Kolkata.</span>
+                </label>
+                <label class="admin-block-label admin-field-wide">Bio
+                  <textarea name="bio_markdown" rows="6" maxlength="4000" aria-describedby="admin-expert-bio-hint"></textarea>
+                  <span class="admin-hint" id="admin-expert-bio-hint">Limited Markdown only (paragraphs, **bold**, *italic*, lists). HTML is refused. Always shown as plain, escaped text.</span>
+                </label>
+              </div>
+              <fieldset class="admin-choice-group">
+                <legend>Languages</legend>
+                <label class="admin-choice"><input type="checkbox" name="languages" value="en"> English</label>
+                <label class="admin-choice"><input type="checkbox" name="languages" value="hi"> Hindi</label>
+              </fieldset>
+              <fieldset class="admin-choice-group">
+                <legend>Categories</legend>
+                <label class="admin-choice"><input type="checkbox" name="categories" value="yoga"> Yoga</label>
+                <label class="admin-choice"><input type="checkbox" name="categories" value="ayurveda"> Ayurveda</label>
+                <label class="admin-choice"><input type="checkbox" name="categories" value="mentorship"> Mentorship</label>
+              </fieldset>
+              <div class="admin-search-actions">
+                <button type="submit" class="app-btn" data-save-expert>Create expert</button>
+                <button type="button" class="app-btn app-btn-quiet" data-close-expert>Close</button>
+              </div>
+            </fieldset>
+          </form>
+
+          <fieldset class="admin-part" data-status-part hidden>
+            <legend>Status</legend>
+            <p data-status-current></p>
+            <p class="app-note">An expert becomes active only with at least one verified credential, and only when activated by a staff member who is not that expert.</p>
+            <div class="admin-fields">
+              <label>Move to
+                <select data-status-next></select>
+              </label>
+            </div>
+            <div class="admin-search-actions">
+              <button type="button" class="app-btn" data-status-save>Change status</button>
+            </div>
+          </fieldset>
+        </section>
+      </section>
+
+      <!-- Credentials -->
+      <section class="admin-part" data-section="credentials" hidden aria-labelledby="admin-cred-title">
+        <h2 id="admin-cred-title">Credentials</h2>
+        <p class="app-note">Only someone other than the expert can verify or reject. A registration needs its number and issuing authority. A credential can be shown on the profile only once verified. Editing a verified credential sends it back to pending.</p>
+        <p class="app-note" data-cred-empty hidden>No credentials yet.</p>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Kind</th>
+                <th scope="col">Title</th>
+                <th scope="col">Authority</th>
+                <th scope="col">Registration number</th>
+                <th scope="col">Valid until</th>
+                <th scope="col">Status</th>
+                <th scope="col">On profile</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody data-cred-rows></tbody>
+          </table>
+        </div>
+        <form class="admin-module-form" data-cred-form novalidate>
+          <fieldset class="admin-part">
+            <legend data-cred-legend>Add a credential</legend>
+            <div class="admin-fields">
+              <label>Kind
+                <select name="credential_kind">
+                  <option value="qualification">Qualification</option>
+                  <option value="registration">Registration</option>
+                  <option value="certification">Certification</option>
+                </select>
+              </label>
+              <label class="admin-field-wide">Title
+                <input name="title" type="text" maxlength="160" required>
+              </label>
+              <label>Issuing authority
+                <input name="issuing_authority" type="text" maxlength="160">
+              </label>
+              <label>Registration number
+                <input name="registration_number" type="text" maxlength="80" autocomplete="off">
+              </label>
+              <label>Valid until
+                <input name="valid_until" type="date">
+              </label>
+              <label class="admin-choice" data-cred-profile-wrap hidden>
+                <input type="checkbox" name="show_on_profile"> Show on profile (verified only)
+              </label>
+            </div>
+            <div class="admin-search-actions">
+              <button type="submit" class="app-btn" data-cred-save>Add credential</button>
+              <button type="button" class="app-btn app-btn-quiet" data-cred-cancel hidden>Cancel edit</button>
+            </div>
+          </fieldset>
+        </form>
+      </section>
+
+      <!-- Services -->
+      <section class="admin-part" data-section="services" hidden aria-labelledby="admin-svc-title">
+        <h2 id="admin-svc-title">Services</h2>
+        <p class="admin-readonly-note" data-medical-notice>Medical consultation: OFF. Needs legal sign-off and a verified practitioner.</p>
+        <p class="app-note">Fees are entered in rupees. Every fee shows "Proposed, not approved" until the owner approves it, and no unapproved price is shown to members anywhere. A paid service can be active only with an approved fee and a legal entity picked from the list.</p>
+        <p class="app-note" data-svc-empty hidden>No services yet.</p>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Service</th>
+                <th scope="col">Category</th>
+                <th scope="col">Kind</th>
+                <th scope="col">Length</th>
+                <th scope="col">Fee</th>
+                <th scope="col">Legal entity</th>
+                <th scope="col">Active</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody data-svc-rows></tbody>
+          </table>
+        </div>
+        <form class="admin-module-form" data-svc-form novalidate>
+          <fieldset class="admin-part">
+            <legend data-svc-legend>Add a service</legend>
+            <div class="admin-fields">
+              <label class="admin-field-wide">Title
+                <input name="title" type="text" maxlength="120" required>
+              </label>
+              <label>Category
+                <select name="category">
+                  <option value="yoga">Yoga</option>
+                  <option value="ayurveda">Ayurveda</option>
+                  <option value="mentorship">Mentorship</option>
+                </select>
+              </label>
+              <label>Kind
+                <select name="service_kind" aria-describedby="admin-svc-medical-reason">
+                  <option value="wellness">Wellness</option>
+                  <option value="medical">Medical</option>
+                </select>
+                <span class="admin-hint" id="admin-svc-medical-reason" data-medical-reason></span>
+              </label>
+              <label>Duration (minutes)
+                <input name="duration_minutes" type="number" min="5" max="240" step="1" required>
+              </label>
+              <label>Buffer after (minutes)
+                <input name="buffer_minutes" type="number" min="0" max="120" step="1" value="0">
+              </label>
+              <label class="admin-choice">
+                <input type="checkbox" name="is_free"> Free session
+              </label>
+              <label>Proposed fee (₹)
+                <input name="fee_rupees" type="text" inputmode="decimal" maxlength="10" aria-describedby="admin-svc-fee-hint">
+                <span class="admin-hint" id="admin-svc-fee-hint">Rupees, for example 499 or 499.50. Stored in paise. Changing an approved fee withdraws the approval.</span>
+              </label>
+              <label>Legal entity
+                <select name="legal_entity_id" data-legal-entities>
+                  <option value="">Not picked</option>
+                </select>
+              </label>
+              <label>Booking window (days)
+                <input name="booking_window_days" type="number" min="1" max="90" step="1" aria-describedby="admin-svc-window-hint">
+                <span class="admin-hint" id="admin-svc-window-hint">Leave empty to use the booking settings.</span>
+              </label>
+              <label>Booking cut-off (minutes)
+                <input name="booking_cutoff_minutes" type="number" min="0" max="10080" step="1">
+              </label>
+              <label class="admin-choice">
+                <input type="checkbox" name="requires_intake" checked> Pre-session form
+              </label>
+              <label>Sort order
+                <input name="sort_order" type="number" min="0" max="1000" step="1" value="0">
+              </label>
+              <label class="admin-block-label admin-field-wide">Summary
+                <textarea name="summary" rows="3" maxlength="500"></textarea>
+              </label>
+            </div>
+            <div class="admin-search-actions">
+              <button type="submit" class="app-btn" data-svc-save>Add service</button>
+              <button type="button" class="app-btn app-btn-quiet" data-svc-cancel hidden>Cancel edit</button>
+            </div>
+          </fieldset>
+        </form>
+      </section>
+
+      <!-- Availability -->
+      <section class="admin-part" data-section="availability" hidden aria-labelledby="admin-rule-title">
+        <h2 id="admin-rule-title">Weekly availability</h2>
+        <p class="app-note">Times are local to the rule's time zone. Free, paid or any slot kind. Slots start at the rule's start time and repeat every service length plus buffer.</p>
+        <p class="app-note" data-rule-empty hidden>No availability rules yet.</p>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Day</th>
+                <th scope="col">Hours</th>
+                <th scope="col">Time zone</th>
+                <th scope="col">Slot kind</th>
+                <th scope="col">Dates</th>
+                <th scope="col">Active</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody data-rule-rows></tbody>
+          </table>
+        </div>
+        <form class="admin-module-form" data-rule-form novalidate>
+          <fieldset class="admin-part">
+            <legend data-rule-legend>Add a rule</legend>
+            <div class="admin-fields">
+              <label>Day
+                <select name="weekday">
+                  <option value="1">Monday</option>
+                  <option value="2">Tuesday</option>
+                  <option value="3">Wednesday</option>
+                  <option value="4">Thursday</option>
+                  <option value="5">Friday</option>
+                  <option value="6">Saturday</option>
+                  <option value="7">Sunday</option>
+                </select>
+              </label>
+              <label>Start
+                <input name="start_local" type="time" required>
+              </label>
+              <label>End
+                <input name="end_local" type="time" required>
+              </label>
+              <label>Time zone
+                <input name="timezone" type="text" maxlength="64" aria-describedby="admin-rule-zone-hint">
+                <span class="admin-hint" id="admin-rule-zone-hint">Leave empty to use the expert's time zone.</span>
+              </label>
+              <label>Slot kind
+                <select name="slot_kind">
+                  <option value="any">Any</option>
+                  <option value="free">Free</option>
+                  <option value="paid">Paid</option>
+                </select>
+              </label>
+              <label>Valid from
+                <input name="valid_from" type="date">
+              </label>
+              <label>Valid until
+                <input name="valid_until" type="date">
+              </label>
+              <label class="admin-choice">
+                <input type="checkbox" name="is_active" checked> Active
+              </label>
+            </div>
+            <div class="admin-search-actions">
+              <button type="submit" class="app-btn" data-rule-save>Add rule</button>
+              <button type="button" class="app-btn app-btn-quiet" data-rule-cancel hidden>Cancel edit</button>
+            </div>
+          </fieldset>
+        </form>
+      </section>
+
+      <!-- Calendar blocks -->
+      <section class="admin-part" data-section="blocks" hidden aria-labelledby="admin-block-title">
+        <h2 id="admin-block-title">Calendar blocks</h2>
+        <p class="app-note">Leave, holidays, recording and content time. Requested and approved blocks both stop new bookings. Adding a block never cancels an appointment; if it overlaps confirmed appointments you are told how many, and each must be handled separately.</p>
+        <p class="admin-warning" data-block-warning role="alert" hidden></p>
+        <p class="app-note" data-block-empty hidden>No calendar blocks yet.</p>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Kind</th>
+                <th scope="col">From</th>
+                <th scope="col">To</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody data-block-rows></tbody>
+          </table>
+        </div>
+        <form class="admin-module-form" data-block-form novalidate>
+          <fieldset class="admin-part">
+            <legend>Add a block</legend>
+            <div class="admin-fields">
+              <label>Kind
+                <select name="block_kind">
+                  <option value="leave">Leave</option>
+                  <option value="holiday">Holiday</option>
+                  <option value="recording">Recording</option>
+                  <option value="content">Content</option>
+                </select>
+              </label>
+              <label>From
+                <input name="starts_at" type="datetime-local" required aria-describedby="admin-block-zone-hint">
+              </label>
+              <label>To
+                <input name="ends_at" type="datetime-local" required aria-describedby="admin-block-zone-hint">
+              </label>
+              <span class="admin-hint" id="admin-block-zone-hint" data-block-zone>Times are in the expert's time zone.</span>
+            </div>
+            <div class="admin-search-actions">
+              <button type="submit" class="app-btn" data-block-save>Add block</button>
+            </div>
+          </fieldset>
+        </form>
+      </section>
+
+      <!-- Settings -->
+      <section class="admin-part" data-section="settings" hidden aria-labelledby="admin-settings-title">
+        <h2 id="admin-settings-title">Booking settings</h2>
+        <p class="app-note">Owner only. Each value must stay within the range the database allows.</p>
+        <p class="admin-readonly-note" data-settings-medical>Medical consultation: OFF. Needs legal sign-off and a verified practitioner.</p>
+        <form class="admin-module-form" data-settings-form novalidate>
+          <fieldset class="admin-part">
+            <legend>Quotas, windows and reminders</legend>
+            <div class="admin-fields" data-settings-fields></div>
+            <div class="admin-search-actions">
+              <button type="submit" class="app-btn" data-settings-save>Save settings</button>
+            </div>
+          </fieldset>
+        </form>
+        <section class="admin-part" aria-labelledby="admin-retention-title">
+          <h3 id="admin-retention-title">Record retention (read-only)</h3>
+          <p class="admin-readonly-note" data-retention-notice>No automatic deletion.</p>
+          <div class="admin-table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th scope="col">Record type</th>
+                  <th scope="col">Keep for</th>
+                  <th scope="col">Automatic deletion</th>
+                </tr>
+              </thead>
+              <tbody data-retention-rows></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <script src="../../../js/auth-api.js"></script>
+  <script src="../../../js/admin-experts.js"></script>
+</body>
+</html>

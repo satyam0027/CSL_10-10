@@ -7,6 +7,8 @@
  * Usage: npm run seed:test
  * Part 7 library modules only (csl-test, after the Part 7 migrations):
  *   npm run seed:test -- --learning-modules --expect-ref=<csl-test project ref>
+ * Part 8 test experts only (csl-test, after the Part 8 migrations and one plain run):
+ *   npm run seed:test -- --experts --expect-ref=<csl-test project ref>
  */
 import { createRequire } from "node:module";
 import { createClient } from "@supabase/supabase-js";
@@ -861,7 +863,8 @@ const LIBRARY_MODULE_SEEDS = [
 ];
 
 /** Refuses unless the Supabase URL is the csl-test project named by --expect-ref or CSL_TEST_SUPABASE_REF. */
-function refuseUnlessCslTest(host, argv, env) {
+function refuseUnlessCslTest(host, argv, env, what) {
+  const label = what || "learning modules";
   const flag = (argv || []).find(function (a) {
     return String(a).startsWith("--expect-ref=");
   });
@@ -870,12 +873,12 @@ function refuseUnlessCslTest(host, argv, env) {
     .toLowerCase();
   if (!/^[a-z0-9]{20}$/.test(expected)) {
     throw new Error(
-      "Refusing to seed learning modules: pass --expect-ref=<csl-test project ref> or set CSL_TEST_SUPABASE_REF."
+      "Refusing to seed " + label + ": pass --expect-ref=<csl-test project ref> or set CSL_TEST_SUPABASE_REF."
     );
   }
   const actual = String(host || "").toLowerCase();
   if (actual !== expected + ".supabase.co") {
-    throw new Error("Refusing to seed learning modules: SUPABASE_URL is not the csl-test project named by the ref.");
+    throw new Error("Refusing to seed " + label + ": SUPABASE_URL is not the csl-test project named by the ref.");
   }
   return expected;
 }
@@ -1144,6 +1147,349 @@ async function seedLearningContent(admin) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Part 8 test experts (--experts). APP_ENV=test and the csl-test ref only.
+// Every row is "zz ... (TEST)". Fees here are approved only because these are
+// zz test rows; they are not real prices. Nothing is booked.
+// ---------------------------------------------------------------------------
+
+const EXPERT_SEED_ACCOUNTS = [
+  {
+    key: "expert_yoga",
+    email: "test.expert.yoga@curesoullife.test",
+    display_name: "zz Yoga Expert (TEST)",
+    roles: [{ role: "expert" }],
+    persona: null
+  },
+  {
+    key: "expert_ayurveda",
+    email: "test.expert.ayurveda@curesoullife.test",
+    display_name: "zz Ayurveda Educator (TEST)",
+    roles: [{ role: "expert" }],
+    persona: null
+  },
+  {
+    key: "expert_doctor",
+    email: "test.expert.doctor@curesoullife.test",
+    display_name: "zz Ayurveda Doctor (TEST)",
+    roles: [{ role: "expert" }],
+    persona: null
+  }
+];
+
+const TEST_LEGAL_ENTITY = { code: "zz-test-entity", legal_name: "zz Test Entity (TEST)", country_code: "IN" };
+const TEST_FEE_PAISE = 49900;
+const TEST_SERVICE_NOTE = "zz test row (TEST). Fee approved for testing only; not a real price.";
+const TEST_FREE_NOTE = "zz test row (TEST).";
+const EXPERT_RULE_DAYS = [1, 2, 3, 4, 5, 6];
+const EXPERT_RULES = [
+  { slot_kind: "free", start_local: "10:30:00", end_local: "11:50:00" },
+  { slot_kind: "paid", start_local: "14:00:00", end_local: "15:20:00" }
+];
+
+const EXPERT_SEEDS = [
+  {
+    account: "expert_yoga",
+    slug: "zz-yoga-expert",
+    display_name: "zz Yoga Expert (TEST)",
+    professional_title: "zz Yoga guide (TEST)",
+    languages: ["en", "hi"],
+    categories: ["yoga"],
+    credentials: [
+      { credential_kind: "qualification", title: "zz Yoga teaching qualification (TEST)", issuing_authority: "zz Test Board (TEST)", registration_number: null }
+    ],
+    services: [
+      { service_code: "zz-yoga-initial-guidance", title: "Initial Yoga Guidance (TEST)", category: "yoga", service_kind: "wellness", duration_minutes: 15, buffer_minutes: 5, is_free: true },
+      { service_code: "zz-yoga-personalized-session", title: "Personalized Yoga Session (TEST)", category: "yoga", service_kind: "wellness", duration_minutes: 30, buffer_minutes: 10, is_free: false }
+    ]
+  },
+  {
+    account: "expert_ayurveda",
+    slug: "zz-ayurveda-educator",
+    display_name: "zz Ayurveda Educator (TEST)",
+    professional_title: "zz Ayurveda lifestyle educator (TEST)",
+    languages: ["en", "hi"],
+    categories: ["ayurveda"],
+    credentials: [
+      { credential_kind: "qualification", title: "zz Ayurveda lifestyle qualification (TEST)", issuing_authority: "zz Test Board (TEST)", registration_number: null }
+    ],
+    services: [
+      { service_code: "zz-ayurveda-initial-lifestyle-guidance", title: "Initial Ayurveda Lifestyle Guidance (TEST)", category: "ayurveda", service_kind: "wellness", duration_minutes: 15, buffer_minutes: 5, is_free: true },
+      { service_code: "zz-ayurveda-personalized-session", title: "Personalized Ayurveda Session (TEST)", category: "ayurveda", service_kind: "wellness", duration_minutes: 30, buffer_minutes: 10, is_free: false }
+    ]
+  },
+  {
+    account: "expert_doctor",
+    slug: "zz-ayurveda-doctor",
+    display_name: "zz Ayurveda Doctor (TEST)",
+    professional_title: "zz Ayurveda practitioner (TEST)",
+    languages: ["en"],
+    categories: ["ayurveda"],
+    practitioner: true,
+    credentials: [
+      {
+        credential_kind: "registration",
+        title: "zz Ayurveda practitioner registration (TEST)",
+        issuing_authority: "zz Test Registration Board (TEST)",
+        registration_number: "ZZ-TEST-0001"
+      }
+    ],
+    services: [
+      // Stays unbookable: the medical switch in appointment_settings is OFF.
+      { service_code: "zz-ayurveda-medical-consultation", title: "Ayurveda Medical Consultation (TEST)", category: "ayurveda", service_kind: "medical", duration_minutes: 30, buffer_minutes: 10, is_free: false }
+    ]
+  }
+];
+
+const EXPERT_COLUMNS_SEED = "id,user_id,slug,display_name,status,is_registered_practitioner,is_test";
+const CREDENTIAL_COLUMNS_SEED = "id,expert_id,title,verification_status";
+const SERVICE_COLUMNS_SEED = "id,service_code,expert_id";
+const RULE_COLUMNS_SEED = "id,expert_id,weekday,slot_kind,start_local,end_local";
+
+function assertTestSeedRow(seed) {
+  if (!/^zz .+ \(TEST\)$/.test(seed.display_name) || !/^zz-/.test(seed.slug)) {
+    throw new Error("Refusing: expert seeds must be zz ... (TEST) with a zz- slug.");
+  }
+  seed.services.forEach(function (s) {
+    if (!/^zz-/.test(s.service_code) || !/\(TEST\)$/.test(s.title)) {
+      throw new Error("Refusing: expert service seeds must be zz- codes with (TEST) titles.");
+    }
+  });
+}
+
+async function ensureTestLegalEntity(admin) {
+  const found = await admin.from("legal_entities").select("id,code,legal_name").eq("code", TEST_LEGAL_ENTITY.code).maybeSingle();
+  if (found.error) throw found.error;
+  if (found.data) return found.data;
+  const created = await admin.from("legal_entities").insert(Object.assign({ is_active: true }, TEST_LEGAL_ENTITY)).select("id,code,legal_name").single();
+  if (created.error) throw created.error;
+  return created.data;
+}
+
+async function ensureTestExpert(admin, seed, userId, verifierUserId, nowIso) {
+  const found = await admin.from("experts").select(EXPERT_COLUMNS_SEED).eq("slug", seed.slug).maybeSingle();
+  if (found.error) {
+    if (found.error.code === "42P01") throw new Error("Part 8 tables are missing on this project. Apply the Part 8 migrations to csl-test first.");
+    throw found.error;
+  }
+  let expert = found.data;
+  if (expert && expert.user_id !== userId) {
+    throw new Error("Refusing: " + seed.slug + " is linked to a different member account.");
+  }
+  if (expert && !expert.is_test) throw new Error("Refusing: " + seed.slug + " exists and is not a test expert.");
+  const profile = {
+    display_name: seed.display_name,
+    professional_title: seed.professional_title,
+    bio_markdown: "zz Test profile for automated and manual testing only (TEST). Not a real person.",
+    languages: seed.languages,
+    categories: seed.categories,
+    timezone: "Asia/Kolkata"
+  };
+  if (!expert) {
+    const created = await admin
+      .from("experts")
+      .insert(Object.assign({ user_id: userId, slug: seed.slug, status: "draft", is_test: true, created_by: verifierUserId }, profile))
+      .select(EXPERT_COLUMNS_SEED)
+      .single();
+    if (created.error) throw created.error;
+    expert = created.data;
+  } else {
+    const updated = await admin.from("experts").update(profile).eq("id", expert.id).select(EXPERT_COLUMNS_SEED).single();
+    if (updated.error) throw updated.error;
+    expert = updated.data;
+  }
+
+  for (const cred of seed.credentials) {
+    const existing = await admin
+      .from("expert_credentials")
+      .select(CREDENTIAL_COLUMNS_SEED)
+      .eq("expert_id", expert.id)
+      .eq("title", cred.title)
+      .maybeSingle();
+    if (existing.error) throw existing.error;
+    let row = existing.data;
+    if (!row) {
+      const created = await admin
+        .from("expert_credentials")
+        .insert(Object.assign({ expert_id: expert.id, verification_status: "pending", show_on_profile: false }, cred))
+        .select(CREDENTIAL_COLUMNS_SEED)
+        .single();
+      if (created.error) throw created.error;
+      row = created.data;
+    }
+    if (row.verification_status !== "verified") {
+      const verified = await admin
+        .from("expert_credentials")
+        .update({ verification_status: "verified", verified_by: verifierUserId, verified_at: nowIso, show_on_profile: true })
+        .eq("id", row.id)
+        .select(CREDENTIAL_COLUMNS_SEED)
+        .single();
+      if (verified.error) throw verified.error;
+    }
+  }
+
+  const patch = {};
+  if (seed.practitioner && !expert.is_registered_practitioner) patch.is_registered_practitioner = true;
+  if (expert.status !== "active") Object.assign(patch, { status: "active", verified_by: verifierUserId, verified_at: nowIso });
+  if (Object.keys(patch).length) {
+    const updated = await admin.from("experts").update(patch).eq("id", expert.id).select(EXPERT_COLUMNS_SEED).single();
+    if (updated.error) throw updated.error;
+    expert = updated.data;
+  }
+  return expert;
+}
+
+async function ensureTestServices(admin, seed, expert, legalEntityId) {
+  const out = [];
+  for (const s of seed.services) {
+    const existing = await admin.from("expert_services").select(SERVICE_COLUMNS_SEED).eq("service_code", s.service_code).maybeSingle();
+    if (existing.error) throw existing.error;
+    if (existing.data && existing.data.expert_id !== expert.id) {
+      throw new Error("Refusing: service " + s.service_code + " belongs to another expert.");
+    }
+    const row = Object.assign({}, s, {
+      expert_id: expert.id,
+      summary: s.is_free ? TEST_FREE_NOTE : TEST_SERVICE_NOTE,
+      fee_paise: s.is_free ? null : TEST_FEE_PAISE,
+      fee_approved: !s.is_free,
+      legal_entity_id: s.is_free ? null : legalEntityId,
+      requires_intake: true,
+      is_active: true
+    });
+    const saved = await admin.from("expert_services").upsert(row, { onConflict: "service_code" }).select(SERVICE_COLUMNS_SEED).single();
+    if (saved.error) throw saved.error;
+    out.push(saved.data.service_code);
+  }
+  return out;
+}
+
+async function ensureTestRules(admin, expert) {
+  let created = 0;
+  for (const weekday of EXPERT_RULE_DAYS) {
+    for (const rule of EXPERT_RULES) {
+      const existing = await admin
+        .from("expert_availability_rules")
+        .select(RULE_COLUMNS_SEED)
+        .eq("expert_id", expert.id)
+        .eq("weekday", weekday)
+        .eq("slot_kind", rule.slot_kind)
+        .eq("start_local", rule.start_local)
+        .limit(1);
+      if (existing.error) throw existing.error;
+      if ((existing.data || []).length) continue;
+      const inserted = await admin
+        .from("expert_availability_rules")
+        .insert({
+          expert_id: expert.id,
+          weekday: weekday,
+          start_local: rule.start_local,
+          end_local: rule.end_local,
+          timezone: "Asia/Kolkata",
+          slot_kind: rule.slot_kind,
+          is_active: true
+        })
+        .select(RULE_COLUMNS_SEED)
+        .single();
+      if (inserted.error) throw inserted.error;
+      created += 1;
+    }
+  }
+  return created;
+}
+
+/**
+ * Creates or refreshes the three test experts. accountIds maps the seed account
+ * key to its users.id. The verifier is the test admin, never the expert.
+ * Safe to run twice: looks up by slug, title, service code and rule slot first.
+ */
+async function seedTestExperts(admin, accountIds, verifierUserId, nowIso) {
+  if (!verifierUserId) throw new Error("Test admin account not found. Run npm run seed:test once first.");
+  EXPERT_SEEDS.forEach(assertTestSeedRow);
+  const entity = await ensureTestLegalEntity(admin);
+  const results = [];
+  for (const seed of EXPERT_SEEDS) {
+    const userId = accountIds[seed.account];
+    if (!userId) throw new Error("Missing test account for " + seed.account);
+    if (userId === verifierUserId) throw new Error("Refusing: an expert cannot verify themselves.");
+    const expert = await ensureTestExpert(admin, seed, userId, verifierUserId, nowIso || new Date().toISOString());
+    const services = await ensureTestServices(admin, seed, expert, entity.id);
+    const rulesCreated = await ensureTestRules(admin, expert);
+    results.push({
+      key: seed.account,
+      expert_id: expert.id,
+      slug: expert.slug,
+      status: expert.status,
+      registered_practitioner: !!expert.is_registered_practitioner,
+      services: services,
+      rules_created: rulesCreated
+    });
+  }
+  return { legal_entity: { id: entity.id, code: entity.code }, experts: results };
+}
+
+function mergeTestUsersFile(outFile, rows, summary, host) {
+  let payload = {};
+  if (fs.existsSync(outFile)) {
+    try {
+      payload = JSON.parse(fs.readFileSync(outFile, "utf8")) || {};
+    } catch (_err) {
+      payload = {};
+    }
+  }
+  const keys = rows.map(function (r) {
+    return r.key;
+  });
+  payload.ok = true;
+  payload.app_env = "test";
+  payload.supabase_host = host;
+  payload.accounts = (payload.accounts || []).filter(function (a) {
+    return keys.indexOf(a.key) === -1;
+  }).concat(rows);
+  payload.experts_seed = Object.assign({ generated_at: new Date().toISOString() }, summary, {
+    two_step: "Not pre-enrolled, as with the existing staff seeds: each expert account sets up two-step sign-in at its first sign-in."
+  });
+  fs.mkdirSync(path.dirname(outFile), { recursive: true });
+  fs.writeFileSync(outFile, JSON.stringify(payload, null, 2), "utf8");
+}
+
+async function mainExperts() {
+  const host = refuseUnlessTest();
+  const ref = refuseUnlessCslTest(host, process.argv.slice(2), process.env, "test experts");
+  const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+  const store = createSupabaseAuthStore(admin);
+  const adminAccount = OPS_ACCOUNTS.find((a) => a.key === "admin");
+  const adminContact = await store.findVerifiedContactByEmail(adminAccount.email);
+  if (!adminContact || !adminContact.user_id) {
+    throw new Error("Test admin account not found. Run npm run seed:test once first.");
+  }
+  const rows = [];
+  const accountIds = {};
+  for (const account of EXPERT_SEED_ACCOUNTS) {
+    const row = await ensureAccount(admin, store, account, makePassword());
+    rows.push(row);
+    accountIds[account.key] = row.user_id;
+  }
+  const summary = await seedTestExperts(admin, accountIds, adminContact.user_id);
+  const outFile = path.join(root, "tmp", "test-users.json");
+  mergeTestUsersFile(outFile, rows, summary, host);
+  // Logins (emails and passwords) are only in tmp/test-users.json, never printed.
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        supabase_ref: ref,
+        credentials_file: path.relative(root, outFile),
+        legal_entity: summary.legal_entity.code,
+        experts: summary.experts
+      },
+      null,
+      2
+    )
+  );
+}
+
 async function mainLearningContent() {
   const host = refuseUnlessTest();
   const ref = refuseUnlessCslTest(host, process.argv.slice(2), process.env);
@@ -1298,17 +1644,26 @@ export {
   LEARNING_CONTENT_TYPES,
   REAL_PRACTICE_SLUGS,
   buildLearningContent,
-  seedLearningContent
+  seedLearningContent,
+  EXPERT_SEED_ACCOUNTS,
+  EXPERT_SEEDS,
+  EXPERT_RULES,
+  EXPERT_RULE_DAYS,
+  TEST_LEGAL_ENTITY,
+  seedTestExperts,
+  mergeTestUsersFile
 };
 
 const isDirectRun =
   process.argv[1] && path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1]);
 if (isDirectRun) {
-  const run = process.argv.includes("--learning-content")
-    ? mainLearningContent
-    : process.argv.includes("--learning-modules")
-      ? mainLibraryModules
-      : main;
+  const run = process.argv.includes("--experts")
+    ? mainExperts
+    : process.argv.includes("--learning-content")
+      ? mainLearningContent
+      : process.argv.includes("--learning-modules")
+        ? mainLibraryModules
+        : main;
   run().catch(function (err) {
     console.error(String(err && err.message ? err.message : err));
     process.exit(1);

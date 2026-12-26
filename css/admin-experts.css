@@ -1,0 +1,105 @@
+/* Part 8 admin experts screen. Tokens only; builds on admin-members/practices/modules. */
+
+.admin-draft-note {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border-left: 4px solid var(--color-accent);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: 14px;
+}
+
+.admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+
+.admin-tab {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.admin-tab[aria-pressed="true"] {
+  border-color: var(--color-brand-primary);
+  background: var(--color-brand-primary);
+  color: var(--color-white);
+}
+
+.admin-tab:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.admin-expert-picker {
+  margin-bottom: var(--space-4);
+}
+
+.admin-readonly-note {
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.admin-warning {
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  border-left: 4px solid var(--color-accent);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+
+.admin-member-status {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.admin-member-status p {
+  margin: 0 0 var(--space-2);
+}
+
+.admin-fee-label {
+  display: block;
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
+.admin-test-badge {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-button);
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.admin-row-actions .app-btn + .app-btn {
+  margin-left: var(--space-2);
+}
+
+@media (max-width: 640px) {
+  .admin-tab {
+    flex: 1 1 calc(50% - var(--space-2));
+  }
+  .admin-row-actions .app-btn + .app-btn {
+    margin-left: 0;
+    margin-top: var(--space-2);
+  }
+}

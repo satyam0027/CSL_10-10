@@ -1,6 +1,7 @@
 "use strict";
 
 const { createAppointmentsStore } = require("./appointments-store-supabase");
+const { createAdminExpertsStore } = require("./admin-experts-store-supabase");
 
 function quotePostgrestFilterValue(value) {
   return '"' + String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
@@ -2403,6 +2404,11 @@ function createSupabaseAuthStore(client) {
 
     closeAppointmentsForAccount(userId) {
       return createAppointmentsStore(client).closeAppointmentsForAccount(userId);
+    },
+
+    /** Part 8 admin experts screen: experts, credentials, services, rules, blocks, settings. */
+    expertsAdmin() {
+      return createAdminExpertsStore(client);
     },
 
     async listCourseEnrollmentsForUser(userId, opts) {

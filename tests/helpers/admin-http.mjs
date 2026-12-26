@@ -59,12 +59,18 @@ export async function httpHarness(opts) {
     );
   }
 
-  /** role null = free member. Returns { token, id }. */
+  /**
+   * role null = free member. role may be "staff", "admin:owner" (role:sub-role)
+   * or a list of those for an account holding several grants. Returns { token, id }.
+   */
   async function user(email, role, mfa) {
     const reg = await login(email, "register");
     const userId = (await store.findVerifiedContactByEmail(email)).user_id;
     if (!role) return { token: reg.sessionToken, id: userId };
-    await store.grantRole(userId, role, null);
+    for (const grant of Array.isArray(role) ? role : [role]) {
+      const [name, sub] = String(grant).split(":");
+      await store.grantRole(userId, name, sub || null);
+    }
     const session = await login(email, "login");
     if (mfa) {
       const enroll = await auth.startMfaEnrollment(session.sessionToken, device);
@@ -80,7 +86,7 @@ export async function httpHarness(opts) {
   const calls = [];
   for (const name of o.spy || []) {
     const real = store[name].bind(store);
-    store[name] = async (...args) => {
+    store[name] = (...args) => {
       calls.push(name);
       return real(...args);
     };

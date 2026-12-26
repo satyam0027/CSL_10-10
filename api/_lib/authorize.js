@@ -1,6 +1,6 @@
 "use strict";
 
-const { hasPermission, hasRole, requiresMfa } = require("./roles");
+const { hasPermission, hasRole, requiresMfa, PERMISSIONS } = require("./roles");
 
 /**
  * API authorization helpers. Hiding a button is not security —
@@ -68,11 +68,22 @@ function requireMfaIfNeeded(actor) {
   return null;
 }
 
+/**
+ * Part 8: an account holding the expert role never gets a permission that is
+ * not expert-only, even when it also holds staff or admin grants. An expert
+ * must not reach admin or staff screens about other experts or members.
+ */
+function expertRoleBlocked(actor, permission) {
+  const allowed = PERMISSIONS[permission] || [];
+  if (allowed.indexOf("expert") !== -1) return false;
+  return hasRole(grantsFromActor(actor), "expert");
+}
+
 function requirePermission(actor, permission) {
   if (!actor) return deny(401, "unauthorized");
   const mfa = requireMfaIfNeeded(actor);
   if (mfa) return mfa;
-  if (!hasPermission(grantsFromActor(actor), permission)) {
+  if (expertRoleBlocked(actor, permission) || !hasPermission(grantsFromActor(actor), permission)) {
     return deny(403, "forbidden", "You do not have permission for this action.");
   }
   return null;

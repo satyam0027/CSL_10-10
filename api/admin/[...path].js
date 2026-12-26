@@ -9,7 +9,8 @@ const routeMap = {
   checkin: require("../_routes/admin/checkin"),
   practices: require("../_routes/admin/practices"),
   modules: require("../_routes/admin/modules"),
-  ip: require("../_routes/admin/ip")
+  ip: require("../_routes/admin/ip"),
+  experts: require("../_routes/admin/experts")
 };
 
 module.exports = createCatchAllDispatcher(routeMap, {

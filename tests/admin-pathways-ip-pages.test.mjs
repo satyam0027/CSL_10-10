@@ -412,7 +412,7 @@ describe("admin IP register page", () => {
 });
 
 describe("admin menus and page files", () => {
-  const ADMIN_PAGES = ["members", "dashboard", "practices", "modules", "pathways", "ip", "learning-report"];
+  const ADMIN_PAGES = ["members", "dashboard", "practices", "modules", "pathways", "ip", "learning-report", "experts"];
 
   test("every admin page links to Pathways, IP Register and Learning report; each new page marks itself current", () => {
     for (const name of ADMIN_PAGES) {

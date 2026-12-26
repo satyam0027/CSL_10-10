@@ -1,6 +1,7 @@
 "use strict";
 
 const crypto = require("crypto");
+const { createMemoryExpertsAdminStore } = require("./admin-experts-store-memory");
 
 function id() {
   return crypto.randomUUID();
@@ -2517,6 +2518,10 @@ function createMemoryAuthStore() {
         refunds: 0,
         extra_free_sessions: 0
       };
+    },
+
+    expertsAdmin() {
+      return this._expertsAdmin || (this._expertsAdmin = createMemoryExpertsAdminStore(this));
     },
 
     async closeAppointmentsForAccount(userId) {
