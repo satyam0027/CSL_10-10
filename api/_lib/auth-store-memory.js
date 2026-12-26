@@ -2,6 +2,7 @@
 
 const crypto = require("crypto");
 const { createMemoryExpertsAdminStore } = require("./admin-experts-store-memory");
+const { createMemoryMemberBookingStore } = require("./member-booking-store-memory");
 
 function id() {
   return crypto.randomUUID();
@@ -2522,6 +2523,38 @@ function createMemoryAuthStore() {
 
     expertsAdmin() {
       return this._expertsAdmin || (this._expertsAdmin = createMemoryExpertsAdminStore(this));
+    },
+
+    memberBooking() {
+      return this._memberBooking || (this._memberBooking = createMemoryMemberBookingStore(this));
+    },
+
+    async getAppointmentForMember(memberUserId, appointmentId) {
+      const map = this._appointments || (this._appointments = new Map());
+      const row = map.get(appointmentId);
+      if (!row || row.member_user_id !== memberUserId) return null;
+      const out = { ...row };
+      if (!out.member_summary_shared_at) out.member_summary = null;
+      return out;
+    },
+
+    async listAppointmentsForMember(memberUserId) {
+      const map = this._appointments || (this._appointments = new Map());
+      const nowMs = Date.now();
+      return Array.from(map.values())
+        .filter(function (row) {
+          if (row.member_user_id !== memberUserId || row.status === "expired") return false;
+          if (row.status === "held" && !(Date.parse(row.hold_expires_at) > nowMs)) return false;
+          return true;
+        })
+        .sort(function (a, b) {
+          return String(b.scheduled_start || "").localeCompare(String(a.scheduled_start || ""));
+        })
+        .map(function (row) {
+          const out = { ...row };
+          if (!out.member_summary_shared_at) out.member_summary = null;
+          return out;
+        });
     },
 
     async closeAppointmentsForAccount(userId) {

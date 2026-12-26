@@ -4,6 +4,8 @@ const { createCatchAllDispatcher } = require("../_lib/dispatch-route");
 
 const routeMap = {
   activity: require("../_routes/member/activity"),
+  appointments: require("../_routes/member/appointments"),
+  experts: require("../_routes/member/experts"),
   consents: require("../_routes/member/consents"),
   email: require("../_routes/member/email"),
   entitlements: require("../_routes/member/entitlements"),

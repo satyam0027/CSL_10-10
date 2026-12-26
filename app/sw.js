@@ -1,4 +1,4 @@
-const CACHE_VERSION = "csl-app-shell-e07a4c302cc8958b";
+const CACHE_VERSION = "csl-app-shell-3ddeb39e8d27eccd";
 const CACHE = CACHE_VERSION;
 const OFFLINE_HELP = "/app/offline.html";
 
@@ -60,6 +60,7 @@ function isDeniedPath(pathname) {
   if (pathname.indexOf("/app/admin") === 0) return true;
   if (pathname.indexOf("/app/onboarding") === 0) return true;
   if (pathname.indexOf("/app/experts") === 0) return true;
+  if (pathname.indexOf("/app/appointments") === 0) return true;
   if (pathname.indexOf("/app/progress") === 0) return true;
   if (pathname.indexOf("/app/practices/history") === 0) return true;
   if (pathname.indexOf("/app/membership") === 0) return true;

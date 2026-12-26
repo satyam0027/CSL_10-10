@@ -784,6 +784,35 @@
     return parseJson(response);
   }
 
+  async function memberExpertsGet(params) {
+    var query = [];
+    ["view", "service", "from", "to", "tz"].forEach(function (key) {
+      if (params && params[key]) query.push(key + "=" + encodeURIComponent(params[key]));
+    });
+    var url = "/api/member/experts" + (query.length ? "?" + query.join("&") : "");
+    var response = await fetch(url, {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
+    });
+    return parseJson(response);
+  }
+
+  async function memberAppointmentsGet(params) {
+    var url = "/api/member/appointments";
+    if (params && params.id) url += "?id=" + encodeURIComponent(params.id);
+    var response = await fetch(url, {
+      method: "GET",
+      credentials: "same-origin",
+      headers: withDeviceHeaders({ Accept: "application/json" })
+    });
+    return parseJson(response);
+  }
+
+  function memberAppointmentsBook(payload) {
+    return post("/api/member/appointments", Object.assign({}, payload || {}, { action: "book" }));
+  }
+
   function adminExpertsPost(action, payload) {
     var body = Object.assign({}, payload || {}, { action: action });
     return post("/api/admin/experts", body);
@@ -990,6 +1019,9 @@
     adminIpGet: adminIpGet,
     adminIpPost: adminIpPost,
     adminIpCsv: adminIpCsv,
+    memberExpertsGet: memberExpertsGet,
+    memberAppointmentsGet: memberAppointmentsGet,
+    memberAppointmentsBook: memberAppointmentsBook,
     adminExpertsGet: adminExpertsGet,
     adminExpertsPost: adminExpertsPost,
     adminDiscomfortReportsGet: adminDiscomfortReportsGet,

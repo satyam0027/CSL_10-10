@@ -520,7 +520,7 @@ async function buildHomeDashboard(store, session, nowMs) {
         scheduled_end: appt.scheduled_end || null,
         timezone: appt.timezone || null,
         is_today: !!(start && Number.isFinite(start.getTime()) && isSameUtcDay(start, nowDate)),
-        href: "/app/experts/"
+        href: "/app/appointments/detail/?id=" + encodeURIComponent(appt.id)
       };
     }
 

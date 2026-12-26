@@ -31,6 +31,7 @@ export async function httpHarness(opts) {
     supportEmail: "curesoullife@gmail.com",
     supportUrl: "/contact"
   };
+  if (o.appEnv) env.appEnv = o.appEnv;
   const runtime = resetRuntimeForTests({
     store,
     env,

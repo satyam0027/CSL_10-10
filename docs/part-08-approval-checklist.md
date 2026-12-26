@@ -1,23 +1,23 @@
 # Part 08 approval checklist
 
-Started 24 December 2026 at Step 2, branch `feature/part-8-experts` (not pushed). The 30 points are the "Part 08 — Functional approval" list from the Part 8 PDF, in the same order. Point 30 originally asked for an AWS cost estimate; the stack is now Vercel and Supabase only.
+Updated 26 December 2026 at Step 3, branch `feature/part-8-experts` (not pushed). The 30 points are the "Part 08 — Functional approval" list from the Part 8 PDF, in the same order. Point 30 originally asked for an AWS cost estimate; the stack is now Vercel and Supabase only.
 
 **How to read the status**
 - **BUILT**: done and fully shown by the files and automated tests; nothing left to check in a browser or database.
-- **BUILT - NEEDS BROWSER TEST**: the code is written and the automated tests pass, but it depends on a real browser, a phone or Supabase, and none of those have been tried. **No Part 8 migration has been applied to csl-test yet, and no Part 8 screen has been opened in a real browser.**
+- **BUILT - NEEDS BROWSER TEST**: the code is written and the automated tests pass, but it depends on a real browser, a phone or Supabase, and none of those have been tried for this step. **The Step 3 migration has not been applied to csl-test, and no Part 8 member booking page has been opened in a real browser.**
 - **PARTIAL**: some of it is built; the rest is named in the note.
 - **NOT BUILT** / **NOT APPLICABLE YET**: as written.
 
-Automated suite after Step 2: **1101 tests, 0 failures**. Every test uses the in-memory store, a PostgREST double that reads tables, columns and functions from `supabase/migrations`, a fake DOM built from the real HTML, or PGlite (the Step 1 database rules).
+The five Step 1 migrations are applied on csl-test. The Step 3 function `appointment_book_free_with_records` is written and runs in PGlite only. It is not applied.
 
-**Totals:** BUILT 0 · BUILT - NEEDS BROWSER TEST 2 · PARTIAL 16 · NOT BUILT 11 · NOT APPLICABLE YET 1.
+**Totals:** BUILT 0 · BUILT - NEEDS BROWSER TEST 10 · PARTIAL 12 · NOT BUILT 7 · NOT APPLICABLE YET 1.
 
 ---
 
 ### 1. Both expert profile templates ready
 **Status:** PARTIAL  
 **Evidence:** Step 2 admin screen `/app/admin/experts/` edits the profile data: display name, title, limited-Markdown bio (HTML refused), languages en/hi, categories, time zone, slug. `tests/api/admin-experts.test.mjs`.  
-**Note:** The public templates `/expert-guidance/` and `/expert-guidance/<slug>/` are not built. Photo upload is not built.
+**Note:** The public templates `/expert-guidance/` and `/expert-guidance/<slug>/` are not built. Photo upload is not built. The member list at `/app/experts/` shows active experts and their services.
 
 ### 2. Expert qualification verification system available
 **Status:** BUILT - NEEDS BROWSER TEST  
@@ -29,9 +29,10 @@ Automated suite after Step 2: **1101 tests, 0 failures**. Every test uses the in
 - A credential shows on the profile only once verified, and editing a verified credential sends it back to pending.
 - Every change writes an audit row.
 - The database enforces the same rules (Step 1 migrations).
-- Tests: `tests/api/admin-experts.test.mjs`, `tests/admin-experts-page.test.mjs`, `tests/rls/part08-schema-guards.test.mjs`.
+- The member list shows an expert only when status is active and a verified, unexpired credential exists.
+- Tests: `tests/api/admin-experts.test.mjs`, `tests/admin-experts-page.test.mjs`, `tests/rls/part08-schema-guards.test.mjs`, `tests/api/member-booking.test.mjs`.
 
-**Note:** Not opened in a real browser. Not run on csl-test. Evidence file upload is not built.
+**Note:** Not opened in a real browser. Evidence file upload is not built.
 
 ### 3. Free and paid services configurable separately
 **Status:** BUILT - NEEDS BROWSER TEST  
@@ -42,54 +43,55 @@ Automated suite after Step 2: **1101 tests, 0 failures**. Every test uses the in
 - Changing an approved fee withdraws the approval.
 - Every fee shows "Proposed, not approved" until approved.
 - Durations, buffers and booking windows live in the database.
-- Tests: `tests/api/admin-experts.test.mjs`, `tests/admin-experts-page.test.mjs`.
+- The member list shows a price only when `fee_approved` is true. A paid service shows "Paid booking opens soon" and no booking button.
+- Tests: `tests/api/admin-experts.test.mjs`, `tests/admin-experts-page.test.mjs`, `tests/api/member-booking.test.mjs`.
 
-**Note:** Not run on csl-test. No member-facing service list yet.
+**Note:** Paid checkout is not built. Member pages have not been opened in a real browser.
 
 ### 4. Free initial session limit works
-**Status:** PARTIAL  
-**Evidence:** One free session per member per category (with one no-show rebooking) is enforced by the Step 1 booking function and unique rules, tested in PGlite (`tests/rls/part08-booking.test.mjs`). The limits are admin-editable settings (Step 2 Settings tab, owner only).  
-**Note:** No member booking route or screen yet. The admin "grant another free session" action is not built.
+**Status:** BUILT - NEEDS BROWSER TEST  
+**Evidence:** One free session per member per category (with one no-show rebooking) is enforced by the Step 1 booking function, tested in PGlite (`tests/rls/part08-booking.test.mjs`). The member booking route returns a plain message when the free session is already used or another free booking is still open (`tests/api/member-booking.test.mjs`). The limits are admin-editable settings.  
+**Note:** The admin "grant another free session" action is not built. Not tried on csl-test, because the Step 3 migration is not applied.
 
 ### 5. Booking linked to member account
-**Status:** PARTIAL  
-**Evidence:** Step 1 booking functions take the member from the signed-in session, never from the request. Tested in PGlite.  
-**Note:** No booking route or screen yet.
+**Status:** BUILT - NEEDS BROWSER TEST  
+**Evidence:** The member id comes from the signed-in session. A member id in the request body is refused. Another member's appointment id returns the same "not found" as a missing id. Tests: `tests/api/member-booking.test.mjs`, `tests/rls/part08-booking.test.mjs`.  
+**Note:** Not tried on csl-test with the Step 3 function.
 
 ### 6. Expert availability calendar correct
-**Status:** PARTIAL  
-**Evidence:** Weekly availability rules: add, edit and remove, with weekday, local start and end, IANA time zone and slot kind (Step 2). Calendar blocks are typed in the expert's time zone and stored in UTC.  
-**Note:** Slot generation and the member-facing calendar are not built.
+**Status:** BUILT - NEEDS BROWSER TEST  
+**Evidence:** Weekly availability rules: add, edit and remove (Step 2). The member slot list uses the same grid as `appointment_slot_fits_availability`. A start that is not on that grid is refused. Tests: `tests/rls/part08-step3-booking.test.mjs`, `tests/api/member-booking.test.mjs`.  
+**Note:** Not opened in a real browser. Not run against csl-test.
 
 ### 7. Free and paid slots on one calendar
 **Status:** PARTIAL  
-**Evidence:** Each availability rule has a slot kind of free, paid or any. The seed creates free 10:30–11:50 and paid 14:00–15:20, Monday to Saturday, Asia/Kolkata.  
-**Note:** The combined calendar view is not built.
+**Evidence:** Each availability rule has a slot kind of free, paid or any. The member slot list for a free service uses free and any rules.  
+**Note:** Paid slot picking is not built. The combined calendar view is not built.
 
 ### 8. No double booking
-**Status:** PARTIAL  
-**Evidence:** The database refuses two active bookings, including holds, for the same expert at overlapping times. This uses an exclusion rule from Step 1, tested in PGlite, including repeated requests.  
-**Note:** Not yet on csl-test. No booking route or screen yet.
+**Status:** BUILT - NEEDS BROWSER TEST  
+**Evidence:** The database refuses two active bookings, including holds, for the same expert at overlapping times (Step 1 exclusion rule). Two members booking the same slot: exactly one wins, in PGlite and through the member API. A repeated request key returns the same booking. Tests: `tests/rls/part08-booking.test.mjs`, `tests/rls/part08-step3-booking.test.mjs`, `tests/api/member-booking.test.mjs`.  
+**Note:** The Step 3 function is not yet on csl-test.
 
 ### 9. Payment hold and expiry work
 **Status:** PARTIAL  
-**Evidence:** Step 1 functions for the paid hold and hold expiry. Hold minutes are an admin setting (Step 2).  
+**Evidence:** Step 1 functions for the paid hold and hold expiry. A hold that has passed is free in the busy-time function and in the member slot list. Hold minutes are an admin setting.  
 **Note:** Razorpay test checkout and the expiry run are not wired.
 
 ### 10. Paid appointment confirms only on verified payment
 **Status:** PARTIAL  
 **Evidence:** The Step 1 confirm-payment function covers late payments and repeated payment messages, which create exactly one booking and one order.  
-**Note:** The Razorpay webhook route is not built.
+**Note:** The Razorpay webhook route is not built. Step 3 refuses paid booking.
 
 ### 11. Free appointment confirms without payment
-**Status:** PARTIAL  
-**Evidence:** The Step 1 free-booking function confirms at once. Tested in PGlite.  
-**Note:** No route or screen yet.
+**Status:** BUILT - NEEDS BROWSER TEST  
+**Evidence:** A free booking confirms at once, with no payment. The member receives an in-app notice with the date and time and no health detail. The confirmation claim is stored so the notice is created once. The Home upcoming-session card shows the confirmed booking. Tests: `tests/api/member-booking.test.mjs`, `tests/rls/part08-step3-booking.test.mjs`.  
+**Note:** No email is sent in this step. Not tried on csl-test.
 
 ### 12. Pre-session form and consent work
-**Status:** PARTIAL  
-**Evidence:** The consent and intake tables exist with their own permissions (Step 1). Intake answers are never readable by service_role directly; reads go through audited functions.  
-**Note:** No form or screen yet.
+**Status:** BUILT - NEEDS BROWSER TEST  
+**Evidence:** Booking requires the booking-terms consent and the emergency-notice acknowledgement. The form asks preferred language, a short purpose (plain text, up to 300 characters), experience, and safety options from the fixed list. It does not ask for a full medical history. The booking, both consents and the form are saved in one database call. Missing consent creates nothing. Tests: `tests/rls/part08-step3-booking.test.mjs`, `tests/api/member-booking.test.mjs`, `tests/member-booking-pages.test.mjs`.  
+**Note:** The new database function is not applied. The wording is DRAFT COPY.
 
 ### 13. Assessment sharing optional and authorised
 **Status:** PARTIAL  
@@ -97,14 +99,14 @@ Automated suite after Step 2: **1101 tests, 0 failures**. Every test uses the in
 **Note:** No screen yet.
 
 ### 14. Meeting link management works
-**Status:** NOT BUILT  
-**Evidence:** Meeting-link columns exist in the Step 1 migrations.  
-**Note:** No route or screen. Only Google Meet and Zoom over https will be allowed.
+**Status:** PARTIAL  
+**Evidence:** The member appointment detail shows a meeting link only when one exists, only to that member, and only for https Google Meet or Zoom.  
+**Note:** No expert screen to add or change the link.
 
 ### 15. My Appointments section ready
-**Status:** NOT BUILT  
-**Evidence:** Member store reads exist (Step 1, `tests/api/appointments-supabase-store.test.mjs`).  
-**Note:** No page.
+**Status:** BUILT - NEEDS BROWSER TEST  
+**Evidence:** `/app/appointments/` lists upcoming and past sessions. `/app/appointments/detail/?id=` shows the display code, status, expert, service, and the time in the member's zone and the expert's zone. Links are on the Experts page and the Profile page. Another member's id is "not found". Reschedule and cancel say "coming soon". Tests: `tests/member-booking-pages.test.mjs`, `tests/api/member-booking.test.mjs`.  
+**Note:** Not opened in a real browser.
 
 ### 16. Expert dashboard shows the correct member records
 **Status:** NOT BUILT  
@@ -131,64 +133,64 @@ Automated suite after Step 2: **1101 tests, 0 failures**. Every test uses the in
 
 ### 20. Rescheduling works
 **Status:** NOT BUILT  
-**Evidence:** The reschedule settings exist and are admin-editable (Step 2).  
+**Evidence:** The reschedule settings exist and are admin-editable (Step 2). The member detail page says rescheduling is coming soon.  
 **Note:** No reschedule flow.
 
 ### 21. Cancellation and refund workflow ready
 **Status:** NOT BUILT  
-**Evidence:** The refund record table exists (Step 1). Refunds will be made by hand in the Razorpay dashboard and recorded in the app.  
+**Evidence:** The refund record table exists (Step 1). Refunds will be made by hand in the Razorpay dashboard and recorded in the app. The member detail page says cancellation is coming soon.  
 **Note:** No route or screen.
 
 ### 22. Booking reminders work
-**Status:** NOT BUILT  
-**Evidence:** The reminder settings and reminder log table exist.  
-**Note:** The 10-minute cron and Resend emails are not built.
+**Status:** PARTIAL  
+**Evidence:** A successful free booking claims the `confirmation` row in `appointment_reminders_sent` and creates one in-app notice.  
+**Note:** The 1-day and 30-minute reminders, the 10-minute cron and Resend emails are not built. No email is sent in Step 3.
 
 ### 23. Expert leave and holidays block correctly
 **Status:** PARTIAL  
 **Evidence:**
-- Calendar blocks (leave, holiday, recording, content) can be added, approved and cancelled by `admin:scheduling` (Step 2).
-- A new block over confirmed appointments returns the count as a warning and cancels nothing (`tests/api/admin-experts.test.mjs`, `tests/admin-experts-page.test.mjs`).
-- The Step 1 busy-time function treats requested and approved blocks as busy.
+- Calendar blocks can be added, approved and cancelled by `admin:scheduling` (Step 2).
+- A new block over confirmed appointments returns the count as a warning and cancels nothing.
+- The slot list removes time covered by requested and approved blocks, through `appointment_expert_busy`.
 
-**Note:** Not run on csl-test. No member booking screen yet to show blocked slots.
+**Note:** Not run on csl-test. The member calendar has not been opened in a real browser.
 
 ### 24. Medical and non-medical services clearly separate
 **Status:** PARTIAL  
 **Evidence:**
 - Every service is either wellness or medical.
-- A medical service is refused unless the expert is a verified registered practitioner and the category is Ayurveda; the screen shows why it is disabled.
-- The medical switch is OFF and read-only: "Medical consultation: OFF. Needs legal sign-off and a verified practitioner."
-- The seeded doctor's medical service stays unbookable while the switch is off.
+- A medical service is refused unless the expert is a verified registered practitioner and the category is Ayurveda.
+- The medical switch is OFF. While it is off, a medical service is hidden from the member list, the service view, the slot list and booking (`tests/api/member-booking.test.mjs`).
 
 **Note:** Public pages are not built. Legal sign-off has not been recorded.
 
 ### 25. Emergency service disclaimer available
-**Status:** NOT BUILT  
-**Evidence:** None yet.  
-**Note:** It must appear on every booking page and every confirmation ("not an emergency service; in India call 112"). There are no booking pages yet. The wording is DRAFT COPY.
+**Status:** BUILT - NEEDS BROWSER TEST  
+**Evidence:** The notice appears on the booking page, the confirmation, the appointment list and the appointment detail: not an emergency service; contact local emergency services; in India call 112. Booking requires the member to acknowledge it. The wording is DRAFT COPY and listed in `app/i18n/HI-REVIEW.md`. Tests: `tests/member-booking-pages.test.mjs`.  
+**Note:** Not opened in a real browser.
 
 ### 26. Expert performance analytics correct
 **Status:** NOT BUILT  
 **Evidence:** None yet.  
-**Note:** Not built.
+**Note:** Not built. Step 3 sends no appointment id or health detail to analytics or ad platforms.
 
 ### 27. Marketing team gets no private consultation notes
 **Status:** PARTIAL  
 **Evidence:**
 - Step 1: note bodies and intake answers cannot be selected by service_role, and the only read path is the assigned expert, with an audit row.
 - Step 2: support, marketing (content), finance, privacy and plain staff are refused on `/api/admin/experts` before any data is read.
+- Step 3 member appointment responses do not include intake answers or notes. The confirmation notice has no health detail.
 
 **Note:** The aggregate-only management view is not built.
 
 ### 28. International medical booking properly restricted
 **Status:** PARTIAL  
-**Evidence:** The Step 1 booking functions refuse medical bookings outside India and while the switch is off, using the self-declared country plus a declaration. Tested in PGlite.  
-**Note:** No booking screen yet.
+**Evidence:** The Step 1 booking functions refuse medical bookings outside India and while the switch is off. Step 3 never shows or accepts a medical service while the switch is off.  
+**Note:** No medical booking screen, because medical stays off.
 
 ### 29. Mobile PWA and desktop testing complete
 **Status:** NOT BUILT  
-**Evidence:** Only fake-DOM tests so far.  
+**Evidence:** Automated page checks only. The booking controls use 44px targets, and slots go full width at 320px.  
 **Note:** No real browser or phone test has been done for any Part 8 screen.
 
 ### 30. Cost estimate and staging functional report available (Vercel and Supabase)

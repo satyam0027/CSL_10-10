@@ -2,6 +2,7 @@
 
 const { createAppointmentsStore } = require("./appointments-store-supabase");
 const { createAdminExpertsStore } = require("./admin-experts-store-supabase");
+const { createMemberBookingStore } = require("./member-booking-store-supabase");
 
 function quotePostgrestFilterValue(value) {
   return '"' + String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
@@ -2409,6 +2410,19 @@ function createSupabaseAuthStore(client) {
     /** Part 8 admin experts screen: experts, credentials, services, rules, blocks, settings. */
     expertsAdmin() {
       return createAdminExpertsStore(client);
+    },
+
+    /** Part 8 member booking: expert list, slots and the free booking call. */
+    memberBooking() {
+      return createMemberBookingStore(client);
+    },
+
+    getAppointmentForMember(memberUserId, appointmentId) {
+      return createAppointmentsStore(client).getAppointmentForMember(memberUserId, appointmentId);
+    },
+
+    listAppointmentsForMember(memberUserId, opts) {
+      return createAppointmentsStore(client).listAppointmentsForMember(memberUserId, opts);
     },
 
     async listCourseEnrollmentsForUser(userId, opts) {

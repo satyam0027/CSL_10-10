@@ -539,3 +539,65 @@ New member strings for the Pathways section on `/app/learn/`, the pathway page `
 | learnPathway.step | चरण {n} | Step {n} |
 
 Pathway titles and summaries are typed by staff in the admin screen and shown as written (they are not translated). The admin Pathways and IP Register screens are English-only staff screens.
+
+## Part 8 Step 3 — DRAFT COPY (booking and My Appointments)
+
+| Key | Hindi (draft) | English |
+| --- | --- | --- |
+| appointments.mine | मेरी नियुक्तियाँ | My Appointments |
+| appointments.title | मेरी नियुक्तियाँ | My Appointments |
+| appointments.bookTitle | सत्र बुक करें | Book a session |
+| appointments.bookHeading | निःशुल्क सत्र बुक करें | Book a free session |
+| appointments.detailTitle | नियुक्ति | Appointment |
+| appointments.signIn | विशेषज्ञ देखने और निःशुल्क सत्र बुक करने के लिए साइन इन करें। | Sign in to see experts and book a free session. |
+| appointments.loadFail | यह लोड नहीं हो सका। कृपया फिर कोशिश करें। | This could not be loaded. Please try again. |
+| appointments.notFound | वह रिकॉर्ड नहीं मिला। | That record was not found. |
+| appointments.free | निःशुल्क | Free |
+| appointments.bookFree | निःशुल्क सत्र बुक करें | Book free session |
+| appointments.paidSoon | सशुल्क बुकिंग जल्द खुलेगी | Paid booking opens soon |
+| appointments.chooseDay | दिन चुनें | Choose a day |
+| appointments.chooseSlot | समय चुनें | Choose a time |
+| appointments.timeNote | समय आपके समय क्षेत्र में दिखाए गए हैं। | Times are shown in your time zone. |
+| appointments.formTitle | सत्र से पहले | Before the session |
+| appointments.noHistory | यह फ़ॉर्म पूरा चिकित्सा इतिहास नहीं पूछता। | This form does not ask for a full medical history. |
+| appointments.confirm | बुकिंग की पुष्टि करें | Confirm booking |
+| appointments.confirmed | आपका सत्र पक्का हो गया है। | Your session is confirmed. |
+| appointments.chooseTime | पहले दिन और समय चुनें। | Choose a day and a time first. |
+| appointments.needConsent | कृपया बुकिंग शर्तें और आपात सूचना स्वीकार करें। | Please confirm the booking terms and the emergency notice. |
+| appointments.booking | बुक हो रहा है… | Booking… |
+| appointments.bookFail | बुकिंग पूरी नहीं हो सकी। कृपया फिर कोशिश करें। | The booking could not be completed. Please try again. |
+| appointments.noSlots | बुकिंग अवधि में कोई निःशुल्क समय खुला नहीं है। | No free times are open in the booking window. |
+| appointments.timeChosen | समय चुना गया। फ़ॉर्म पूरा करें और पुष्टि करें। | Time chosen. Complete the form and confirm. |
+| appointments.expertTime | विशेषज्ञ | Expert |
+| appointments.upcoming | आगामी | Upcoming |
+| appointments.past | पिछले | Past |
+| appointments.noUpcoming | कोई आगामी सत्र नहीं। | No upcoming sessions. |
+| appointments.noPast | कोई पिछला सत्र नहीं। | No past sessions. |
+| appointments.session | सत्र | Session |
+| appointments.view | देखें | View |
+| appointments.code | बुकिंग कोड | Booking code |
+| appointments.status | स्थिति | Status |
+| appointments.expert | विशेषज्ञ | Expert |
+| appointments.service | सेवा | Service |
+| appointments.yourTime | आपका समय | Your time |
+| appointments.expertTimeLabel | विशेषज्ञ का समय | Expert time |
+| appointments.join | सत्र में शामिल हों | Join session |
+| appointments.emergency | यह आपात सेवा नहीं है। आपात स्थिति में स्थानीय आपात सेवाओं से संपर्क करें। भारत में 112 पर कॉल करें। | This is not an emergency service. In an emergency, contact local emergency services. In India, call 112. |
+| appointments.changeSoon | समय बदलना और रद्द करना जल्द आएगा। | Rescheduling and cancellation are coming soon. |
+| appointments.language | पसंदीदा भाषा | Preferred language |
+| appointments.purpose | आप किस बारे में मदद चाहते हैं? (वैकल्पिक, अधिकतम 300 अक्षर) | What would you like help with? (optional, up to 300 characters) |
+| appointments.experience | अनुभव | Experience |
+| appointments.experienceSkip | कहना नहीं चाहते | Prefer not to say |
+| appointments.expNone | कोई नहीं | None |
+| appointments.expBeginner | शुरुआती | Beginner |
+| appointments.expRegular | नियमित | Regular |
+| appointments.expAdvanced | उन्नत | Advanced |
+| appointments.safetyTitle | सुरक्षा के लिए विशेषज्ञ को कुछ बताना है? (वैकल्पिक) | Anything the expert should know for safety? (optional) |
+| appointments.safetyInjury | हाल की चोट या सर्जरी | Recent injury or surgery |
+| appointments.safetyPregnancy | गर्भावस्था | Pregnancy |
+| appointments.safetyCare | चल रही चिकित्सा देखभाल | Ongoing medical care |
+| appointments.safetyDiscuss | मैं इसे सत्र में बात करना पसंद करूँगा/करूँगी | I prefer to discuss this in the session |
+| appointments.terms | मैं बुकिंग शर्तें स्वीकार करता/करती हूँ (मसौदा)। | I accept the booking terms (draft). |
+| appointments.emergencyAck | मैंने पढ़ लिया है कि यह आपात सेवा नहीं है। आपात स्थिति में मैं स्थानीय आपात सेवाओं से संपर्क करूँगा/करूँगी। भारत में 112 पर कॉल करें। | I have read that this is not an emergency service. In an emergency I will contact local emergency services. In India, call 112. |
+| appointments.minutes | मिनट | min |
+| account.appointmentsEmpty | अभी कोई नियुक्ति नहीं। आगामी और पिछली बैठकें देखने के लिए मेरी नियुक्तियाँ खोलें। | No appointments yet. Open My Appointments to see upcoming and past sessions. |

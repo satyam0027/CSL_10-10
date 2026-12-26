@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title data-i18n-page-title="appointments.bookTitle">Book a session · CureSoulLife App</title>
+  <meta name="description" content="Book a free expert session. Sign-in required.">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#041719">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/app/css/app.css">
+</head>
+<body class="app-body" data-app-shell data-i18n-base="/app/i18n/">
+  <a class="app-skip" href="#app-main" data-i18n="shell.skip">Skip to content</a>
+  <p class="app-note"><label><span data-i18n="shell.language">Language</span>
+    <select data-app-lang aria-label="Language"><option value="en">EN</option><option value="hi">HI</option></select>
+  </label></p>
+  <main id="app-main" class="app-main" tabindex="-1" data-member-book>
+    <p class="app-note"><a href="/app/experts/index.html" data-i18n="tab.experts">Experts</a> · <a href="/app/appointments/index.html" data-i18n="appointments.mine">My Appointments</a></p>
+    <h1 data-i18n="appointments.bookHeading">Book a free session</h1>
+    <p class="app-emergency" data-book-emergency data-i18n="appointments.emergency">This is not an emergency service. In an emergency, contact local emergency services. In India, call 112.</p>
+    <p class="app-note" role="status" aria-live="polite" data-book-status></p>
+    <h2 data-book-title></h2>
+    <p data-book-expert></p>
+    <h3 data-i18n="appointments.chooseDay">Choose a day</h3>
+    <div class="app-day-list app-slot-list" data-book-days></div>
+    <h3 data-i18n="appointments.chooseSlot">Choose a time</h3>
+    <p class="app-note" data-i18n="appointments.timeNote">Times are shown in your time zone. The expert’s local time is on the confirmation.</p>
+    <div class="app-slot-list" data-book-slots role="group" aria-label="Available times"></div>
+    <form data-book-form>
+      <fieldset>
+        <legend data-i18n="appointments.formTitle">Before the session</legend>
+        <label><span data-i18n="appointments.language">Preferred language</span>
+          <select name="preferred_language" required>
+            <option value="en" data-i18n="expertLang.en">English</option>
+            <option value="hi" data-i18n="expertLang.hi">Hindi</option>
+          </select>
+        </label>
+        <label><span data-i18n="appointments.purpose">What would you like help with? (optional, up to 300 characters)</span>
+          <textarea name="purpose" maxlength="300" rows="3"></textarea>
+        </label>
+        <label><span data-i18n="appointments.experience">Experience</span>
+          <select name="experience_level">
+            <option value="" data-i18n="appointments.experienceSkip">Prefer not to say</option>
+            <option value="none" data-i18n="appointments.expNone">None</option>
+            <option value="beginner" data-i18n="appointments.expBeginner">Beginner</option>
+            <option value="regular" data-i18n="appointments.expRegular">Regular</option>
+            <option value="advanced" data-i18n="appointments.expAdvanced">Advanced</option>
+          </select>
+        </label>
+        <fieldset>
+          <legend data-i18n="appointments.safetyTitle">Anything the expert should know for safety? (optional)</legend>
+          <label><input type="checkbox" name="safety_flags" value="recent_injury_or_surgery"> <span data-i18n="appointments.safetyInjury">Recent injury or surgery</span></label>
+          <label><input type="checkbox" name="safety_flags" value="pregnancy"> <span data-i18n="appointments.safetyPregnancy">Pregnancy</span></label>
+          <label><input type="checkbox" name="safety_flags" value="ongoing_medical_care"> <span data-i18n="appointments.safetyCare">Ongoing medical care</span></label>
+          <label><input type="checkbox" name="safety_flags" value="prefer_to_discuss"> <span data-i18n="appointments.safetyDiscuss">I prefer to discuss this in the session</span></label>
+        </fieldset>
+        <p class="app-note" data-i18n="appointments.noHistory">This form does not ask for a full medical history.</p>
+      </fieldset>
+      <label><input type="checkbox" name="booking_terms" required> <span data-i18n="appointments.terms">I accept the booking terms (draft).</span></label>
+      <label><input type="checkbox" name="emergency_notice" required> <span data-i18n="appointments.emergencyAck">I have read that this is not an emergency service. In an emergency I will contact local emergency services. In India, call 112.</span></label>
+      <button type="submit" class="app-btn" data-i18n="appointments.confirm">Confirm booking</button>
+    </form>
+    <section data-book-confirm hidden>
+      <h2 data-i18n="appointments.confirmed">Your session is confirmed.</h2>
+      <p class="app-emergency" data-i18n="appointments.emergency">This is not an emergency service. In an emergency, contact local emergency services. In India, call 112.</p>
+      <p><span data-i18n="appointments.code">Booking code</span>: <span data-confirm-code></span></p>
+      <p data-confirm-when></p>
+      <p><a class="app-btn" data-confirm-link href="/app/appointments/index.html" data-i18n="appointments.view">View</a></p>
+    </section>
+  </main>
+  <nav class="app-tabbar" aria-label="Primary">
+    <a class="app-tab" href="/app/index.html"><span data-i18n="tab.home">Home</span></a>
+    <a class="app-tab" href="/app/practices/index.html"><span data-i18n="tab.practice">Practice</span></a>
+    <a class="app-tab" href="/app/learn/index.html"><span data-i18n="tab.learn">Learn</span></a>
+    <a class="app-tab is-active" href="/app/experts/index.html" aria-current="page"><span data-i18n="tab.experts">Experts</span></a>
+    <a class="app-tab" href="/app/account/index.html"><span data-i18n="tab.profile">Profile</span></a>
+  </nav>
+  <script src="/js/auth-return.js" defer></script>
+  <script src="/js/auth-api.js" defer></script>
+  <script src="/app/js/app.js" defer></script>
+  <script src="/js/member-booking.js" defer></script>
+</body>
+</html>

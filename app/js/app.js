@@ -105,6 +105,12 @@
 
   currentLang = readSavedLang();
   document.documentElement.lang = currentLang;
+  window.CSLAppI18n = {
+    t: t,
+    lang: function () {
+      return currentLang;
+    }
+  };
   bindLangSwitchers();
   loadLang(currentLang);
 

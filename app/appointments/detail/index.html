@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title data-i18n-page-title="appointments.detailTitle">Appointment · CureSoulLife App</title>
+  <meta name="description" content="One of your expert sessions. Sign-in required.">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#041719">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/app/css/app.css">
+</head>
+<body class="app-body" data-app-shell data-i18n-base="/app/i18n/">
+  <a class="app-skip" href="#app-main" data-i18n="shell.skip">Skip to content</a>
+  <p class="app-note"><label><span data-i18n="shell.language">Language</span>
+    <select data-app-lang aria-label="Language"><option value="en">EN</option><option value="hi">HI</option></select>
+  </label></p>
+  <main id="app-main" class="app-main" tabindex="-1" data-member-appointment>
+    <p class="app-note"><a href="/app/appointments/index.html" data-i18n="appointments.mine">My Appointments</a></p>
+    <h1 data-i18n="appointments.detailTitle">Appointment</h1>
+    <p class="app-emergency" data-i18n="appointments.emergency">This is not an emergency service. In an emergency, contact local emergency services. In India, call 112.</p>
+    <p class="app-note" role="status" aria-live="polite" data-detail-status></p>
+    <dl>
+      <div><dt data-i18n="appointments.code">Booking code</dt><dd data-detail-code></dd></div>
+      <div><dt data-i18n="appointments.status">Status</dt><dd data-detail-status-text></dd></div>
+      <div><dt data-i18n="appointments.expert">Expert</dt><dd data-detail-expert></dd></div>
+      <div><dt data-i18n="appointments.service">Service</dt><dd data-detail-service></dd></div>
+      <div><dt data-i18n="appointments.yourTime">Your time</dt><dd data-detail-member-when></dd></div>
+      <div><dt data-i18n="appointments.expertTimeLabel">Expert’s time</dt><dd data-detail-expert-when></dd></div>
+    </dl>
+    <p><a class="app-btn" data-detail-meet hidden rel="noopener noreferrer" target="_blank" href="#" data-i18n="appointments.join">Join session</a></p>
+    <p class="app-note" data-detail-change data-i18n="appointments.changeSoon">Rescheduling and cancellation are coming soon.</p>
+  </main>
+  <nav class="app-tabbar" aria-label="Primary">
+    <a class="app-tab" href="/app/index.html"><span data-i18n="tab.home">Home</span></a>
+    <a class="app-tab" href="/app/practices/index.html"><span data-i18n="tab.practice">Practice</span></a>
+    <a class="app-tab" href="/app/learn/index.html"><span data-i18n="tab.learn">Learn</span></a>
+    <a class="app-tab" href="/app/experts/index.html"><span data-i18n="tab.experts">Experts</span></a>
+    <a class="app-tab" href="/app/account/index.html"><span data-i18n="tab.profile">Profile</span></a>
+  </nav>
+  <script src="/js/auth-return.js" defer></script>
+  <script src="/js/auth-api.js" defer></script>
+  <script src="/app/js/app.js" defer></script>
+  <script src="/js/member-booking.js" defer></script>
+</body>
+</html>

@@ -30,13 +30,14 @@ function createdTables() {
 }
 
 describe("Part 8 Step 1 migrations (static)", () => {
-  test("five migration files, each marked NOT APPLIED and csl-test only", () => {
+  test("Part 8 migration files, each marked NOT APPLIED and csl-test only", () => {
     assert.deepEqual(part08Files, [
       "20261224100000_part08_experts_services_settings.sql",
       "20261224100100_part08_appointments_extend.sql",
       "20261224100200_part08_appointment_records.sql",
       "20261224100300_part08_orders_refunds.sql",
-      "20261224100400_part08_booking_functions.sql"
+      "20261224100400_part08_booking_functions.sql",
+      "20261226100000_part08_book_free_with_records.sql"
     ]);
     for (const p of part08) {
       assert.match(p.sql.split("\n")[0], /NOT APPLIED YET\. Apply to csl-test only after review\./, p.file);

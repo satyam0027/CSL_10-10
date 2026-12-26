@@ -96,11 +96,15 @@
       </div>
     </div>
   </header>
-    <main id="app-main" class="app-main" tabindex="-1">
+    <main id="app-main" class="app-main" tabindex="-1" data-member-experts>
       <p class="app-eyebrow" data-i18n="shell.eyebrow">Member shell · Coming Soon</p>
       <h1 data-i18n="experts.heading">Yoga & Ayurveda</h1>
       <p class="app-lede" data-i18n="experts.blurb">Free initial guidance pathways when experts are verified. Booking is never compulsory.</p>
-      
+      <p class="app-note"><a class="app-text-link" href="/app/appointments/index.html" data-i18n="appointments.mine">My Appointments</a></p>
+      <p class="app-note" data-experts-status role="status" aria-live="polite"></p>
+      <p class="app-note" data-experts-emergency data-i18n="appointments.emergency">This is not an emergency service. In an emergency, contact local emergency services. In India, call 112.</p>
+      <div data-experts-live hidden></div>
+      <div data-experts-soon>
     <aside class="app-rules" data-i18n-aria="rules.title" aria-label="Access rules">
     <h2 class="visually-hidden" data-i18n="rules.title">Access rules</h2>
     <ul>
@@ -146,6 +150,7 @@
         </section>
       </div>
     </section>
+      </div>
     </main>
     
     
@@ -168,5 +173,6 @@
   <script src="/js/auth-api.js" defer></script>
   <script src="/js/member-activity.js" defer></script>
   <script src="/app/js/app.js" defer></script>
+  <script src="/js/member-booking.js" defer></script>
 </body>
 </html>

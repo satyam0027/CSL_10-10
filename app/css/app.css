@@ -1464,3 +1464,35 @@ body.app-nav-lock { overflow: hidden; }
 .app-history-card .app-btn {
   min-height: 44px;
 }
+
+.app-slot-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.app-slot-list button,
+.app-day-list button,
+[data-member-book] select,
+[data-member-book] textarea,
+[data-member-book] input[type="checkbox"],
+[data-member-book] .app-btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+[data-member-book] label,
+[data-member-appointments] a,
+[data-member-appointment] a {
+  min-height: 44px;
+}
+.app-emergency {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--app-line);
+  border-radius: 12px;
+}
+@media (max-width: 360px) {
+  .app-slot-list button {
+    flex: 1 1 100%;
+  }
+}

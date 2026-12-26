@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title data-i18n-page-title="appointments.title">My Appointments · CureSoulLife App</title>
+  <meta name="description" content="Your upcoming and past expert sessions. Sign-in required.">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#041719">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/app/css/app.css">
+</head>
+<body class="app-body" data-app-shell data-i18n-base="/app/i18n/">
+  <a class="app-skip" href="#app-main" data-i18n="shell.skip">Skip to content</a>
+  <p class="app-note"><label><span data-i18n="shell.language">Language</span>
+    <select data-app-lang aria-label="Language"><option value="en">EN</option><option value="hi">HI</option></select>
+  </label></p>
+  <main id="app-main" class="app-main" tabindex="-1" data-member-appointments>
+    <p class="app-note"><a href="/app/experts/index.html" data-i18n="tab.experts">Experts</a></p>
+    <h1 data-i18n="appointments.mine">My Appointments</h1>
+    <p class="app-emergency" data-i18n="appointments.emergency">This is not an emergency service. In an emergency, contact local emergency services. In India, call 112.</p>
+    <p class="app-note" role="status" aria-live="polite" data-appointments-status></p>
+    <section aria-labelledby="upcoming-title">
+      <h2 id="upcoming-title" data-i18n="appointments.upcoming">Upcoming</h2>
+      <div data-appointments-upcoming></div>
+    </section>
+    <section aria-labelledby="past-title">
+      <h2 id="past-title" data-i18n="appointments.past">Past</h2>
+      <div data-appointments-past></div>
+    </section>
+  </main>
+  <nav class="app-tabbar" aria-label="Primary">
+    <a class="app-tab" href="/app/index.html"><span data-i18n="tab.home">Home</span></a>
+    <a class="app-tab" href="/app/practices/index.html"><span data-i18n="tab.practice">Practice</span></a>
+    <a class="app-tab" href="/app/learn/index.html"><span data-i18n="tab.learn">Learn</span></a>
+    <a class="app-tab" href="/app/experts/index.html"><span data-i18n="tab.experts">Experts</span></a>
+    <a class="app-tab is-active" href="/app/account/index.html" aria-current="page"><span data-i18n="tab.profile">Profile</span></a>
+  </nav>
+  <script src="/js/auth-return.js" defer></script>
+  <script src="/js/auth-api.js" defer></script>
+  <script src="/app/js/app.js" defer></script>
+  <script src="/js/member-booking.js" defer></script>
+</body>
+</html>

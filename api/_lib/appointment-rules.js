@@ -45,7 +45,9 @@ const OUTCOME_STATUS = {
   active_hold_exists: 409,
   free_quota_used: 409,
   daily_free_limit_reached: 409,
-  conflict: 409
+  conflict: 409,
+  consent_required: 422,
+  intake_invalid: 422
 };
 
 function httpStatusForOutcome(outcome) {
