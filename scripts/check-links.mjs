@@ -116,7 +116,15 @@ const required = [
   "Overthinking Reset",
   "Daily Yoga",
   "Coming Soon",
-  "Sarvesh Mishra"
+  "Sarvesh Mishra",
+  "application/ld+json",
+  "\"@type\":\"Person\"",
+  "https://www.youtube.com/@sarveshmishrashow",
+  "https://www.instagram.com/sarveshmishrashow",
+  "https://www.facebook.com/sarveshmishrashow",
+  "https://open.spotify.com/show/1xErC0MBUOURRbuzDU11Dy",
+  "https://www.imdb.com/title/tt54263946/",
+  "https://www.youtube.com/@the_urban_sannyasi/"
 ];
 const overviewRequired = [
   "A Human Transformation Institution for a changing world.",
@@ -453,7 +461,19 @@ const founderRequired = [
   "The Urban Sannyasi",
   "A Message from the Founder",
   "I believe that understanding ourselves is one of the most important journeys we can undertake.",
-  "My vision for CureSoulLife is to create a space where people can explore this journey with curiosity, responsibility and a deeper understanding of life."
+  "My vision for CureSoulLife is to create a space where people can explore this journey with curiosity, responsibility and a deeper understanding of life.",
+  "application/ld+json",
+  "\"@type\":\"Person\"",
+  "\"@type\":\"ProfilePage\"",
+  "Find Sarvesh Mishra",
+  "https://www.youtube.com/@sarveshmishrashow",
+  "https://www.youtube.com/@the_urban_sannyasi/",
+  "https://www.instagram.com/sarveshmishrashow",
+  "https://www.facebook.com/sarveshmishrashow",
+  "https://open.spotify.com/show/1xErC0MBUOURRbuzDU11Dy",
+  "https://www.imdb.com/title/tt54263946/",
+  "founder-portrait.jpg",
+  "Sarvesh Mishra, Founder of CureSoulLife"
 ];
 const missingAbout = aboutRequired.filter((line) => !about.includes(line));
 const missingFounder = founderRequired.filter((line) => !founder.includes(line));

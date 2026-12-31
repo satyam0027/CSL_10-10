@@ -1,4 +1,4 @@
-const CACHE_VERSION = "csl-app-shell-v7";
+const CACHE_VERSION = "csl-app-shell-v9";
 const CACHE = CACHE_VERSION;
 const OFFLINE_HELP = "/app/offline.html";
 

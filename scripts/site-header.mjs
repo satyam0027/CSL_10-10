@@ -1,6 +1,8 @@
 /** Shared site header markup. Keep full HTML in every page for SEO; sync with scripts/sync-header.mjs */
 
-const mark = `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 19.5h16M11.5 19.5 16 13l4.5 6.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+function mark(depth) {
+  return `<img class="wordmark-icon" src="${pfx(depth)}assets/logo-icon.png" alt="" width="89" height="128" decoding="async">`;
+}
 
 const chevron = `<svg class="nav-chevron" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
@@ -147,7 +149,7 @@ export function buildHeaderHtml(depth, current = "") {
   return `${HEADER_START}
   <header class="site-header" data-header>
     <div class="header-inner">
-      <a class="wordmark wordmark-compact" data-wordmark href="${home}" aria-label="CureSoulLife home">${mark}<span>CureSoulLife</span></a>
+      <a class="wordmark wordmark-compact" data-wordmark href="${home}" aria-label="CureSoulLife home">${mark(depth)}<span>CureSoulLife</span></a>
       <nav class="desktop-nav" aria-label="Primary" data-desktop-nav>
         ${desktop}
       </nav>
