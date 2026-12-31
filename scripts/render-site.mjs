@@ -6,7 +6,8 @@ import { buildFooterHtml, FOOTER_COMING_SOON_PAGES } from "./site-footer.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const arrow = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const mark = `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 19.5h16M11.5 19.5 16 13l4.5 6.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+const mark = `<img src="assets/logo-icon.png" alt="" width="89" height="128" decoding="async">`;
+const markNested = `<img src="../assets/logo-icon.png" alt="" width="89" height="128" decoding="async">`;
 
 const icons = {
   body: `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="8.5" r="2.7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 26.5v-6c0-2.8 2.4-4.8 5.5-4.8s5.5 2 5.5 4.8v6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`,
@@ -26,6 +27,130 @@ const icons = {
 
 function pfx(depth) { return "../".repeat(depth); }
 function url(depth, route) { return `${pfx(depth)}${route}`; }
+
+const founderPersonId = "https://curesoullife.org/about/founder#person";
+const organizationId = "https://curesoullife.org/#organization";
+const websiteId = "https://curesoullife.org/#website";
+const founderShowId = "https://curesoullife.org/about/founder#sarvesh-mishra-show";
+const founderUrbanId = "https://curesoullife.org/about/founder#urban-sannyasi";
+
+const founderPlatforms = [
+  { name: "The Sarvesh Mishra Show on YouTube", href: "https://www.youtube.com/@sarveshmishrashow", label: "YouTube" },
+  { name: "The Urban Sannyasi on YouTube", href: "https://www.youtube.com/@the_urban_sannyasi/", label: "YouTube" },
+  { name: "@sarveshmishrashow", href: "https://www.instagram.com/sarveshmishrashow", label: "Instagram" },
+  { name: "Sarvesh Mishra Show", href: "https://www.facebook.com/sarveshmishrashow", label: "Facebook" },
+  { name: "The Sarvesh Mishra Show on Spotify", href: "https://open.spotify.com/show/1xErC0MBUOURRbuzDU11Dy", label: "Spotify" },
+  { name: "The Sarvesh Mishra Show on IMDb", href: "https://www.imdb.com/title/tt54263946/", label: "IMDb" }
+];
+
+const founderSameAs = founderPlatforms.map((item) => item.href);
+
+function jsonLdScript(data) {
+  return `  <script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
+}
+
+function founderPersonNode() {
+  return {
+    "@type": "Person",
+    "@id": founderPersonId,
+    name: "Sarvesh Mishra",
+    url: "https://curesoullife.org/about/founder",
+    jobTitle: "Founder, CureSoulLife",
+    description: "Sarvesh Mishra is an Indian media entrepreneur, former television journalist, Founder of CureSoulLife, and creator of the Human Operating System™.",
+    nationality: { "@type": "Country", name: "India" },
+    homeLocation: { "@type": "Country", name: "India" },
+    worksFor: { "@id": organizationId },
+    image: "https://curesoullife.org/assets/images/founder-portrait.jpg",
+    sameAs: founderSameAs
+  };
+}
+
+function organizationNode() {
+  return {
+    "@type": "Organization",
+    "@id": organizationId,
+    name: "CureSoulLife",
+    url: "https://curesoullife.org/",
+    founder: { "@id": founderPersonId }
+  };
+}
+
+function homeJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": websiteId,
+        url: "https://curesoullife.org/",
+        name: "CureSoulLife",
+        publisher: { "@id": organizationId }
+      },
+      organizationNode(),
+      founderPersonNode()
+    ]
+  };
+}
+
+function founderJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "ProfilePage",
+        "@id": "https://curesoullife.org/about/founder#profile",
+        url: "https://curesoullife.org/about/founder",
+        name: "Sarvesh Mishra — Media, IP & Wellness Entrepreneur | CureSoulLife",
+        description: "Sarvesh Mishra is an Indian media entrepreneur, former television journalist, Founder of CureSoulLife, and creator of the Human Operating System™.",
+        inLanguage: "en",
+        isPartOf: { "@id": websiteId },
+        about: { "@id": founderPersonId },
+        mainEntity: { "@id": founderPersonId },
+        breadcrumb: { "@id": "https://curesoullife.org/about/founder#breadcrumb" }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "https://curesoullife.org/about/founder#breadcrumb",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: "https://curesoullife.org/" },
+          { "@type": "ListItem", position: 2, name: "About", item: "https://curesoullife.org/about" },
+          { "@type": "ListItem", position: 3, name: "Sarvesh Mishra", item: "https://curesoullife.org/about/founder" }
+        ]
+      },
+      founderPersonNode(),
+      organizationNode(),
+      {
+        "@type": "PodcastSeries",
+        "@id": founderShowId,
+        name: "The Sarvesh Mishra Show",
+        description: "Interview and conversation platform hosted by Sarvesh Mishra.",
+        url: "https://www.youtube.com/@sarveshmishrashow",
+        inLanguage: "hi",
+        startDate: "2024",
+        author: { "@id": founderPersonId },
+        creator: { "@id": founderPersonId },
+        sameAs: [
+          "https://www.youtube.com/@sarveshmishrashow",
+          "https://open.spotify.com/show/1xErC0MBUOURRbuzDU11Dy",
+          "https://www.imdb.com/title/tt54263946/"
+        ]
+      },
+      {
+        "@type": "CreativeWork",
+        "@id": founderUrbanId,
+        name: "The Urban Sannyasi",
+        description: "Philosophical and reflective content from Sarvesh Mishra.",
+        url: "https://www.youtube.com/@the_urban_sannyasi/",
+        creator: { "@id": founderPersonId },
+        sameAs: ["https://www.youtube.com/@the_urban_sannyasi/"]
+      }
+    ]
+  };
+}
+
+function externalTextLink(href, label) {
+  return `<a class="link-arrow" href="${href}" rel="noopener noreferrer">${label}${arrow}</a>`;
+}
 
 function shell({ file, depth, current, title, description, body, head = "", bodyAttrs = "", styles = "", scripts = "", noAnalytics = false }) {
   const p = pfx(depth);
@@ -255,6 +380,15 @@ const pictureDims960 = {
   "page-landscape": [960, 640],
 };
 
+function founderPortrait(prefix = "", { priority = false } = {}) {
+  const src = `${prefix}assets/images/founder-portrait`;
+  const load = priority ? ` fetchpriority="high"` : ` loading="lazy"`;
+  return `<picture>
+            <source type="image/webp" srcset="${src}.webp">
+            <img class="founder-portrait" src="${src}.jpg" alt="Sarvesh Mishra, Founder of CureSoulLife" width="546" height="682"${load} decoding="async">
+          </picture>`;
+}
+
 function picture(stem, width, height, alt, { priority = false, lazy = true, prefix = "" } = {}) {
   const load = lazy ? ` loading="lazy"` : "";
   const fetch = priority ? ` fetchpriority="high"` : "";
@@ -481,9 +615,7 @@ function home() {
           <p class="section-note">Book Personal Guidance opens an enquiry for now. It does not confirm a booking, fee or session.</p>
         </div>
         <figure class="founder-figure reveal">
-          <div class="portrait-placeholder portrait-monogram" role="img" aria-label="Monogram for Sarvesh Mishra. An approved portrait photograph is not published yet.">
-            <span class="portrait-mark" aria-hidden="true">SM</span>
-          </div>
+          ${founderPortrait("", { priority: false })}
         </figure>
       </div>
     </section>
@@ -885,10 +1017,7 @@ function institutionPage(depth) {
     <section class="section section-white" aria-labelledby="founder-note-title">
       <div class="container founder-grid">
         <figure class="founder-figure">
-          <div class="portrait-placeholder" role="img" aria-label="Placeholder for an approved photograph of Sarvesh Mishra. No portrait is shown.">
-            <span class="portrait-mark" aria-hidden="true">SM</span>
-            <p>Approved photograph to be placed here. This space is reserved for a verified portrait.</p>
-          </div>
+          ${founderPortrait(pfx(depth))}
         </figure>
         <div>
           ${eyebrow("The founder")}
@@ -3983,7 +4112,7 @@ function aboutPage(depth) {
           <p class="support">We aim to make meaningful knowledge more accessible, encourage thoughtful practice, support lifelong learning and create opportunities for individual growth to connect with collective contribution.</p>
         </div>
         <div class="about-orbit" aria-hidden="true">
-          <div class="about-orbit-core">${mark}<span>Human Transformation</span></div>
+          <div class="about-orbit-core">${markNested}<span>Human Transformation</span></div>
           <ul>${missionNodes.map(([title, copy], index) => `<li style="--i:${index}"><span class="about-orbit-icon">${aboutIcons[title]}</span><strong>${title}</strong><small>${copy}</small></li>`).join("")}</ul>
         </div>
       </div>
@@ -4106,7 +4235,7 @@ function aboutPage(depth) {
         <h2 id="founder-title">An institutional vision that must grow beyond one individual.</h2>
         <p class="support">CureSoulLife has an initial vision and intellectual voice shaped by its founder. Its long-term credibility, however, must come from the quality of its knowledge, the integrity of its work and the contribution the institution is able to sustain over time.</p>
         <p class="support">The institution’s purpose is larger than a personal brand. It is being developed to support continued learning, responsible practice, meaningful experiences and collaboration.</p>
-        <p class="support">Biography, personal background and the founder’s intellectual identity belong on the founder page. No founder photograph is published, and that story is not repeated here.</p>
+        <p class="support">Biography, personal background and the founder’s intellectual identity belong on the founder page. That story is not repeated here.</p>
         <div class="cta-row">${cta(depth, "about/founder/index.html", "Meet the Founder")}</div>
       </div>
     </section>
@@ -4166,9 +4295,7 @@ function founderPage(depth) {
         </nav>
         <div class="founder-grid">
           <figure class="founder-figure">
-            <div class="portrait-placeholder portrait-monogram" role="img" aria-label="Monogram placeholder for Sarvesh Mishra. An approved photograph is not shown.">
-              <span class="portrait-mark" aria-hidden="true">SM</span>
-            </div>
+            ${founderPortrait(p, { priority: true })}
           </figure>
           <div>
             ${eyebrow("The founder")}
@@ -4231,10 +4358,33 @@ function founderPage(depth) {
           <p class="support">His experience across journalism, digital media, documentary storytelling and intellectual property has informed his approach to human transformation.</p>
         </div>
         <div class="community-cards community-wide">
-          <article><h3>The Sarvesh Mishra Show</h3><p>Interview and conversation platform.</p></article>
+          <article>
+            <h3>The Sarvesh Mishra Show</h3>
+            <p>Interview and conversation platform.</p>
+            ${externalTextLink("https://www.youtube.com/@sarveshmishrashow", "Watch on YouTube")}
+            ${externalTextLink("https://open.spotify.com/show/1xErC0MBUOURRbuzDU11Dy", "Listen on Spotify")}
+            ${externalTextLink("https://www.imdb.com/title/tt54263946/", "View on IMDb")}
+          </article>
           <article><h3>The Inner Wealth</h3><p>Personal growth and learning content.</p></article>
-          <article><h3>The Urban Sannyasi</h3><p>Philosophical and reflective content.</p></article>
+          <article>
+            <h3>The Urban Sannyasi</h3>
+            <p>Philosophical and reflective content.</p>
+            ${externalTextLink("https://www.youtube.com/@the_urban_sannyasi/", "Watch on YouTube")}
+          </article>
         </div>
+      </div>
+    </section>
+
+    <section class="section" id="founder-platforms" aria-labelledby="platforms-title">
+      <div class="container">
+        <div class="section-head reading-block">
+          ${eyebrow("Public platforms")}
+          <h2 id="platforms-title">Find Sarvesh Mishra</h2>
+          <p class="support">These public profiles and listings are connected with Sarvesh Mishra and his media work.</p>
+        </div>
+        <ul class="founder-platforms">
+          ${founderPlatforms.map((item) => `<li><a href="${item.href}" rel="noopener noreferrer"><span class="founder-platform-label">${item.label}</span><span>${item.name}</span></a></li>`).join("")}
+        </ul>
       </div>
     </section>
 
@@ -5683,7 +5833,8 @@ const pages = [
   <meta property="og:site_name" content="CureSoulLife">
   <meta property="og:title" content="Understand Yourself. Transform Your Life. | CureSoulLife">
   <meta property="og:description" content="Explore a more conscious way of living through self-awareness, ancient wisdom, modern understanding and meaningful daily practices.">
-  <meta property="og:url" content="https://curesoullife.org/">`,
+  <meta property="og:url" content="https://curesoullife.org/">
+${jsonLdScript(homeJsonLd())}`,
     body: home()
   },
   {
@@ -5844,10 +5995,21 @@ const pages = [
     title: "Sarvesh Mishra — Media, IP &amp; Wellness Entrepreneur | CureSoulLife",
     description: "Sarvesh Mishra is an Indian media entrepreneur, former television journalist, Founder of CureSoulLife, and creator of the Human Operating System™.",
     head: `  <link rel="canonical" href="https://curesoullife.org/about/founder">
-  <meta property="og:type" content="website">
+  <meta property="og:type" content="profile">
+  <meta property="og:site_name" content="CureSoulLife">
   <meta property="og:title" content="Sarvesh Mishra — Media, IP &amp; Wellness Entrepreneur | CureSoulLife">
   <meta property="og:description" content="Sarvesh Mishra is an Indian media entrepreneur, former television journalist, Founder of CureSoulLife, and creator of the Human Operating System™.">
-  <meta property="og:url" content="https://curesoullife.org/about/founder">`,
+  <meta property="og:url" content="https://curesoullife.org/about/founder">
+  <meta property="og:locale" content="en_IN">
+  <meta property="profile:first_name" content="Sarvesh">
+  <meta property="profile:last_name" content="Mishra">
+  <meta property="og:image" content="https://curesoullife.org/assets/images/founder-portrait.jpg">
+  <meta property="og:image:alt" content="Sarvesh Mishra, Founder of CureSoulLife">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Sarvesh Mishra — Media, IP &amp; Wellness Entrepreneur | CureSoulLife">
+  <meta name="twitter:description" content="Sarvesh Mishra is an Indian media entrepreneur, former television journalist, Founder of CureSoulLife, and creator of the Human Operating System™.">
+  <meta name="twitter:image" content="https://curesoullife.org/assets/images/founder-portrait.jpg">
+${jsonLdScript(founderJsonLd())}`,
     body: founderPage(2)
   },
   {

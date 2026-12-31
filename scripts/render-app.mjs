@@ -1041,10 +1041,34 @@ function shellPage(route) {
     </header>`
     : "";
 
+  const noThirdParty = route.file === "assessment/index.html" || route.file === "experts/index.html";
+  const analyticsHead = noThirdParty
+    ? `  <!-- Third-party analytics and session recording omitted on assessment/consultation screens. -->
+  <script src="/js/csl-analytics.js" defer></script>
+`
+    : `  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('consent', 'default', {
+      analytics_storage: 'denied',
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+      wait_for_update: 500
+    });
+    gtag('js', new Date());
+  </script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WL45HBQ3"></script>
+  <script src="/js/csl-analytics.js" defer></script>
+`;
+  const htmlOpen = noThirdParty
+    ? `<html data-csl-no-third-party-analytics="1" lang="en">`
+    : `<html lang="en">`;
+
   return `<!DOCTYPE html>
-<html lang="en">
+${htmlOpen}
 <head>
-  <meta charset="utf-8">
+${analyticsHead}  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title data-i18n-page-title="${route.page}.title">${route.title} · CureSoulLife App</title>
   <meta name="description" content="CureSoulLife member shell. Coming Soon areas only. No personal data is stored on this page.">
@@ -2214,7 +2238,7 @@ const js = `(() => {
 })();
 `;
 
-const sw = `const CACHE_VERSION = "csl-app-shell-v6";
+const sw = `const CACHE_VERSION = "csl-app-shell-v9";
 const CACHE = CACHE_VERSION;
 const OFFLINE_HELP = "/app/offline.html";
 

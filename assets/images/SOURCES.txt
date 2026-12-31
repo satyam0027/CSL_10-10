@@ -21,6 +21,7 @@ WebP and 960px derivatives of page-landscape are generated from that same file f
 
 WebP and 960px derivatives of hero-landscape, question-forest, and institutional-hills are generated from those same files for the homepage.
 
-Founder portrait: not included. The layout uses a labelled placeholder until an approved photograph is supplied.
+Founder portrait: founder-portrait.jpg and founder-portrait.webp — approved photograph of Sarvesh Mishra supplied for the founder portrait. A 4:5 crop of the supplied speaking photograph is used on the Founder, homepage, and CureSoulLife overview pages.
+Logo icon: assets/logo-icon.png — supplied CureSoulLife mark used in the site header, favicon, and app icons.
 An approved photograph of a person in a landscape, and an approved urban reflection photograph, are not in the project. The homepage does not substitute a stock portrait.
 No social profile URLs are stored here.
